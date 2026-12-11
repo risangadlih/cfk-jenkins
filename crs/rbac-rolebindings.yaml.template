@@ -1,0 +1,494 @@
+# rbac-rolebindings.yaml.template - MDS rolebinding untuk principal komponen Confluent.
+# Tanpa ini, SR/Connect/ksqlDB/C3 crash dengan TopicAuthorizationException
+# karena Kafka sudah authorization.type=rbac (root cause build #17).
+# Principal = user LDAP yang dipakai secret bearer client-* (lihat create-secrets.sh).
+#
+# Catatan RBAC (2026-11-04): SystemAdmin saja TIDAK memberi akses operasi
+# resource pada SR/Connect/ksqlDB. 403 "denied operation Write on Subject"
+# terjadi saat binding hanya scope kafka-cluster. Komponen butuh binding ke
+# cluster id masing-masing. Detail MDS CP 8.3:
+#  - SecurityAdmin = role CLUSTER-LEVEL (tanpa resourcePatterns) pada cluster
+#    id komponen → akses penuh subject/connector/stream/ksqlDB cluster.
+#  - ResourceOwner pada kafka cluster WAJIB punya resourcePatterns (40002 kalau
+#    kosong); pakai DeveloperWrite/DeveloperRead + PREFIXED pattern per topic.
+#  - DeveloperManage juga wajib resourcePatterns, tidak bisa cluster-level.
+# Placeholder KAFKA_CLUSTER_ID (gaya dollar-brace) bukan secret: baru diketahui
+# setelah Kafka Ready, maka dibiarkan di file hasil generate dan di-substitusi
+# saat apply (Jenkins query .status.clusterID dari cluster hidup).
+
+# --- SystemAdmin dasar ---
+# Akses awal tiap principal komponen. Role ini hanya cluster Kafka, bukan resource SR/Connect/ksqlDB.
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-system-admin
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-system-admin
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-system-admin
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-system-admin
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  role: SystemAdmin
+
+---
+
+# --- Schema Registry ---
+# SecurityAdmin untuk cluster SR, DeveloperWrite/Read untuk subject ftest dengan pattern PREFIXED.
+
+# SecurityAdmin cluster-level SR = akses penuh operasi subject (register/read).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-securityadmin-cluster
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: SecurityAdmin
+
+---
+
+# Write/Read subject untuk API client (SecurityAdmin TIDAK cukup - 40301
+# "denied operation Write on Subject"; DeveloperWrite+Subject pattern wajib).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-ftest-devwrite-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-ftest-devread-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+# --- Connect ---
+# SecurityAdmin untuk cluster Connect, ResourceOwner dan Developer* untuk connector ftest.
+
+# SecurityAdmin cluster-level Connect = lihat status; CRUD connector butuh
+# ResourceOwner dengan resourcePattern Connector (SecurityAdmin saja → 403).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-securityadmin-cluster
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: SecurityAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-resourceowner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Connector
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+# Akses topic worker Connect untuk topic fungsional (prefix ftest-*).
+# MDS: DeveloperManage/Write/Read WAJIB resourcePatterns.
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devmanage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devwrite
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devread
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+  - resourceType: Group
+    patternType: PREFIXED
+    name: connect-ftest
+
+---
+
+# --- ksqlDB ---
+# SecurityAdmin untuk eksekusi statement ksqlDB, Developer* untuk topic dan group ftest.
+
+# SecurityAdmin cluster-level ksqlDB = eksekusi statement SQL.
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-securityadmin-cluster
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    ksqlClusterId: ${NAMESPACE}.ksqldb_
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: SecurityAdmin
+
+---
+
+# Akses topic untuk stream/table ksqlDB (auto-create + read/write, prefix ftest).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devmanage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devwrite
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devread
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+  - resourceType: Group
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+# --- Control Center ---
+# ClusterAdmin lintas cluster dan scope eksplisit agar C3 menampilkan Connect, ksqlDB, dan SR.
+
+# ClusterAccess untuk caller MDS (C3 dan KafkaRestClass melihat resource antar cluster).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-cluster-access
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ClusterAdmin
+
+---
+
+# C3 butuh scope eksplisit per cluster untuk menampilkan Connect/ksqlDB/SR.
+# Tanpa binding ini, visibility filter MDS membuang cluster dari UI walau
+# koneksi sehat (GET /2.0/clusters/ksql balas []).
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-connect-clusteradmin
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ClusterAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-connect-connector
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Connector
+    patternType: LITERAL
+    name: "*"
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-ksql-resourceowner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    ksqlClusterId: ${NAMESPACE}.ksqldb_
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: KsqlCluster
+    patternType: LITERAL
+    name: ksql-cluster
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: c3-sr-resourceowner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-c3
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: LITERAL
+    name: "*"
+  - resourceType: Kek
+    patternType: LITERAL
+    name: "*"
+
+---
+
+# --- Platform administration ---
+# SystemAdmin bersifat per cluster. Empat binding ini memberi akses penuh
+# dan kemampuan mengelola role binding di Kafka, SR, Connect, dan ksqlDB.
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: cflt-adm-kafka
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: cflt_adm
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: cflt-adm-sr
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: cflt_adm
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: cflt-adm-connect
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: cflt_adm
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+  role: SystemAdmin
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: cflt-adm-ksql
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: cflt_adm
+    type: user
+  kafkaRestClassRef:
+    name: default
+  clustersScopeByIds:
+    ksqlClusterId: ${NAMESPACE}.ksqldb_
+  role: SystemAdmin

@@ -1,0 +1,574 @@
+{
+  "uid": "cfk-kraftcontroller",
+  "title": "Confluent Platform - KRaft Controller",
+  "description": "KRaft quorum: leader, metadata errors, offsets, resource.",
+  "tags": [
+    "confluent",
+    "confluent-platform-8.3.2",
+    "cfk-3.3.1",
+    "cp-server-8.3.2"
+  ],
+  "timezone": "Asia/Jakarta",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Fenced Broker Count",
+      "description": "max(kafka_controller_kafkacontroller_value{name=\"FencedBrokerCount\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_controller_kafkacontroller_value{name=\"FencedBrokerCount\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Metadata Error Count",
+      "description": "sum(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Leader (node ID)",
+      "description": "max(kafka_server_raft_metrics_current_leader{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_server_raft_metrics_current_leader{kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Leader Election Rate",
+      "description": "sum(kafka_controller_controllerstats_oneminuterate{name=\"ElectionFromEligibleLeaderReplicasPerSec\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_controller_controllerstats_oneminuterate{name=\"ElectionFromEligibleLeaderReplicasPerSec\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Active Brokers",
+      "description": "max(kafka_controller_kafkacontroller_value{name=\"ActiveBrokerCount\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_controller_kafkacontroller_value{name=\"ActiveBrokerCount\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Global Partitions",
+      "description": "max(kafka_controller_kafkacontroller_value{name=\"GlobalPartitionCount\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_controller_kafkacontroller_value{name=\"GlobalPartitionCount\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Metadata Error Rate",
+      "description": "sum(rate(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"}[5m]))",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Applied Record Lag",
+      "description": "max(kafka_controller_kafkacontroller_value{name=\"LastAppliedRecordLagMs\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kafka_controller_kafkacontroller_value{name=\"LastAppliedRecordLagMs\",kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Committed Record Offset",
+      "description": "max by (pod)(kafka_controller_kafkacontroller_value{name=\"LastCommittedRecordOffset\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (pod)(kafka_controller_kafkacontroller_value{name=\"LastCommittedRecordOffset\",kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Applied Record Offset",
+      "description": "max by (pod)(kafka_controller_kafkacontroller_value{name=\"LastAppliedRecordOffset\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (pod)(kafka_controller_kafkacontroller_value{name=\"LastAppliedRecordOffset\",kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Metadata Error Rate",
+      "description": "sum by (pod)(rate(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"}[5m]))",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(rate(kafka_controller_kafkacontroller_value{name=\"MetadataErrorCount\",kubernetes_namespace=\"confluent-permata\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CPU Usage",
+      "description": "sum by (pod)(rate(container_cpu_usage_seconds_total{pod=~\"kraftcontroller-.*\",container=\"kraftcontroller\"}[5m]))",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(rate(container_cpu_usage_seconds_total{pod=~\"kraftcontroller-.*\",container=\"kraftcontroller\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Memory Usage",
+      "description": "sum by (pod)(container_memory_usage_bytes{pod=~\"kraftcontroller-.*\",container=\"kraftcontroller\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(container_memory_usage_bytes{pod=~\"kraftcontroller-.*\",container=\"kraftcontroller\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Leader Election Rate",
+      "description": "sum by (pod)(kafka_controller_controllerstats_oneminuterate{name=\"ElectionFromEligibleLeaderReplicasPerSec\",kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(kafka_controller_controllerstats_oneminuterate{name=\"ElectionFromEligibleLeaderReplicasPerSec\",kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    }
+  ]
+}

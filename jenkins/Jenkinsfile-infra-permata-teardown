@@ -1,0 +1,186 @@
+// Jenkinsfile-infra-permata-teardown
+// Teardown infra dasar: Traefik, cert-manager, StorageClass local-path.
+// Calico HANYA dihapus pada mode DELETE-CNI dan sebaiknya dijalankan dari host,
+// karena menghapus CNI memutus jaringan pod termasuk agent Jenkins.
+// TIDAK menyentuh Jenkins controller, agent image, PVC confluent-project, atau
+// namespace Confluent.
+// Parameter INFRA_TEARDOWN_CONFIRM:
+//   DRY-RUN (default) = snapshot saja
+//   DELETE = hapus Traefik, cert-manager, local-path. Calico tetap.
+//   DELETE-CNI = seperti DELETE, lalu hapus Calico. Jalankan dari host.
+
+node('cflt-agent') {
+  timeout(time: 45, unit: 'MINUTES') {
+  def CONFIRM = env.INFRA_TEARDOWN_CONFIRM ?: 'DRY-RUN'
+  if (!(CONFIRM in ['DRY-RUN', 'DELETE', 'DELETE-CNI'])) { error("INFRA_TEARDOWN_CONFIRM harus DRY-RUN, DELETE, atau DELETE-CNI, dapat: ${CONFIRM}") }
+  def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def ENVFILE = "${WORKSPACE}/.env.permata"
+  echo "INFRA_TEARDOWN_CONFIRM: ${CONFIRM}"
+  withCredentials([file(credentialsId: 'permata-secrets-env', variable: 'PERMATA_SECRETS')]) {
+  withEnv(["ENVFILE=${ENVFILE}", "INFRA_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}"]) {
+  try {
+      stage('Rakit envfile') {
+        sh '''
+set +x
+          set -eu
+          umask 077
+          CFG="${PROJECT_DIR}/values/permata-config.env"
+          [ -f "${CFG}" ] || { echo "GAGAL: ${CFG} tidak ada"; exit 1; }
+          if [ -z "${PERMATA_SECRETS:-}" ] || [ ! -f "${PERMATA_SECRETS}" ]; then
+            echo "GAGAL: credential file permata-secrets-env tidak terbaca"; exit 1
+          fi
+          cat "${CFG}" "${PERMATA_SECRETS}" > "${ENVFILE}"
+          chmod 600 "${ENVFILE}"
+          echo "Envfile build dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
+        '''
+      }
+
+      stage('Pre-flight') {
+        sh '''
+set +x
+set +x
+          set -eu
+          . "${ENVFILE}"
+          case "${INFRA_TEARDOWN_CONFIRM}" in DRY-RUN|DELETE|DELETE-CNI) : ;; *)
+            echo "GAGAL: CONFIRM harus DRY-RUN, DELETE, atau DELETE-CNI"; exit 1 ;; esac
+          if [ "${INFRA_TEARDOWN_CONFIRM}" != "DRY-RUN" ] && kubectl get ns "${NAMESPACE}" >/dev/null 2>&1; then
+            echo "GAGAL: namespace ${NAMESPACE} masih ada. Jalankan confluent-permata-teardown lebih dulu."
+            exit 1
+          fi
+          echo "Pre-flight teardown infra OK."
+        '''
+      }
+
+      stage('Snapshot BEFORE') {
+        sh '''
+set +x
+set +x
+          set -eu
+          . "${ENVFILE}"
+          echo "===== Namespace ====="
+          kubectl get ns | grep -E "${TRAEFIK_NAMESPACE}|${CERT_MANAGER_NAMESPACE}|${LOCAL_PATH_NAMESPACE}" || true
+          echo "===== Helm ====="
+          helm list -A | grep -E "traefik|cert-manager" || true
+          echo "===== StorageClass ====="
+          kubectl get storageclass "${STORAGE_CLASS}" 2>/dev/null || echo "(belum ada)"
+          echo "===== PV local-path ====="
+          kubectl get pv -o custom-columns=NAME:.metadata.name,PHASE:.status.phase,SC:.spec.storageClassName | grep "${STORAGE_CLASS}" || true
+          echo "===== Calico ====="
+          kubectl -n kube-system get daemonset calico-node 2>/dev/null || echo "(tidak ada)"
+        '''
+      }
+
+      if (CONFIRM != 'DRY-RUN') {
+          stage('Hapus Traefik') {
+              sh '''
+set +x
+set +x
+                set -eu
+                . "${ENVFILE}"
+                helm uninstall traefik -n "${TRAEFIK_NAMESPACE}" 2>/dev/null || true
+                kubectl delete ns "${TRAEFIK_NAMESPACE}" --wait=false 2>/dev/null || true
+              '''
+          }
+
+          stage('Hapus cert-manager') {
+              sh '''
+set +x
+set +x
+                set -eu
+                . "${ENVFILE}"
+                helm uninstall cert-manager -n "${CERT_MANAGER_NAMESPACE}" 2>/dev/null || true
+                kubectl delete ns "${CERT_MANAGER_NAMESPACE}" --wait=false 2>/dev/null || true
+              '''
+          }
+
+          stage('Hapus local-path') {
+              sh '''
+set +x
+set +x
+                set -eu
+                . "${ENVFILE}"
+                kubectl delete -f "${PROJECT_DIR}/assets/manifests/local-path-storage.yaml" --ignore-not-found 2>/dev/null || true
+                kubectl delete ns "${LOCAL_PATH_NAMESPACE}" --wait=false 2>/dev/null || true
+                kubectl delete storageclass "${STORAGE_CLASS}" --ignore-not-found 2>/dev/null || true
+                PVS=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.storageClassName}{"\\n"}{end}' | awk -v sc="${STORAGE_CLASS}" '$2==sc {print $1}')
+                for PV in ${PVS}; do kubectl delete pv "${PV}" --wait=false; done
+                echo "PV Released dihapus: ${PVS:-tidak ada}"
+              '''
+          }
+
+          stage('Tunggu namespace bersih') {
+              sh '''
+set +x
+set +x
+                set -eu
+                . "${ENVFILE}"
+                for NS in "${TRAEFIK_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}"; do
+                  for i in $(seq 1 60); do
+                    kubectl get ns "${NS}" >/dev/null 2>&1 || break
+                    sleep 5
+                  done
+                  if kubectl get ns "${NS}" >/dev/null 2>&1; then
+                    echo "GAGAL: namespace ${NS} masih ada"; exit 1
+                  fi
+                done
+                echo "Namespace infra bersih."
+              '''
+          }
+
+          if (CONFIRM == 'DELETE-CNI') {
+              stage('Hapus Calico') {
+                  sh '''
+set +x
+set +x
+                    set -eu
+                    . "${ENVFILE}"
+                    echo "PERINGATAN: menghapus Calico. Jaringan pod akan terputus."
+                    kubectl delete -f "${PROJECT_DIR}/assets/manifests/calico-v3.33.0.yaml" --ignore-not-found 2>/dev/null || true
+                  '''
+              }
+          }
+      } else {
+          echo "MODE DRY-RUN: tidak ada resource dihapus."
+      }
+
+      stage('Snapshot AFTER dan gate') {
+        sh '''
+set +x
+set +x
+          set -eu
+          . "${ENVFILE}"
+          if [ "${INFRA_TEARDOWN_CONFIRM}" != "DRY-RUN" ]; then
+            for NS in "${TRAEFIK_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}"; do
+              if kubectl get ns "${NS}" >/dev/null 2>&1; then echo "GAGAL: ${NS} tersisa"; exit 1; fi
+            done
+            if kubectl get storageclass "${STORAGE_CLASS}" >/dev/null 2>&1; then
+              echo "GAGAL: StorageClass ${STORAGE_CLASS} tersisa"; exit 1
+            fi
+            LEFT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.storageClassName}{"\\n"}{end}' | awk -v sc="${STORAGE_CLASS}" '$2==sc' | wc -l)
+            [ "${LEFT}" -eq 0 ] || { echo "GAGAL: ${LEFT} PV Released tersisa"; exit 1; }
+            if [ "${INFRA_TEARDOWN_CONFIRM}" = "DELETE" ] && ! kubectl -n kube-system get daemonset calico-node >/dev/null 2>&1; then
+              echo "GAGAL: Calico hilang pada mode DELETE. Gunakan DELETE-CNI untuk melepas CNI."
+              exit 1
+            fi
+          fi
+          echo "VERIFIKASI TEARDOWN INFRA SELESAI."
+        '''
+      }
+    } catch (err) {
+      echo "===== Gagal: kumpulkan log ====="
+      sh '''
+set +x
+set +x
+          set +e
+          . "${ENVFILE}" 2>/dev/null || true
+          kubectl get ns | grep -E "traefik|cert-manager|local-path-storage" || true
+          kubectl get pv | grep "${STORAGE_CLASS}" || true
+      '''
+      throw err
+    } finally {
+      sh 'set +x; rm -f "${ENVFILE}"'
+    }
+  } // end withEnv
+  } // end withCredentials
+  } // end timeout
+}

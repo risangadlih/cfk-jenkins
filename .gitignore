@@ -1,0 +1,57 @@
+# Backup files - use central backup at /home/cflt_adm/backups/confluent-permata/
+backup-*/
+backup-*.md
+*.bak
+*.backup
+
+# Environment files
+.env.permata
+.env.permata.*
+!.env.permata.example
+.confluent.env
+.confluent.env-*
+
+# Secrets dan root CA private key
+secrets/
+certs/rootca.key
+certs/*.srl
+
+# Scratch dan artefak uji
+work/
+__pycache__/
+*.pyc
+
+# Generated CRs (not templates)
+crs/*.yaml
+!crs/*.yaml.template
+
+# Temporary files
+/tmp/
+*.tmp
+*.swp
+*~
+
+# IDE
+.vscode/
+.idea/
+*.sublime-*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test artifacts
+.coverage/
+htmlcov/
+.pytest_cache/
+
+# Artefak dibuat di host, bukan disimpan di repo
+certs/*
+!certs/README.md
+assets/charts/*.tgz
+assets/plugins/*.zip
+assets/tools/

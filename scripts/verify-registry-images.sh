@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# verify-registry-images.sh - Pastikan semua image proyek ada di registry aktif.
+# Sumber daftar: assets/images.txt. Registry dan kredensial: .env.permata.
+# Pemakaian: bash scripts/verify-registry-images.sh [REGISTRY]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
+# shellcheck source=/dev/null
+. "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
+
+TARGET="${1:-${REGISTRY}}"
+SCHEME="${REGISTRY_SCHEME:-https}"
+if [ "${TARGET}" = "${NEXUS_REGISTRY:-}" ]; then
+  USER="${NEXUS_USER:?NEXUS_USER wajib diisi}"
+  PASS="${NEXUS_PASS:?NEXUS_PASS wajib diisi}"
+else
+  USER="${REGISTRY_USER:?REGISTRY_USER wajib diisi}"
+  PASS="${REGISTRY_PASS:?REGISTRY_PASS wajib diisi}"
+fi
+LIST="${PROJECT_DIR}/assets/images.txt"
+
+[ -s "${LIST}" ] || { echo "HILANG: ${LIST}" >&2; exit 1; }
+
+missing=0
+total=0
+while IFS= read -r IMG; do
+  case "${IMG}" in ""|\#*) continue ;; esac
+  total=$((total + 1))
+  REF="${IMG#docker.io/}"
+  REF="${REF#library/}"
+  TAG="${REF##*:}"
+  REPO="${REF%:*}"
+  # Nexus kadang menutup koneksi saat manifest list besar. Ulangi sebelum
+  # menyatakan image hilang.
+  for attempt in 1 2 3; do
+    CODE=$(curl -sk --max-time 60 -u "${USER}:${PASS}" \
+      -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+      -o /dev/null -w '%{http_code}' \
+      "${SCHEME}://${TARGET}/v2/${REPO}/manifests/${TAG}" || true)
+    [ "${CODE}" != "000" ] && break
+    sleep 5
+  done
+  if [ "${CODE}" = "200" ]; then
+    echo "OK      ${REF}"
+  else
+    echo "MISSING ${REF} (HTTP ${CODE})"
+    missing=$((missing + 1))
+  fi
+done < "${LIST}"
+
+echo "REGISTRY=${TARGET} TOTAL=${total} MISSING=${missing}"
+[ "${missing}" -eq 0 ]

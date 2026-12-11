@@ -1,0 +1,111 @@
+# Values Traefik: ingress produksi, tanpa port kustom, offline registry.
+# Render dengan envsubst dari .env.permata sebelum helm.
+deployment:
+  kind: Deployment
+  replicas: 2
+  imagePullSecrets:
+    - name: confluent-registry
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+
+image:
+  repository: traefik
+  tag: v3.7.13
+  pullPolicy: Always
+
+service:
+  enabled: true
+  single: true
+  spec:
+    type: ClusterIP
+    externalIPs:
+      - ${INGRESS_VIP}
+
+ports:
+  web:
+    port: 8000
+    exposedPort: 80
+    protocol: TCP
+    expose:
+      default: true
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    port: 8443
+    exposedPort: 443
+    protocol: TCP
+    expose:
+      default: true
+    http:
+      tls:
+        enabled: true
+  metrics:
+    port: 9100
+    expose:
+      default: false
+
+api:
+  dashboard: true
+  insecure: false
+
+ingressRoute:
+  dashboard:
+    enabled: true
+    matchRule: Host(`traefik.${DOMAIN}`)
+    entryPoints:
+      - websecure
+    middlewares:
+      - name: traefik-dashboard-auth
+        namespace: ${TRAEFIK_NAMESPACE}
+    tls:
+      secretName: traefik-tls
+
+providers:
+  kubernetesCRD:
+    enabled: true
+    allowCrossNamespace: true
+  kubernetesIngress:
+    enabled: true
+
+log:
+  level: INFO
+
+accessLog:
+  enabled: true
+  format: json
+  fields:
+    headers:
+      defaultMode: drop
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addServicesLabels: true
+
+tlsOptions:
+  default:
+    minVersion: VersionTLS12
+
+tlsStore:
+  default:
+    defaultCertificate:
+      secretName: traefik-tls
+
+extraObjects:
+  - apiVersion: traefik.io/v1alpha1
+    kind: Middleware
+    metadata:
+      name: traefik-dashboard-auth
+      namespace: ${TRAEFIK_NAMESPACE}
+    spec:
+      basicAuth:
+        secret: traefik-dashboard-auth

@@ -1,0 +1,244 @@
+apiVersion: platform.confluent.io/v1beta1
+kind: KRaftController
+metadata:
+  name: kraftcontroller
+  namespace: ${NAMESPACE}
+spec:
+  replicas: 3
+  image:
+    application: ${REGISTRY}/confluentinc/cp-server:8.3.2
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  dataVolumeCapacity: 10Gi
+  storageClass:
+    name: ${STORAGE_CLASS}
+  authorization:
+    type: rbac
+    superUsers:
+      - User:${MDS_ADMIN_USER}
+      - User:${KAFKA_USER}
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+    podSecurityContext:
+      fsGroup: 1001
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+                - key: platform.confluent.io/type
+                  operator: In
+                  values:
+                    - kraftcontroller
+            topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${KAFKA_NODE_0}
+                    - ${KAFKA_NODE_1}
+                    - ${KAFKA_NODE_2}
+  tls:
+    secretRef: kraftcontroller-tls
+  listeners:
+    controller:
+      tls:
+        enabled: true
+      authentication:
+        type: plain
+        jaasConfig:
+          secretRef: credential-plain
+  dependencies:
+    mdsKafkaCluster:
+      bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9072
+      authentication:
+        type: plain
+        jaasConfig:
+          secretRef: credential-plain
+      tls:
+        enabled: true
+        secretRef: kraftcontroller-tls
+    metricsClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: prometheus-client-tls
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: Kafka
+metadata:
+  name: kafka
+  namespace: ${NAMESPACE}
+spec:
+  replicas: 3
+  image:
+    application: ${REGISTRY}/confluentinc/cp-server:8.3.2
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  dataVolumeCapacity: 20Gi
+  storageClass:
+    name: ${STORAGE_CLASS}
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+    podSecurityContext:
+      fsGroup: 1001
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+                - key: platform.confluent.io/type
+                  operator: In
+                  values:
+                    - kafka
+            topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${KAFKA_NODE_0}
+                    - ${KAFKA_NODE_1}
+                    - ${KAFKA_NODE_2}
+  tls:
+    secretRef: kafka-tls
+  authorization:
+    type: rbac
+    superUsers:
+      - User:${MDS_ADMIN_USER}
+      - User:${KAFKA_USER}
+  metricReporter:
+    enabled: false
+  listeners:
+    internal:
+      authentication:
+        type: plain
+        jaasConfig:
+          secretRef: credential-plain
+      tls:
+        enabled: true
+    external:
+      authentication:
+        type: plain
+        jaasConfig:
+          secretRef: credential-plain
+      tls:
+        enabled: true
+      externalAccess:
+        type: staticForHostBasedRouting
+        staticForHostBasedRouting:
+          domain: ${DOMAIN}
+          brokerPrefix: b
+          port: 443
+    replication:
+      authentication:
+        type: plain
+        jaasConfig:
+          secretRef: credential-plain
+      tls:
+        enabled: true
+  services:
+    mds:
+      tls:
+        enabled: true
+      tokenKeyPair:
+        secretRef: mds-token
+      provider:
+        type: ldap
+        ldap:
+          address: ldaps://${LDAP_HOST}:${LDAP_PORT}
+          authentication:
+            type: simple
+            simple:
+              secretRef: credential
+          configurations:
+            userSearchBase: "${LDAP_USER_BASE}"
+            userSearchFilter: "(sAMAccountName={0})"
+            userSearchScope: 2
+            userNameAttribute: "sAMAccountName"
+            userObjectClass: "user"
+            groupSearchBase: "${LDAP_GROUP_BASE}"
+            groupSearchFilter: "(member={0})"
+            groupSearchScope: 2
+            groupNameAttribute: "cn"
+            groupMemberAttribute: member
+            groupMemberAttributePattern: "CN=(.*),OU=.*"
+            groupObjectClass: group
+          tls:
+            enabled: true
+  configOverrides:
+    server:
+      # Workaround for CFK bug: KRaft mode configures controller listener with FileLoginModule
+      - listener.name.controller.plain.sasl.jaas.config=${file:/mnt/secrets/credential-plain/plain-jaas.conf:sasl.jaas.config}
+      # Include broker principal (svc-cflt-kafka) as init cluster admin so auth-reader can access _confluent-metadata-auth topic during startup
+      - confluent.metadata.init.cluster.admins=User:${MDS_ADMIN_USER},User:${KAFKA_USER}
+      - inter.broker.protocol.version=4.3
+      # local-path tidak mereplikasi blok: cegah ack dari ISR menyusut.
+      - min.insync.replicas=2
+      - unclean.leader.election.enable=false
+      - confluent.metadata.server.user.store=LDAP
+      - ldap.java.naming.provider.url=ldaps://${LDAP_HOST}
+      - ldap.java.naming.security.authentication=simple
+      - ldap.java.naming.security.protocol=SSL
+      - ldap.java.naming.referrals=follow
+      - ldap.user.search.base=${LDAP_USER_BASE}
+      - ldap.user.search.filter=(sAMAccountName={0})
+      - ldap.user.search.scope=2
+      - ldap.user.name.attribute=sAMAccountName
+      - ldap.user.object.class=user
+      - ldap.group.search.base=${LDAP_GROUP_BASE}
+      - ldap.group.search.filter=(member={0})
+      - ldap.group.name.attribute=cn
+      - ldap.group.member.attribute=member
+      - ldap.group.member.attribute.pattern=CN=(.*),OU=.*
+      - ldap.group.object.class=group
+      - ldap.search.mode=GROUPS
+      # Telemetri broker ke Prometheus C3: mengisi tab Clients (producer,
+      # consumer, share group). Tanpa ini tab Clients kosong.
+      - confluent.telemetry.external.client.metrics.push.enabled=true
+      - confluent.telemetry.external.client.metrics.delta.temporality=false
+      - confluent.telemetry.external.client.metrics.subscription.interval.ms.list=60000
+      - confluent.telemetry.external.client.metrics.subscription.metrics.list=org.apache.kafka.consumer.fetch.manager.fetch.latency.avg,org.apache.kafka.consumer.connection.creation.total,org.apache.kafka.consumer.fetch.manager.fetch.total,org.apache.kafka.consumer.fetch.manager.bytes.consumed.rate,org.apache.kafka.producer.bufferpool.wait.ratio,org.apache.kafka.producer.record.queue.time.avg,org.apache.kafka.producer.request.latency.avg,org.apache.kafka.producer.produce.throttle.time.avg,org.apache.kafka.producer.connection.creation.total,org.apache.kafka.producer.request.total,org.apache.kafka.producer.topic.byte.rate,org.apache.kafka.consumer.share.fetch.manager.fetch.latency.avg,org.apache.kafka.consumer.share.fetch.manager.fetch.total,org.apache.kafka.consumer.share.fetch.manager.bytes.consumed.rate
+      - confluent.telemetry.exporter._c3.metrics.include=io.confluent.kafka.server.request.(?!.*delta).*|io.confluent.kafka.server.server.broker.state|io.confluent.kafka.server.replica.manager.leader.count|io.confluent.kafka.server.request.queue.size|io.confluent.kafka.server.broker.topic.failed.produce.requests.rate.1.min|io.confluent.kafka.server.tier.archiver.total.lag|io.confluent.kafka.server.request.total.time.ms.p99|io.confluent.kafka.server.broker.topic.failed.fetch.requests.rate.1.min|io.confluent.kafka.server.broker.topic.total.fetch.requests.rate.1.min|io.confluent.kafka.server.partition.caught.up.replicas.count|io.confluent.kafka.server.partition.observer.replicas.count|io.confluent.kafka.server.tier.tasks.num.partitions.in.error|io.confluent.kafka.server.broker.topic.bytes.out.rate.1.min|io.confluent.kafka.server.request.total.time.ms.p95|io.confluent.kafka.server.controller.active.controller.count|io.confluent.kafka.server.session.expire.listener.zookeeper.disconnects.total|io.confluent.kafka.server.request.total.time.ms.p999|io.confluent.kafka.server.controller.active.broker.count|io.confluent.kafka.server.request.handler.pool.request.handler.avg.idle.percent.rate.1.min|io.confluent.kafka.server.session.expire.listener.zookeeper.disconnects.rate.1.min|io.confluent.kafka.server.controller.unclean.leader.elections.rate.1.min|io.confluent.kafka.server.replica.manager.partition.count|io.confluent.kafka.server.controller.unclean.leader.elections.total|io.confluent.kafka.server.partition.replicas.count|io.confluent.kafka.server.broker.topic.total.produce.requests.rate.1.min|io.confluent.kafka.server.controller.offline.partitions.count|io.confluent.kafka.server.socket.server.network.processor.avg.idle.percent|io.confluent.kafka.server.partition.under.replicated|io.confluent.kafka.server.log.log.start.offset|io.confluent.kafka.server.log.tier.size|io.confluent.kafka.server.log.size|io.confluent.kafka.server.tier.fetcher.bytes.fetched.total|io.confluent.kafka.server.request.total.time.ms.p50|io.confluent.kafka.server.tenant.consumer.lag.offsets|io.confluent.kafka.server.session.expire.listener.zookeeper.expires.rate.1.min|io.confluent.kafka.server.log.log.end.offset|io.confluent.kafka.server.broker.topic.bytes.in.rate.1.min|io.confluent.kafka.server.partition.under.min.isr|io.confluent.kafka.server.partition.in.sync.replicas.count|io.confluent.telemetry.http.exporter.batches.dropped|io.confluent.telemetry.http.exporter.items.total|io.confluent.telemetry.http.exporter.items.succeeded|io.confluent.telemetry.http.exporter.send.time.total.millis|io.confluent.kafka.server.controller.leader.election.rate.(?!.*delta).*|io.confluent.telemetry.http.exporter.batches.failed|org.apache.kafka.consumer.(fetch.manager.fetch.latency.avg|connection.creation.total|fetch.manager.fetch.total|fetch.manager.bytes.consumed.rate)|org.apache.kafka.producer.(bufferpool.wait.ratio|record.queue.time.avg|request.latency.avg|produce.throttle.time.avg|connection.creation.total|request.total|topic.byte.rate)|org.apache.kafka.consumer.share.fetch.manager.(fetch.latency.avg|fetch.total|bytes.consumed.rate)
+      - confluent.share.lag.calculator.enabled=true
+      - share.coordinator.state.topic.replication.factor=1
+      - share.coordinator.state.topic.min.isr=1
+  dependencies:
+    kafkaRest:
+      authentication:
+        type: bearer
+        bearer:
+          secretRef: mds-client-kafka
+      tls:
+        enabled: true
+        secretRef: kafka-tls
+    kRaftController:
+      controllerListener:
+        tls:
+          enabled: true
+        authentication:
+          type: plain
+          jaasConfig:
+            secretRef: credential-plain
+      clusterRef:
+        name: kraftcontroller
+    metricsClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: prometheus-client-tls

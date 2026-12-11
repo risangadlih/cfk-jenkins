@@ -1,0 +1,7 @@
+81bdd5b00672548e1d740d9608574ae2188fceb9e486cda7b1b97a717106a979  confluentinc-kafka-connect-datagen-0.7.4.zip
+7523c3bb5055ef7eb543e8f381a4660f175ef5dea72e6cf726bdf0a09821f55e  confluentinc-kafka-connect-http-source-1.0.7.zip
+e327153fb4189964b14ac9371337b93e60238d9c7a532b9a6ccad8658328c8f4  confluentinc-kafka-connect-jdbc-10.9.10.zip
+53442ec54558901395ae83e1eb1ae1874c7f25b4262a12a469315202e7acd61d  confluentinc-kafka-connect-s3-12.1.16.zip
+e9df6e23609d18abdf8b6466de4bbb64a1754e011f945574362a7daab3f41f37  confluentinc-kafka-connect-spooldir-2.0.72.zip
+f8038223fca7d07798c095004e4f41198af11af7ad9c7fb33df16c7de91b8a41  confluentinc-kafka-connect-syslog-1.5.19.zip
+2df941eaf99b77d8d9e52a212e5aa5646296abe7a598123c07e056923766dac8  splunk-kafka-connect-splunk-2.3.0.zip

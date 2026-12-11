@@ -1,0 +1,101 @@
+# Prometheus untuk Grafana. Terpisah dari Prometheus bawaan Control Center.
+fullnameOverride: prometheus
+
+imagePullSecrets:
+  - name: confluent-registry
+
+alertmanager:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+configmapReload:
+  prometheus:
+    image:
+      repository: lb-svr.playground.id:8082/quay.io/prometheus-operator/prometheus-config-reloader
+      tag: v0.95.2
+
+# Hanya scrape pod Confluent dan Prometheus sendiri. Default chart memindai
+# seluruh cluster dan menambah puluhan target yang tidak dipakai dashboard.
+scrapeConfigs:
+  prometheus:
+    enabled: true
+  kubernetes-api-servers:
+    enabled: false
+  kubernetes-nodes:
+    enabled: true
+  kubernetes-nodes-cadvisor:
+    enabled: true
+  kubernetes-service-endpoints:
+    enabled: false
+  kubernetes-service-endpoints-slow:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  kubernetes-services:
+    enabled: false
+  kubernetes-pods:
+    enabled: false
+
+server:
+  image:
+    repository: lb-svr.playground.id:8082/quay.io/prometheus/prometheus
+    tag: v3.16.0
+    pullPolicy: IfNotPresent
+  retention: 15d
+  persistentVolume:
+    enabled: true
+    size: 20Gi
+    storageClass: __STORAGE_CLASS__
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  service:
+    servicePort: 9090
+  global:
+    scrape_interval: 60s
+    scrape_timeout: 30s
+
+extraScrapeConfigs: |
+  - job_name: confluent-pods
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - __NAMESPACE__
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: prometheus
+      # Satu target per pod; container lain memakai port yang sama.
+      - source_labels: [__meta_kubernetes_pod_container_name]
+        action: keep
+        regex: (kafka|kraftcontroller|connect|schemaregistry|ksqldb|controlcenter)
+      - source_labels: [__meta_kubernetes_pod_label_platform_confluent_io_type]
+        action: keep
+        regex: .+
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: kubernetes_namespace
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_label_platform_confluent_io_type]
+        target_label: platform_confluent_io_type
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - target_label: confluent_platform
+        replacement: "true"
+    metric_relabel_configs:
+      # Kardinalitas REST/Jersey tidak dipakai dashboard dan membengkakkan TSDB.
+      - source_labels: [__name__]
+        action: drop
+        regex: (io_confluent_rest_.*|kafka_rest_jersey_.*)

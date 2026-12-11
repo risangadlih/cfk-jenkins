@@ -1,0 +1,13 @@
+# PVC untuk project files agent Jenkins di lokasi /opt/confluent-permata.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: confluent-project
+  namespace: ${JENKINS_NAMESPACE}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ${STORAGE_CLASS}
+  resources:
+    requests:
+      storage: 5Gi

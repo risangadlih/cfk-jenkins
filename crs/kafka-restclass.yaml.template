@@ -1,0 +1,17 @@
+# kafka-restclass.yaml.template - KafkaRestClass 'default' untuk rolebinding MDS.
+# Endpoint = REST MDS yang tertanam di broker (port 8090).
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: KafkaRestClass
+metadata:
+  name: default
+  namespace: ${NAMESPACE}
+spec:
+  kafkaRest:
+    endpoint: https://kafka.${NAMESPACE}.svc.cluster.local:8090
+    authentication:
+      type: bearer
+      bearer:
+        secretRef: rest-credential
+    tls:
+      secretRef: kafka-tls

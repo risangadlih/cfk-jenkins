@@ -1,0 +1,354 @@
+{
+  "uid": "cfk-connect",
+  "title": "Confluent Platform - Connect",
+  "description": "Connect workers: instances, connectors, tasks, resource.",
+  "tags": [
+    "confluent",
+    "confluent-platform-8.3.2",
+    "cfk-3.3.1",
+    "cp-server-connect-8.3.2"
+  ],
+  "timezone": "Asia/Jakarta",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Instance",
+      "description": "count(container_memory_usage_bytes{container=\"connect\",namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(container_memory_usage_bytes{container=\"connect\",namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Connectors",
+      "description": "sum(kafka_connect_connect_worker_metrics_connector_count{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_connect_connect_worker_metrics_connector_count{kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Tasks Total",
+      "description": "sum(kafka_connect_connect_worker_metrics_task_count{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_connect_connect_worker_metrics_task_count{kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Tasks Running",
+      "description": "sum(kafka_connect_connect_worker_metrics_connector_running_task_count{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kafka_connect_connect_worker_metrics_connector_running_task_count{kubernetes_namespace=\"confluent-permata\"})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Connectors and Tasks per Worker",
+      "description": "sum by (pod)(kafka_connect_connect_worker_metrics_connector_count{kubernetes_namespace=\"confluent-permata\"}) | sum by (pod)(kafka_connect_connect_worker_metrics_task_count{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(kafka_connect_connect_worker_metrics_connector_count{kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}} connectors"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (pod)(kafka_connect_connect_worker_metrics_task_count{kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}} tasks"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Connector IO",
+      "description": "sum by (pod)(kafka_connect_connect_metrics_incoming_byte_rate{kubernetes_namespace=\"confluent-permata\"}) | sum by (pod)(kafka_connect_connect_metrics_network_io_rate{kubernetes_namespace=\"confluent-permata\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(kafka_connect_connect_metrics_incoming_byte_rate{kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}} in"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (pod)(kafka_connect_connect_metrics_network_io_rate{kubernetes_namespace=\"confluent-permata\"})",
+          "legendFormat": "{{pod}} net"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "CPU Usage",
+      "description": "sum by (pod)(rate(container_cpu_usage_seconds_total{pod=~\"connect-.*\",container=\"connect\"}[5m]))",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(rate(container_cpu_usage_seconds_total{pod=~\"connect-.*\",container=\"connect\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Memory Usage",
+      "description": "sum by (pod)(container_memory_usage_bytes{pod=~\"connect-.*\",container=\"connect\"})",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod)(container_memory_usage_bytes{pod=~\"connect-.*\",container=\"connect\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "last"
+          ]
+        }
+      }
+    }
+  ]
+}

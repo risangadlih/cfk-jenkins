@@ -1,0 +1,348 @@
+apiVersion: platform.confluent.io/v1beta1
+kind: Connect
+metadata:
+  name: connect
+  namespace: ${NAMESPACE}
+spec:
+  authorization:
+    type: rbac
+  replicas: 2
+  image:
+    application: ${REGISTRY}/confluentinc/cp-server-connect:8.3.2
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  # Plugin diunduh init container CFK dari Nexus raw-hosted (anonim read,
+  # hanya repo raw-hosted). Tanpa PVC, tanpa pod stager, tanpa kubectl cp.
+  # checksum dan versi di bawah harus cocok dengan zip di assets/plugins;
+  # tests/test_fresh_install_regressions.py menghitung ulang sha512.
+  build:
+    type: onDemand
+    onDemand:
+      storageLimit: 4G
+      plugins:
+        locationType: url
+        url:
+          - name: confluentinc-kafka-connect-datagen
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-datagen-0.7.4.zip
+            checksum: 60d00706a39e857c9259ad6460a5f5a4898e633622afc0be7f2647afa8dc473a57c9e34a33f11a01f98b2aaa3ef2f9df5b40347ed6797a7ab22df982cb8f621b
+          - name: confluentinc-kafka-connect-http-source
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-http-source-1.0.7.zip
+            checksum: 8bbb1deb64f9eca5d4323cc5dd3f5d3562c02ba97e76293d98960a65cee78866f97e918b5ceecd355ca2eb415c23d8f94101cb633f5fe10c7451e1a1e029b31e
+          - name: confluentinc-kafka-connect-jdbc
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-jdbc-10.9.10.zip
+            checksum: b6b7e226510612a573b42969900547781a97349c91c7ff7dd154c3e95004ae42d360bffda0ed7dfaf9d1527d76620ac4a06f9c62258a2667607f73a40e3fbae1
+          - name: confluentinc-kafka-connect-s3
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-s3-12.1.16.zip
+            checksum: 27dd0947f7647812f9b7a42fe7e5456d5e1f13dd9f0b8d4b7e5b9a64e42aa2256b9c49ea6c2948526330f871bcb6125a203521034accd3d76dace84d93ef6ec1
+          - name: confluentinc-kafka-connect-spooldir
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-spooldir-2.0.72.zip
+            checksum: 398c843dd73c26ba59583ef97b8d515c2930af7b312ae22f8d528724b575bcdf6bc34585bf9f3768947ed2b49bee8203ef8ef92e5a477f1ae37d8649bd3e7710
+          - name: confluentinc-kafka-connect-syslog
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/confluentinc-kafka-connect-syslog-1.5.19.zip
+            checksum: 193a8a1516344cd1644bb0a1da7e657420bd7baab622d2dd86c558371affce07c3b72220d00493c0f3b81e8f602435467b346282be3215a8ed580fc30bed360b
+          - name: splunk-kafka-connect-splunk
+            archivePath: ${NEXUS_URL}/repository/raw-hosted/connectors/splunk-kafka-connect-splunk-2.3.0.zip
+            checksum: 6e5efe3a858bbc5a66f57d79317971a77aa602872de80f7c047495e6f5c6858d46dbe0f2b8760e432478c3ff076f81bd1c80808ff9f86c7ab0f1e133360377ed
+  tls:
+    secretRef: connect-tls
+  podTemplate:
+    probe:
+      liveness:
+        # Tujuh plugin di disk HDD membuat scan classpath lambat. Beri 20 menit
+        # sebelum kubelet membunuh Connect.
+        initialDelaySeconds: 300
+        periodSeconds: 10
+        failureThreshold: 120
+        timeoutSeconds: 30
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+    podSecurityContext:
+      fsGroup: 1001
+    affinity:
+      # Pool Connect hanya 1 node (CONNECT_NODE) dengan replicas=2:
+      # required anti-affinity membuat connect-1 Pending permanen.
+      # preferred tetap menyebar kalau ada node lain, tanpa memblokir schedulability.
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: connect
+              topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${CONNECT_NODE}
+  dependencies:
+    kafka:
+      bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+    mds:
+      endpoint: https://kafka.${NAMESPACE}.svc.cluster.local:8090
+      tokenKeyPair:
+        secretRef: mds-token
+      authentication:
+        type: bearer
+        bearer:
+          secretRef: client-connect
+      tls:
+        enabled: true
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: SchemaRegistry
+metadata:
+  name: schemaregistry
+  namespace: ${NAMESPACE}
+spec:
+  authorization:
+    type: rbac
+  replicas: 2
+  image:
+    application: ${REGISTRY}/confluentinc/cp-schema-registry:8.3.2
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  tls:
+    secretRef: schemaregistry-tls
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+    podSecurityContext:
+      fsGroup: 1001
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: schemaregistry
+            topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${CONNECT_NODE}
+                    - ${C3_NODE}
+  dependencies:
+    kafka:
+      bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+    mds:
+      endpoint: https://kafka.${NAMESPACE}.svc.cluster.local:8090
+      tokenKeyPair:
+        secretRef: mds-token
+      authentication:
+        type: bearer
+        bearer:
+          secretRef: client-sr
+      tls:
+        enabled: true
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: KsqlDB
+metadata:
+  name: ksqldb
+  namespace: ${NAMESPACE}
+spec:
+  authorization:
+    type: rbac
+  replicas: 2
+  image:
+    application: ${REGISTRY}/confluentinc/cp-ksqldb-server:8.3.2
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  dataVolumeCapacity: 10Gi
+  storageClass:
+    name: ${STORAGE_CLASS}
+  tls:
+    secretRef: ksqldb-tls
+  podTemplate:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+    podSecurityContext:
+      fsGroup: 1001
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: ksqldb
+            topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${CONNECT_NODE}
+                    - ${C3_NODE}
+  dependencies:
+    kafka:
+      bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+    mds:
+      endpoint: https://kafka.${NAMESPACE}.svc.cluster.local:8090
+      tokenKeyPair:
+        secretRef: mds-token
+      authentication:
+        type: bearer
+        bearer:
+          secretRef: client-ksql
+      tls:
+        enabled: true
+---
+apiVersion: platform.confluent.io/v1beta1
+kind: ControlCenter
+metadata:
+  name: controlcenter
+  namespace: ${NAMESPACE}
+spec:
+  authorization:
+    type: rbac
+    kafkaRestClassRef:
+      name: default
+  replicas: 1
+  image:
+    application: ${REGISTRY}/confluentinc/cp-enterprise-control-center-next-gen:2.6.1
+    init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
+    pullSecretRef:
+      - confluent-registry
+  dataVolumeCapacity: 10Gi
+  storageClass:
+    name: ${STORAGE_CLASS}
+  tls:
+    secretRef: controlcenter-tls
+  services:
+    prometheus:
+      image: ${REGISTRY}/confluentinc/cp-enterprise-prometheus:2.6.1
+      authentication:
+        type: mtls
+      tls:
+        secretRef: prometheus-tls
+      pvc:
+        dataVolumeCapacity: 10Gi
+        storageClass:
+          name: ${STORAGE_CLASS}
+    alertmanager:
+      image: ${REGISTRY}/confluentinc/cp-enterprise-alertmanager:2.6.1
+      authentication:
+        type: mtls
+      tls:
+        secretRef: alertmanager-tls
+  podTemplate:
+    probe:
+      liveness:
+        periodSeconds: 10
+        failureThreshold: 5
+        timeoutSeconds: 500
+    securityContext:
+      runAsNonRoot: true
+      # uid 1000 = appuser di semua image CP; selaras dengan fsGroup PVC.
+      runAsUser: 1000
+    podSecurityContext:
+      fsGroup: 1000
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app: controlcenter
+            topologyKey: kubernetes.io/hostname
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - ${C3_NODE}
+  authentication:
+    type: ldap
+    ldap:
+      secretRef: c3-ldap
+      roles:
+        - cflt-admins
+      property:
+        useLdaps: "true"
+        contextFactory: "com.sun.jndi.ldap.LdapCtxFactory"
+        hostname: "${LDAP_HOST}"
+        port: "636"
+        authenticationMethod: "simple"
+        forceBindingLogin: "true"
+        userBaseDn: "${LDAP_USER_BASE}"
+        userRdnAttribute: "sAMAccountName"
+        userIdAttribute: "sAMAccountName"
+        userObjectClass: "user"
+        roleBaseDn: "${LDAP_GROUP_BASE}"
+        roleNameAttribute: "cn"
+        roleMemberAttribute: "member"
+        roleObjectClass: "group"
+        bindDn: ""
+        bindPassword: ""
+  dependencies:
+    kafka:
+      bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+    schemaRegistry:
+      url: https://schemaregistry.${NAMESPACE}.svc.cluster.local:8081
+      tls:
+        enabled: true
+    connect:
+      - name: connect
+        url: https://connect.${NAMESPACE}.svc.cluster.local:8083
+        tls:
+          enabled: true
+    ksqldb:
+      - name: ksqldb
+        url: https://ksqldb.${NAMESPACE}.svc.cluster.local:8088
+        tls:
+          enabled: true
+    mds:
+      endpoint: https://kafka.${NAMESPACE}.svc.cluster.local:8090
+      tokenKeyPair:
+        secretRef: mds-token
+      authentication:
+        type: bearer
+        bearer:
+          secretRef: client-c3
+      tls:
+        enabled: true
+    prometheusClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: prometheus-client-tls
+    alertManagerClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9093
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: alertmanager-client-tls
