@@ -152,7 +152,10 @@ git ls-files --error-unmatch .env.permata.example >/dev/null \
   || { echo "GAGAL: .env.permata.example tidak ikut ter-track"; exit 1; }
 git commit -m "chore: initial clean repository"
 git remote add origin git@github.com:risangadlih/cfk-jenkins.git
-git push -u origin master
+# fetch dulu: repo bisa sudah berisi commit dari percobaan sebelumnya
+git fetch origin
+# force-with-lease hanya menimpa bila remote masih di commit yang diharapkan
+git push -u origin master --force-with-lease
 # ekspektasi: push sukses, template env ikut, tanpa private key atau binary aset
 ```
 
@@ -172,9 +175,10 @@ Ekspektasi:
 
 ```bash
 ssh -T git@github.com
+git -C /tmp/cfk-jenkins-clean rev-parse HEAD origin/master
 git -C /tmp/cfk-jenkins-clean ls-remote --heads origin
 git -C /tmp/cfk-jenkins-clean push --dry-run origin HEAD:refs/heads/write-probe
-# ekspektasi: authenticated, refs/heads/master, lalu push ditolak read-only
+# ekspektasi: authenticated, dua hash sama, refs/heads/master, lalu push ditolak read-only
 ```
 
 ### 0.0.5 Setelah push
@@ -190,6 +194,12 @@ Ekspektasi:
 ### 0.0.6 Clone di cp-k8s-01
 
 ```bash
+# clone hanya untuk node yang belum punya salinan kerja
+test ! -e /home/cflt_adm/projects/confluent-permata && echo "TARGET-BELUM-ADA"
+# ekspektasi: TARGET-BELUM-ADA; bila direktori sudah ada, lewati clone dan pakai 0.0.7
+```
+
+```bash
 mkdir -p /home/cflt_adm/projects
 git clone git@github.com:risangadlih/cfk-jenkins.git \
   /home/cflt_adm/projects/confluent-permata
@@ -200,7 +210,29 @@ done
 # ekspektasi: clone sukses dan semua path wajib ada
 ```
 
-### 0.0.7 Push perubahan berikutnya
+### 0.0.7 Adopsi direktori yang sudah ada
+
+```bash
+# host operator yang sudah berisi salinan kerja, bukan node baru
+cd /home/cflt_adm/projects/confluent-permata
+mkdir -p /home/cflt_adm/backups/confluent-permata
+mv .git /home/cflt_adm/backups/confluent-permata/git-history-lama-$(date +%Y%m%d-%H%M%S)
+# ekspektasi: .git lama diarsipkan, berkas kerja tidak berubah
+```
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata
+git init -b master
+git remote add origin git@github.com:risangadlih/cfk-jenkins.git
+git fetch origin
+git reset --mixed origin/master
+git rev-parse --abbrev-ref HEAD
+git log --oneline -1
+git status --short
+# ekspektasi: master, commit 721485e, hanya berkas lokal yang belum masuk repo tampil modified
+```
+
+### 0.0.8 Push perubahan berikutnya
 
 1. Buka **Settings > Deploy keys**.
 2. Klik **Delete** pada key `cp-k8s-01-cfk-jenkins`, lalu konfirmasi.
@@ -213,6 +245,7 @@ done
 Ekspektasi:
 
 - Key tampil dengan izin write.
+- Salinan kerja sudah ada, dari clone 0.0.6 atau adopsi 0.0.7.
 
 ```bash
 # GitHub tidak bisa mengedit deploy key: hapus lalu tambah ulang tiap push

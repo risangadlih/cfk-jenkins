@@ -1729,7 +1729,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         runbook = (ROOT / "runbook-confluent-v2.12.0.md").read_text()
         self.assertNotIn("Klik key `cp-k8s-01-cfk-jenkins`", runbook)
         self.assertNotIn("Hapus centang", runbook)
-        repeat = runbook.split("### 0.0.7 Push perubahan berikutnya", 1)[1].split("## 0.1", 1)[0]
+        repeat = runbook.split("### 0.0.8 Push perubahan berikutnya", 1)[1].split("## 0.1", 1)[0]
         self.assertEqual(repeat.count("**Delete**"), 2)
         self.assertEqual(repeat.count("**Add deploy key**"), 2)
         self.assertIn("git push origin master", repeat)
@@ -1789,6 +1789,23 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertNotIn("--exclude='.env.permata*'", push)
         self.assertIn("git ls-files --error-unmatch .env.permata.example", push)
         self.assertIn(".env.permata.example", runbook.split("### 0.0.6", 1)[1].split("### 0.0.7", 1)[0])
+        # Push ulang setelah percobaan sebelumnya butuh fetch dan lease.
+        self.assertIn("git fetch origin", push)
+        self.assertIn("git push -u origin master --force-with-lease", push)
+        self.assertLess(push.find("git fetch origin"),
+                        push.find("git push -u origin master --force-with-lease"))
+        repeat = runbook.split("### 0.0.8 Push perubahan berikutnya", 1)[1].split("## 0.1", 1)[0]
+        self.assertNotIn("--force", repeat, "push rutin tidak boleh memaksa")
+
+    def test_clone_and_adopt_paths_are_separate(self):
+        runbook = (ROOT / "runbook-confluent-v2.12.0.md").read_text()
+        clone = runbook.split("### 0.0.6", 1)[1].split("### 0.0.7", 1)[0]
+        self.assertIn("test ! -e /home/cflt_adm/projects/confluent-permata", clone)
+        self.assertIn("TARGET-BELUM-ADA", clone)
+        adopt = runbook.split("### 0.0.7 Adopsi", 1)[1].split("### 0.0.8", 1)[0]
+        self.assertIn("mv .git /home/cflt_adm/backups/confluent-permata/git-history-lama-", adopt)
+        self.assertIn("git reset --mixed origin/master", adopt)
+        self.assertNotIn("reset --hard", adopt)
 
     def test_monitoring_pipeline_and_assets(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
