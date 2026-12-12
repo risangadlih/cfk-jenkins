@@ -23,6 +23,7 @@ node('cflt-agent') {
   withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
+        deleteDir()
         checkout scm
       }
 

@@ -15,6 +15,7 @@ node('cflt-agent') {
   withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
+        deleteDir()
         checkout scm
       }
 
