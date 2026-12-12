@@ -144,6 +144,10 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())
         self.assertIn("## 3.1 Verifikasi delapan job dev", t)
         self.assertIn("PRE-FLIGHT OK", t)
+        self.assertIn("stage('Checkout')", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
+        self.assertIn("checkout scm", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
+        self.assertIn("env/.env.dev.template` adalah template", t)
+        self.assertIn("cflt-agent", t)
         for w in ("Developer settings", "Fine-grained tokens", "Resource owner",
                   "Selected repositories", "Add permission", "Contents", "Read-only",
                   "Generate token", "Username and password", "Select a type of credential",
@@ -202,6 +206,7 @@ class DevRegressionTests(unittest.TestCase):
         dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertIn("PRE-FLIGHT OK", dep)
         self.assertIn("kubectl auth can-i create namespace", dep)
+        self.assertIn("tool ${T} tidak ada di image agent", dep)
         deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("Gate CR ready", deploy)
         self.assertIn("CR-READY-OK", deploy)

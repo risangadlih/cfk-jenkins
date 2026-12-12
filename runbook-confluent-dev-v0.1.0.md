@@ -177,13 +177,17 @@ Ekspektasi:
 
 ## 0.5 Job pertama: preflight
 
+- `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris rahasia placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
+- Jenkins memakai image agent yang dikonfigurasi admin Jenkins permata, label `cflt-agent`. Image itu wajib ada di registry permata dan memuat tool `kubectl`, `jq`, `envsubst`, `openssl`, `curl`, `git`, serta Helm 3. Rujukan image dev: `jenkins/inbound-agent:cflt-tools-dev` di `assets/images.txt`.
+
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.
 3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
-6. Klik **Console Output**, cek baris `PRE-FLIGHT OK`.
-7. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
+6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh berkas repo tersalin ke workspace.
+7. Cek baris `PRE-FLIGHT OK`.
+8. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
 8. Buka dashboard Jenkins, pastikan delapan job dev tampil.
 9. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
 

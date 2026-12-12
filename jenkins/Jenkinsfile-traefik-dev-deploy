@@ -18,6 +18,10 @@ node('cflt-agent') {
   withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
   withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
+      stage('Checkout') {
+        checkout scm
+      }
+
       stage('Rakit envfile') {
         sh '''
 set +x
@@ -45,6 +49,9 @@ set +x
           [ "$(kubectl get nodes --no-headers | awk '$2=="Ready"' | wc -l)" -ge 3 ] || { echo "GAGAL: node Ready kurang dari 3"; exit 1; }
           kubectl get storageclass "${STORAGE_CLASS}" >/dev/null || { echo "GAGAL: StorageClass ${STORAGE_CLASS} tidak ada"; exit 1; }
           ${PROJECT_DIR}/assets/tools/helm3/helm version --short | grep -q v3.22.1 || { echo "GAGAL: helm bukan 3.22.1"; exit 1; }
+          for T in kubectl jq envsubst openssl curl git; do
+            command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di image agent"; exit 1; }
+          done
           grep -q 'inbound-agent:cflt-tools-dev' "${PROJECT_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
           kubectl auth can-i create namespace >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh create namespace"; exit 1; }
           timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" || { echo "GAGAL: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1; }

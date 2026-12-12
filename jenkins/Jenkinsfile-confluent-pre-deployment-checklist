@@ -22,6 +22,10 @@ node('cflt-agent') {
   withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
   withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
+      stage('Checkout') {
+        checkout scm
+      }
+
     stage('Rakit envfile') {
       sh '''
 set +x
