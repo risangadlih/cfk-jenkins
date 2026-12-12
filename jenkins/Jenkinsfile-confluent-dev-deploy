@@ -23,13 +23,13 @@ node('cflt-agent') {
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
   def CERT_DIR = "${WORKSPACE}/certs"
-  def ENVFILE = env.ENVFILE_PATH ?: "${WORKSPACE}/.env.permata"
+  def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   // 12 kunci rahasia di Jenkins Secret file credential permata-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}"]) {
+  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Rakit envfile') {
         sh '''

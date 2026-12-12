@@ -12,7 +12,7 @@ node('cflt-agent') {
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
   def CERT_DIR = "${WORKSPACE}/certs"
-  def ENVFILE = env.ENVFILE_PATH ?: "${WORKSPACE}/.env.permata"
+  def ENVFILE = "${WORKSPACE}/.env.dev"
   def CHECK_MODE = env.CHECK_MODE ?: 'REPORT'
   if (!(CHECK_MODE in ['REPORT', 'STRICT'])) {
     error("CHECK_MODE harus REPORT atau STRICT, dapat: ${CHECK_MODE}")

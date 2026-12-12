@@ -126,6 +126,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("Rahasia environment dev Confluent", t)
         self.assertIn("Baris rahasia tetap memakai placeholder", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
+        self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
@@ -134,6 +135,10 @@ class DevRegressionTests(unittest.TestCase):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             j = f.read_text()
             self.assertIn("REPO_DIR", j, f.name)
+            env_line = [l for l in j.splitlines() if "withEnv([" in l][0]
+            self.assertIn('"REPO_DIR=${REPO_DIR}"', env_line, f.name)
+            self.assertIn('"CERT_DIR=${CERT_DIR}"', env_line, f.name)
+            self.assertNotIn("ENVFILE_PATH", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
         self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())

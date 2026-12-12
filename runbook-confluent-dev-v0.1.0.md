@@ -145,10 +145,9 @@ Referensi:
 2. Isi **Enter an item name** sesuai tabel.
 3. Pilih **Pipeline**, klik **OK**.
 4. Centang **This project is parameterized**.
-5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `ENVFILE_PATH`, **Default Value** kosong.
-6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
-7. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
-8. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris, klik **Save**.
+5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
+6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
+7. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris, klik **Save**.
 9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
 10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
 11. Pilih **Credentials** `github-cfk-jenkins-pat`, **Branch** `*/dev`.
@@ -295,7 +294,7 @@ Referensi:
 
 1. Buka dashboard Jenkins.
 2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.4.
-3. Buka tiap job, pastikan tiga parameter String (`ENVFILE_PATH`, `SECRETS_ID`, `PROJECT_DIR`) dan satu parameter konfirmasi.
+3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter konfirmasi Choice.
 
 Ekspektasi:
 
@@ -338,7 +337,7 @@ Referensi:
 
 1. Buka job `confluent-dev-deploy`.
 2. Klik **Build with Parameters**, isi `DEPLOY_CONFIRM` = `APPLY`.
-3. Biarkan `ENVFILE_PATH` kosong dan `SECRETS_ID` = `dev-secrets-env`.
+3. Pastikan `SECRETS_ID` = `dev-secrets-env`.
 4. Klik **Build**, tunggu status `Success`.
 
 - Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
