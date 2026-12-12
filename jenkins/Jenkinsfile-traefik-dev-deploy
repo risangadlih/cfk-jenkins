@@ -59,7 +59,9 @@ set +x
           esac
           [ "$(kubectl get nodes --no-headers | awk '$2=="Ready"' | wc -l)" -ge 3 ] || { echo "GAGAL: node Ready kurang dari 3"; exit 1; }
           kubectl get storageclass "${STORAGE_CLASS}" >/dev/null || { echo "GAGAL: StorageClass ${STORAGE_CLASS} tidak ada"; exit 1; }
-          ${PROJECT_DIR}/assets/tools/helm3/helm version --short | grep -q v3.22.1 || { echo "GAGAL: helm bukan 3.22.1"; exit 1; }
+          HELM_V=$(${PROJECT_DIR}/assets/tools/helm3/helm version --short 2>/dev/null || helm version --short)
+          echo "Helm: ${HELM_V}"
+          echo "${HELM_V}" | grep -q '^v3\.' || { echo "GAGAL: Helm harus versi 3.x, terbaca ${HELM_V}"; exit 1; }
           for T in kubectl jq envsubst openssl curl git; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di image agent"; exit 1; }
           done

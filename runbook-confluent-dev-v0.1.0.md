@@ -199,7 +199,7 @@ Ekspektasi:
 Ekspektasi:
 
 - Job `Success`.
-- `PRE-FLIGHT OK` memuat versi Kubernetes, minimal tiga node Ready, StorageClass, Helm 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
+- `PRE-FLIGHT OK` memuat versi Kubernetes, minimal tiga node Ready, StorageClass, Helm 3.x, direkomendasikan 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
 - Lab memakai Kubernetes di luar matriks, jadi pilih `K8S_MATRIX` = `ALLOW-LAB` dan cek baris `PERINGATAN`. Permata wajib `STRICT` dengan Kubernetes 1.31.
 - Delapan job dev tampil di dashboard.
 - Tanpa satu pun perintah terminal.
