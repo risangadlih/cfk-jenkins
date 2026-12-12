@@ -66,7 +66,7 @@ set +x
           for T in kubectl jq envsubst openssl curl git; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di image agent"; exit 1; }
           done
-          grep -q 'inbound-agent:cflt-tools-dev' "${PROJECT_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
+          grep -q 'inbound-agent:cflt-tools-dev' "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
           kubectl auth can-i create namespace >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh create namespace"; exit 1; }
           timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" || { echo "GAGAL: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1; }
           echo "PRE-FLIGHT OK: kubernetes ${KVER}, namespace ${NAMESPACE}, storage ${STORAGE_CLASS}, helm 3.22.1, LDAP ok, RBAC ok"

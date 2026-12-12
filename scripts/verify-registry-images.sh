@@ -18,7 +18,7 @@ else
   USER="${REGISTRY_USER:?REGISTRY_USER wajib diisi}"
   PASS="${REGISTRY_PASS:?REGISTRY_PASS wajib diisi}"
 fi
-LIST="${PROJECT_DIR}/assets/images.txt"
+LIST="${REPO_DIR:-${PROJECT_DIR}}/assets/images.txt"
 
 [ -s "${LIST}" ] || { echo "HILANG: ${LIST}" >&2; exit 1; }
 

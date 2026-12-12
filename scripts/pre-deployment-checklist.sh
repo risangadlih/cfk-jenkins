@@ -491,7 +491,7 @@ LIST_MISS=""
 while IFS= read -r IMG; do
   [ -n "${IMG}" ] || continue
   REF="${IMG#*/}"
-  grep -qF "${REF}" "${PROJECT_DIR}/assets/images.txt" 2>/dev/null \
+  grep -qF "${REF}" "${REPO_DIR:-${PROJECT_DIR}}/assets/images.txt" 2>/dev/null \
     || LIST_MISS="${LIST_MISS} ${REF}"
 done <<< "${CR_IMAGES}"
 if [ -z "${LIST_MISS}" ]; then
