@@ -128,6 +128,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
+                  "`K8S_MATRIX` | `STRICT`, `ALLOW-LAB`", "Envfile dirakit: 50 variabel",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
@@ -207,6 +208,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("PRE-FLIGHT OK", dep)
         self.assertIn("kubectl auth can-i create namespace", dep)
         self.assertIn("tool ${T} tidak ada di image agent", dep)
+        self.assertIn("K8S_MATRIX", dep)
+        self.assertIn("ALLOW-LAB", dep)
+        self.assertIn("MATRIX-OK", dep)
+        for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
+            self.assertIn("NSEC", f.read_text(), f.name)
         deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("Gate CR ready", deploy)
         self.assertIn("CR-READY-OK", deploy)

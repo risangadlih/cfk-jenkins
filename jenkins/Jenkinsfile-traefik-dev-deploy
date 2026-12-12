@@ -9,6 +9,8 @@ node('cflt-agent') {
   timeout(time: 60, unit: 'MINUTES') {
   def CONFIRM = env.TRAEFIK_CONFIRM ?: 'PLAN'
   if (!(CONFIRM in ['PLAN', 'APPLY'])) { error("TRAEFIK_CONFIRM harus PLAN atau APPLY, dapat: ${CONFIRM}") }
+  def MATRIX = env.K8S_MATRIX ?: 'STRICT'
+  if (!(MATRIX in ['STRICT', 'ALLOW-LAB'])) { error("K8S_MATRIX harus STRICT atau ALLOW-LAB, dapat: ${MATRIX}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
   def CERT_DIR = "${WORKSPACE}/certs"
@@ -16,7 +18,7 @@ node('cflt-agent') {
   echo "TRAEFIK_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "K8S_MATRIX=${MATRIX}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         checkout scm
@@ -35,6 +37,8 @@ set +x
           SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
           { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; echo "$DEV_SECRETS"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
+          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
+          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Tempel 13 baris export sekaligus."; exit 1; }
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -45,7 +49,14 @@ set +x
           set -eu
           . "${ENVFILE}"
           KVER=$(kubectl version -o json | jq -r '.serverVersion.gitVersion')
-          case "${KVER}" in v1.28*|v1.29*|v1.30*|v1.31*|v1.32*|v1.33*|v1.34*|v1.35*|v1.36*) ;; *) echo "GAGAL: Kubernetes ${KVER} di luar matriks CFK 3.3"; exit 1;; esac
+          case "${KVER}" in
+            v1.28*|v1.29*|v1.30*|v1.31*|v1.32*|v1.33*|v1.34*|v1.35*|v1.36*) echo "MATRIX-OK: ${KVER}" ;;
+            *) if [ "${K8S_MATRIX}" = "ALLOW-LAB" ]; then
+                 echo "PERINGATAN: Kubernetes ${KVER} di luar matriks CFK 3.3, diizinkan karena K8S_MATRIX=ALLOW-LAB. Jangan pakai di permata."
+               else
+                 echo "GAGAL: Kubernetes ${KVER} di luar matriks CFK 3.3. Set K8S_MATRIX=ALLOW-LAB hanya untuk lab."; exit 1
+               fi ;;
+          esac
           [ "$(kubectl get nodes --no-headers | awk '$2=="Ready"' | wc -l)" -ge 3 ] || { echo "GAGAL: node Ready kurang dari 3"; exit 1; }
           kubectl get storageclass "${STORAGE_CLASS}" >/dev/null || { echo "GAGAL: StorageClass ${STORAGE_CLASS} tidak ada"; exit 1; }
           ${PROJECT_DIR}/assets/tools/helm3/helm version --short | grep -q v3.22.1 || { echo "GAGAL: helm bukan 3.22.1"; exit 1; }

@@ -147,7 +147,9 @@ Referensi:
 4. Centang **This project is parameterized**.
 5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
 6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
-7. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris, klik **Save**.
+7. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris.
+8. Untuk `traefik-dev-deploy` saja, ulangi langkah 7 untuk parameter `K8S_MATRIX`.
+9. Klik **Save**.
 9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
 10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
 11. Pilih **Credentials** `github-cfk-jenkins-pat`, **Branch** `*/dev`.
@@ -158,6 +160,7 @@ Referensi:
 | Job | Script Path | Parameter | Nilai |
 |---|---|---|---|
 | `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM` | `PLAN`, `APPLY` |
+| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `K8S_MATRIX` | `STRICT`, `ALLOW-LAB` |
 | `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -186,15 +189,18 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh berkas repo tersalin ke workspace.
-7. Cek baris `PRE-FLIGHT OK`.
-8. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
+7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris rahasia`, perbaiki credential di 0.3 dengan menempel 13 baris.
+8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
+9. Cek baris `PRE-FLIGHT OK`.
+10. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
 8. Buka dashboard Jenkins, pastikan delapan job dev tampil.
 9. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
 
 Ekspektasi:
 
 - Job `Success`.
-- `PRE-FLIGHT OK` memuat Kubernetes v1.31.x, minimal tiga node Ready, StorageClass, Helm 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
+- `PRE-FLIGHT OK` memuat versi Kubernetes, minimal tiga node Ready, StorageClass, Helm 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
+- Lab memakai Kubernetes di luar matriks, jadi pilih `K8S_MATRIX` = `ALLOW-LAB` dan cek baris `PERINGATAN`. Permata wajib `STRICT` dengan Kubernetes 1.31.
 - Delapan job dev tampil di dashboard.
 - Tanpa satu pun perintah terminal.
 
