@@ -6,7 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
-CERT_DIR="${PROJECT_DIR}/certs"
+CERT_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
 ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
 
 # shellcheck source=/dev/null

@@ -80,7 +80,7 @@ Referensi:
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka berkas `env/.env.dev.template`, klik ikon **pencil**.
 3. Ganti nilai non-rahasia: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
-4. Biarkan placeholder baris rahasia apa adanya. Nilainya tidak diisi di sini; diisi pada credential `dev-secrets-env` di 0.3.
+4. Baris rahasia tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.3.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
 7. Di bawah field, pilih radio **Commit directly to the dev branch**.
@@ -90,7 +90,6 @@ Referensi:
 Ekspektasi:
 
 - Commit tampil di branch `dev`.
-- Nilai divalidasi job pertama di 0.5, sebelum digunakan job lain.
 
 Referensi:
 - https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files
@@ -146,10 +145,10 @@ Referensi:
 2. Isi **Enter an item name** sesuai tabel.
 3. Pilih **Pipeline**, klik **OK**.
 4. Centang **This project is parameterized**.
-5. Tambah **String Parameter** dengan **Name** `ENVFILE_PATH`, **Default Value** kosong.
-6. Tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
-7. Tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
-8. Tambah parameter konfirmasi sesuai tabel.
+5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `ENVFILE_PATH`, **Default Value** kosong.
+6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
+7. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
+8. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris, klik **Save**.
 9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
 10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
 11. Pilih **Credentials** `github-cfk-jenkins-pat`, **Branch** `*/dev`.
@@ -157,16 +156,16 @@ Referensi:
 13. Klik **Save**.
 14. Ulangi untuk setiap baris tabel.
 
-| Job | Script Path | Parameter konfirmasi |
-|---|---|---|
-| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM` |
-| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` |
-| `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` |
-| `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` |
-| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` |
-| `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` |
-| `confluent-dev-monitoring-deploy` | `jenkins/Jenkinsfile-confluent-dev-monitoring-deploy` | `MONITORING_CONFIRM` |
-| `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` |
+| Job | Script Path | Parameter | Nilai |
+|---|---|---|---|
+| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM` | `PLAN`, `APPLY` |
+| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
+| `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
+| `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
+| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `RUN` |
+| `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
+| `confluent-dev-monitoring-deploy` | `jenkins/Jenkinsfile-confluent-dev-monitoring-deploy` | `MONITORING_CONFIRM` | `PLAN`, `APPLY` |
+| `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 
 Ekspektasi:
 
@@ -174,6 +173,8 @@ Ekspektasi:
 - Job lain di Jenkins boleh ada dan tidak dilayani runbook ini.
 - Bila nama job sudah dipakai, Jenkins menolak; gunakan nama lain dan sesuaikan tabel.
 - Checkout job memakai HTTPS dan PAT, bukan SSH.
+- Berkas repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
+- Aset biner (`assets/charts`, `assets/tools/helm3`, `assets/plugins`) dibaca dari `${PROJECT_DIR}/assets`. Pastikan direktori itu terisi di agent.
 
 ## 0.5 Job pertama: preflight
 

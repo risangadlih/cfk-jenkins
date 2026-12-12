@@ -6,6 +6,8 @@
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = env.ENVFILE_PATH ?: "${WORKSPACE}/.env.permata"
   def CONFIRM = env.FUNCTIONAL_CONFIRM ?: 'RUN'
   if (!(CONFIRM in ['RUN'])) { error("FUNCTIONAL_CONFIRM harus RUN, dapat: ${CONFIRM}") }
@@ -19,7 +21,7 @@ node('cflt-agent') {
 set +x
           set -eu
           umask 077
-          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          TPL="${REPO_DIR}/env/.env.dev.template"
           [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
@@ -43,7 +45,7 @@ set +x
           STATE=$(kubectl -n "${NAMESPACE}" get pod test-client -o jsonpath='{.status.phase}' 2>/dev/null || true)
           if [ "${STATE}" != "Running" ]; then
             kubectl -n "${NAMESPACE}" delete pod test-client --ignore-not-found
-            envsubst < "${PROJECT_DIR}/crds/test-client.yaml" | kubectl apply -f -
+            envsubst < "${REPO_DIR}/crds/test-client.yaml" | kubectl apply -f -
           fi
           kubectl -n "${NAMESPACE}" wait --for=condition=Ready pod/test-client --timeout=180s
           echo "Pre-flight akses testing OK."
@@ -128,9 +130,9 @@ set +x
           sleep 5
           H="controlcenter.${NAMESPACE}.svc.cluster.local"
           VAL=$(curl -s --resolve "${H}:19090:127.0.0.1" \
-            --cert "${PROJECT_DIR}/certs/prometheus-client.crt" \
-            --key "${PROJECT_DIR}/certs/prometheus-client.key" \
-            --cacert "${PROJECT_DIR}/certs/rootca.crt" \
+            --cert "${CERT_DIR}/prometheus-client.crt" \
+            --key "${CERT_DIR}/prometheus-client.key" \
+            --cacert "${CERT_DIR}/rootca.crt" \
             "https://${H}:19090/api/v1/query?query=io_confluent_telemetry_http_exporter_items_succeeded" \
             | grep -o '"value":[^]]*]' | head -n 1 | awk -F'"' '{print $4}')
           echo "items_succeeded=${VAL}"
@@ -155,7 +157,7 @@ set +x
               *) echo "GAGAL: ${NAME} tidak menolak tanpa bearer (HTTP ${CODE})"; exit 1 ;;
             esac
           done
-          bash "${PROJECT_DIR}/tests/run-functional-test.sh"
+          bash "${REPO_DIR}/tests/run-functional-test.sh"
         '''
       }
       stage('Status resource') {

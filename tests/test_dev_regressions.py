@@ -124,7 +124,19 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn(f"export {key}='<ISI-DI-SINI>'", t, key)
         self.assertIn("Kredensial rahasia pipeline environment dev", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
-        self.assertIn("Biarkan placeholder baris rahasia apa adanya", t)
+        self.assertIn("Baris rahasia tetap memakai placeholder", t)
+        self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
+        for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
+                  "`CHECK_MODE` | `REPORT`, `STRICT`",
+                  "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
+            self.assertIn(w, t, w)
+        self.assertIn("dibaca dari checkout job", t)
+        for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
+            j = f.read_text()
+            self.assertIn("REPO_DIR", j, f.name)
+            self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
+            self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
+        self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())
         self.assertIn("## 3.1 Verifikasi delapan job dev", t)
         self.assertIn("PRE-FLIGHT OK", t)
         for w in ("Developer settings", "Fine-grained tokens", "Resource owner",
@@ -207,7 +219,8 @@ class DevRegressionTests(unittest.TestCase):
                 self.assertFalse(line.strip().startswith("#"), f"{f.name}: {line}")
             self.assertNotIn("confluent-permata", t, f.name)
         tml = (ROOT / "env/.env.dev.template").read_text()
-        self.assertIn("# Satu sumber nilai environment dev.", tml)
+        self.assertIn("# Confluent Platform environment template (dev).", tml)
+        self.assertNotIn("Satu sumber nilai environment dev", tml)
         for bad in ("OFFLINE", "POD_CIDR", "LOCAL_PATH_VERSION", "NEXUS_HOST",
                     "NEXUS_PORT", "NEXUS_REGISTRY", "LDAP_SVC_BASE",
                     "JENKINS_URL", "JENKINS_NODE", "CP_VERSION", "CFK_VERSION",

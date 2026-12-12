@@ -11,7 +11,7 @@ umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 NAMESPACE=""
-CERT_DIR="${PROJECT_DIR}/certs"
+CERT_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
 ROOT_CA_CERT="${CERT_DIR}/rootca.crt"
 ENV_FILE="${ENVFILE:-${PROJECT_DIR}/.env.permata}"
 

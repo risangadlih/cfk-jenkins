@@ -36,8 +36,8 @@ kubectl -n "${MON_NS}" create secret generic grafana-admin \
   --from-literal=admin-password="${GRAFANA_ADMIN_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "${MON_NS}" create secret tls traefik-tls \
-  --cert="${PROJECT_DIR}/certs/traefik-wildcard.crt" \
-  --key="${PROJECT_DIR}/certs/traefik-wildcard.key" \
+  --cert="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.crt" \
+  --key="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.key" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 sed -e "s|__STORAGE_CLASS__|${STORAGE_CLASS}|g" -e "s|__NAMESPACE__|${NAMESPACE}|g" \

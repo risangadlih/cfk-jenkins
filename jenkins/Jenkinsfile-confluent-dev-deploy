@@ -21,6 +21,8 @@ node('cflt-agent') {
   def CONFIRM = env.DEPLOY_CONFIRM ?: 'PLAN'
   if (!(CONFIRM in ['PLAN', 'APPLY'])) { error("DEPLOY_CONFIRM harus PLAN atau APPLY, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = env.ENVFILE_PATH ?: "${WORKSPACE}/.env.permata"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
@@ -34,7 +36,7 @@ node('cflt-agent') {
 set +x
           set -eu
           umask 077
-          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          TPL="${REPO_DIR}/env/.env.dev.template"
           [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
@@ -64,14 +66,6 @@ set +x
           RELEASED=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{"\\n"}{end}' | wc -l)
           echo "Namespace ${NAMESPACE} phase=${PHASE:-absent}; PV Released=${RELEASED}"
         '''
-      }
-
-      stage('Pipeline source sync') {
-        if (env.DEPLOY_CONFIRM == 'APPLY') {
-          sh 'set +x; bash "${PROJECT_DIR}/scripts/sync-pipeline-repo.sh" "${PROJECT_DIR}"'
-        } else {
-          echo 'MODE PLAN: sinkronisasi pipeline repo dilewati.'
-        }
       }
 
       stage('Pre-flight') {
@@ -146,7 +140,7 @@ set +x
           fi
 
           # 5. Cek sertifikat wajib ada dan berukuran bukan nol
-          CERT_DIR="${PROJECT_DIR}/certs"
+          CERT_DIR="${CERT_DIR}"
           for C in rootca.crt rootca.key kafka.crt; do
             if [ ! -s "${CERT_DIR}/${C}" ]; then
               echo "GAGAL PRERFLT: ${CERT_DIR}/${C} tidak ada atau kosong"; exit 1
@@ -179,8 +173,8 @@ set +x
           ACCEPTED="${CHECK_ACCEPTED:-S1-k8s S3-disk S6-total S6-broker-disk S4-dns}"
           MODE_FLAG="--strict"
           [ "${DEPLOY_CONFIRM}" = "APPLY" ] || MODE_FLAG=""
-          bash "${PROJECT_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${ACCEPTED}" \
-            --out "${PROJECT_DIR}/work/precheck-${DEPLOY_CONFIRM}"
+          bash "${REPO_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${ACCEPTED}" \
+            --out "${WORKSPACE}/work/precheck-${DEPLOY_CONFIRM}"
         '''
       }
 
@@ -189,7 +183,7 @@ set +x
 set +x
 set +x
           set -eu
-          bash "${PROJECT_DIR}/scripts/verify-registry-images.sh"
+          bash "${REPO_DIR}/scripts/verify-registry-images.sh"
         '''
       }
 
@@ -211,13 +205,13 @@ set +x
 set +x
           # Jangan cetak kredensial envfile build ke console.
           set -eu
-            PULL_SECRETS_ONLY=1 bash "${PROJECT_DIR}/scripts/create-secrets.sh"
+            PULL_SECRETS_ONLY=1 bash "${REPO_DIR}/scripts/create-secrets.sh"
           '''
           sh '''
 set +x
 set +x
           set -eu
-          bash "${PROJECT_DIR}/scripts/create-certs.sh"
+          bash "${REPO_DIR}/scripts/create-certs.sh"
           '''
         } else {
           sh '''
@@ -226,8 +220,8 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             # PLAN: jangan menyentuh cluster. Verifikasi bahan saja di filesystem.
-            for F in "${PROJECT_DIR}/scripts/create-secrets.sh" \
-                     "${PROJECT_DIR}/scripts/create-certs.sh"; do
+            for F in "${REPO_DIR}/scripts/create-secrets.sh" \
+                     "${REPO_DIR}/scripts/create-certs.sh"; do
               [ -f "$F" ] || { echo "GAGAL PLAN: script hilang: $F"; exit 1; }
             done
             echo "MODE PLAN: skip create-secrets/create-certs (read-only)."
@@ -256,7 +250,7 @@ set +x
 set +x
 set +x
           set -eu
-          bash "${PROJECT_DIR}/scripts/create-secrets.sh"
+          bash "${REPO_DIR}/scripts/create-secrets.sh"
           '''
         } else {
           sh '''
@@ -314,7 +308,7 @@ set +x
       }
 
       stage('Generate CR') {
-        sh 'set +x; bash "${PROJECT_DIR}/scripts/generate-crds.sh"'
+        sh 'set +x; bash "${REPO_DIR}/scripts/generate-crds.sh"'
       }
 
       stage('Kafka + KRaft') {
@@ -325,7 +319,7 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             . "${ENVFILE}"
-            CR="${PROJECT_DIR}/crds/kafka-kraft.yaml"
+            CR="${REPO_DIR}/crds/kafka-kraft.yaml"
 
             # Dry-run server untuk validasi CR sebelum apply (dengan envsubst)
             envsubst < "${CR}" | kubectl apply -f - --dry-run=server
@@ -359,7 +353,7 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             . "${ENVFILE}"
-            CR="${PROJECT_DIR}/crds/kafka-kraft.yaml"
+            CR="${REPO_DIR}/crds/kafka-kraft.yaml"
             [ -f "${CR}" ] || { echo "GAGAL PLAN: CR belum dihasilgan: ${CR}"; exit 1; }
             if kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1 && kubectl get crd kafkas.platform.confluent.io >/dev/null 2>&1; then
               # CRD ada: validasi sisi server (termasuk webhook/skema CFK) dengan envsubst
@@ -382,9 +376,9 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             . "${ENVFILE}"
-            CR="${PROJECT_DIR}/crds/confluent-components.yaml"
-            RB="${PROJECT_DIR}/crds/rbac-rolebindings.yaml"
-            RC="${PROJECT_DIR}/crds/kafka-restclass.yaml"
+            CR="${REPO_DIR}/crds/confluent-components.yaml"
+            RB="${REPO_DIR}/crds/rbac-rolebindings.yaml"
+            RC="${REPO_DIR}/crds/kafka-restclass.yaml"
             for F in "${CR}" "${RB}" "${RC}"; do
               [ -f "${F}" ] || { echo "GAGAL: ${F} belum dihasilkan"; exit 1; }
             done
@@ -402,7 +396,7 @@ set +x
             echo "KafkaRestClass applied"
 
             # 2) Rolebinding MDS untuk principal komponen.
-            bash "${PROJECT_DIR}/scripts/apply-rolebindings.sh"
+            bash "${REPO_DIR}/scripts/apply-rolebindings.sh"
             echo "Rolebinding diterapkan"
 
             # 3) Komponen (SR, Connect, ksqlDB, C3). Connect mengunduh plugin
@@ -433,9 +427,9 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             . "${ENVFILE}"
-            CR="${PROJECT_DIR}/crds/confluent-components.yaml"
-            RB="${PROJECT_DIR}/crds/rbac-rolebindings.yaml"
-            RC="${PROJECT_DIR}/crds/kafka-restclass.yaml"
+            CR="${REPO_DIR}/crds/confluent-components.yaml"
+            RB="${REPO_DIR}/crds/rbac-rolebindings.yaml"
+            RC="${REPO_DIR}/crds/kafka-restclass.yaml"
             [ -f "${CR}" ] || { echo "GAGAL PLAN: ${CR} belum dihasilkan"; exit 1; }
             [ -f "${RB}" ] || { echo "GAGAL PLAN: ${RB} belum dihasilkan"; exit 1; }
             [ -f "${RC}" ] || { echo "GAGAL PLAN: ${RC} belum dihasilkan"; exit 1; }
@@ -487,7 +481,7 @@ set +x
             . "${ENVFILE}"
             # Pass 2 (blocking): script menghapus binding ERROR akibat scope
             # berubah, apply ulang, lalu menunggu semua CREATED.
-            bash "${PROJECT_DIR}/scripts/apply-rolebindings.sh"
+            bash "${REPO_DIR}/scripts/apply-rolebindings.sh"
             echo "RBAC gate OK: semua rolebinding CREATED."
           '''
         } else {
@@ -506,21 +500,21 @@ set +x
 
             # Service kafka-bootstrap milik proyek (staticForHostBasedRouting tidak
             # membuat resource ini).
-            bash "${PROJECT_DIR}/scripts/generate-crds.sh"
-            kubectl apply -f "${PROJECT_DIR}/crds/bootstrap-service.yaml" --dry-run=server
-            kubectl apply -f "${PROJECT_DIR}/crds/bootstrap-service.yaml"
+            bash "${REPO_DIR}/scripts/generate-crds.sh"
+            kubectl apply -f "${REPO_DIR}/crds/bootstrap-service.yaml" --dry-run=server
+            kubectl apply -f "${REPO_DIR}/crds/bootstrap-service.yaml"
             kubectl -n "${NAMESPACE}" get svc kafka-bootstrap
 
             # Route Traefik lintas namespace (Kafka TCP + UI HTTPS).
-            kubectl apply -f "${PROJECT_DIR}/crds/traefik-routes.yaml" --dry-run=server
-            kubectl apply -f "${PROJECT_DIR}/crds/traefik-routes.yaml"
+            kubectl apply -f "${REPO_DIR}/crds/traefik-routes.yaml" --dry-run=server
+            kubectl apply -f "${REPO_DIR}/crds/traefik-routes.yaml"
             kubectl get ingressroutetcp -A
             kubectl get ingressroute -A
             echo "Routing Confluent diterapkan"
 
             # Pod curl untuk functional suite (image di-mirror ke registry offline).
-            envsubst < "${PROJECT_DIR}/crds/test-client.yaml.template" | kubectl apply -f - --dry-run=server
-            envsubst < "${PROJECT_DIR}/crds/test-client.yaml.template" | kubectl apply -f -
+            envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply -f - --dry-run=server
+            envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply -f -
             kubectl -n "${NAMESPACE}" wait --for=condition=Ready pod/test-client --timeout=180s
             echo "test-client siap"
           '''
@@ -531,7 +525,7 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             . "${ENVFILE}"
-            for F in "${PROJECT_DIR}/crds/bootstrap-service.yaml" "${PROJECT_DIR}/crds/traefik-routes.yaml"; do
+            for F in "${REPO_DIR}/crds/bootstrap-service.yaml" "${REPO_DIR}/crds/traefik-routes.yaml"; do
               [ -f "${F}" ] || { echo "GAGAL PLAN: ${F} belum dihasilkan"; exit 1; }
             done
             echo "MODE PLAN: bootstrap-service + traefik-routes siap, tidak di-apply."
@@ -625,7 +619,7 @@ set +x
 
       stage('Functional test') {
         if (env.DEPLOY_CONFIRM == 'APPLY') {
-          sh 'set +x; bash "${PROJECT_DIR}/tests/run-functional-test.sh"'
+          sh 'set +x; bash "${REPO_DIR}/tests/run-functional-test.sh"'
         } else {
           echo 'MODE PLAN: functional test dilewati.'
         }

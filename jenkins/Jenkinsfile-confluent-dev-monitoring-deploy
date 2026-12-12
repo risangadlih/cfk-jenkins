@@ -11,6 +11,8 @@ node('cflt-agent') {
   def CONFIRM = env.MONITORING_CONFIRM ?: 'PLAN'
   if (!(CONFIRM in ['PLAN', 'APPLY'])) { error("MONITORING_CONFIRM harus PLAN atau APPLY, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = env.ENVFILE_PATH ?: "${WORKSPACE}/.env.permata"
   echo "MONITORING_CONFIRM: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
@@ -22,7 +24,7 @@ node('cflt-agent') {
 set +x
           set -eu
           umask 077
-          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          TPL="${REPO_DIR}/env/.env.dev.template"
           [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
@@ -58,12 +60,12 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          W="${PROJECT_DIR}/work/monitoring"
+          W="${WORKSPACE}/work/monitoring"
           mkdir -p "${W}"
           sed -e "s|__STORAGE_CLASS__|${STORAGE_CLASS}|g" -e "s|__NAMESPACE__|${NAMESPACE}|g" \
-            "${PROJECT_DIR}/values/monitoring/prometheus-values.yaml" > "${W}/prometheus-values.yaml"
+            "${REPO_DIR}/values/monitoring/prometheus-values.yaml" > "${W}/prometheus-values.yaml"
           sed -e "s|__STORAGE_CLASS__|${STORAGE_CLASS}|g" \
-            "${PROJECT_DIR}/values/monitoring/grafana-values.yaml" > "${W}/grafana-values.yaml"
+            "${REPO_DIR}/values/monitoring/grafana-values.yaml" > "${W}/grafana-values.yaml"
           helm template prometheus "${PROJECT_DIR}/assets/charts/prometheus-31.0.2.tgz" \
             -n "${MONITORING_NAMESPACE}" -f "${W}/prometheus-values.yaml" > "${W}/prometheus-render.yaml"
           helm template grafana "${PROJECT_DIR}/assets/charts/grafana-10.5.15.tgz" \
@@ -71,14 +73,14 @@ set +x
           grep -q "kind: Deployment" "${W}/prometheus-render.yaml"
           grep -q "kind: Deployment" "${W}/grafana-render.yaml"
           # Namespace belum ada di PLAN, jadi validasi route di sisi client.
-          envsubst '${DOMAIN} ${MONITORING_NAMESPACE}' < "${PROJECT_DIR}/crds/grafana-route.yaml.template" | kubectl apply -f - --dry-run=client
+          envsubst '${DOMAIN} ${MONITORING_NAMESPACE}' < "${REPO_DIR}/crds/grafana-route.yaml.template" | kubectl apply -f - --dry-run=client
           echo "Render monitoring valid."
         '''
       }
 
       stage('Pasang monitoring') {
         if (env.MONITORING_CONFIRM == 'APPLY') {
-          sh 'set +x; bash "${PROJECT_DIR}/scripts/deploy-monitoring.sh"'
+          sh 'set +x; CERT_DIR="${CERT_DIR}" ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/deploy-monitoring.sh"'
         } else {
           echo 'MODE PLAN: tidak apply. Jalankan dengan MONITORING_CONFIRM=APPLY.'
         }

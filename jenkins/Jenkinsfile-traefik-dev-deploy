@@ -10,6 +10,8 @@ node('cflt-agent') {
   def CONFIRM = env.TRAEFIK_CONFIRM ?: 'PLAN'
   if (!(CONFIRM in ['PLAN', 'APPLY'])) { error("TRAEFIK_CONFIRM harus PLAN atau APPLY, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "TRAEFIK_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
@@ -21,7 +23,7 @@ node('cflt-agent') {
 set +x
           set -eu
           umask 077
-          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          TPL="${REPO_DIR}/env/.env.dev.template"
           [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
@@ -55,8 +57,8 @@ set +x
           sh '''
 set +x
           set -eu
-          ENVFILE="${ENVFILE}" bash "${PROJECT_DIR}/scripts/create-certs.sh"
-          openssl x509 -in "${PROJECT_DIR}/certs/traefik-wildcard.crt" -noout -ext subjectAltName,extendedKeyUsage
+          ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/create-certs.sh"
+          openssl x509 -in "${CERT_DIR}/traefik-wildcard.crt" -noout -ext subjectAltName,extendedKeyUsage
           '''
         } else {
           sh '''
@@ -78,7 +80,7 @@ set +x
             --docker-server="${REGISTRY}" --docker-username="${REGISTRY_USER:-admin}" \\
             --docker-password="${REGISTRY_PASS}" --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret tls traefik-tls \\
-            --cert="${PROJECT_DIR}/certs/traefik-wildcard.crt" --key="${PROJECT_DIR}/certs/traefik-wildcard.key" \\
+            --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
             --dry-run=client -o yaml | kubectl apply -f -
           HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
@@ -99,11 +101,11 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          mkdir -p "${PROJECT_DIR}/work/values"
+          mkdir -p "${WORKSPACE}/work/values"
           envsubst '${INGRESS_VIP} ${DOMAIN} ${TRAEFIK_NAMESPACE}' \
-            < "${PROJECT_DIR}/values/traefik-values.yaml" \
-            > "${PROJECT_DIR}/work/values/traefik-dev.yaml"
-          grep -q "${INGRESS_VIP}" "${PROJECT_DIR}/work/values/traefik-dev.yaml"
+            < "${REPO_DIR}/values/traefik-values.yaml" \
+            > "${WORKSPACE}/work/values/traefik-dev.yaml"
+          grep -q "${INGRESS_VIP}" "${WORKSPACE}/work/values/traefik-dev.yaml"
           '''
       }
 
@@ -116,7 +118,7 @@ set +x
           ${PROJECT_DIR}/assets/tools/helm3/helm upgrade --install traefik \
             "${PROJECT_DIR}/assets/charts/traefik-41.7.1.tgz" \
             --namespace "${TRAEFIK_NAMESPACE}" --create-namespace \
-            -f "${PROJECT_DIR}/work/values/traefik-dev.yaml"
+            -f "${WORKSPACE}/work/values/traefik-dev.yaml"
           kubectl -n "${TRAEFIK_NAMESPACE}" rollout status deployment/traefik --timeout=300s
           '''
         } else {
@@ -127,9 +129,9 @@ set +x
           ${PROJECT_DIR}/assets/tools/helm3/helm template traefik \
             "${PROJECT_DIR}/assets/charts/traefik-41.7.1.tgz" \
             --namespace "${TRAEFIK_NAMESPACE}" \
-            -f "${PROJECT_DIR}/work/values/traefik-dev.yaml" \
-            > "${PROJECT_DIR}/work/values/traefik-dev-render.yaml"
-          grep -q "kind: Deployment" "${PROJECT_DIR}/work/values/traefik-dev-render.yaml"
+            -f "${WORKSPACE}/work/values/traefik-dev.yaml" \
+            > "${WORKSPACE}/work/values/traefik-dev-render.yaml"
+          grep -q "kind: Deployment" "${WORKSPACE}/work/values/traefik-dev-render.yaml"
           echo "MODE PLAN: manifest dirender, tidak dipasang."
           '''
         }

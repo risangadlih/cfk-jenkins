@@ -7,6 +7,8 @@ node('cflt-agent') {
   def CONFIRM = env.MONITORING_TEARDOWN_CONFIRM ?: 'DRY-RUN'
   if (!(CONFIRM in ['DRY-RUN', 'DELETE'])) { error("MONITORING_TEARDOWN_CONFIRM harus DRY-RUN atau DELETE, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "MONITORING_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
@@ -17,7 +19,7 @@ node('cflt-agent') {
 set +x
           set -eu
           umask 077
-          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          TPL="${REPO_DIR}/env/.env.dev.template"
           [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
