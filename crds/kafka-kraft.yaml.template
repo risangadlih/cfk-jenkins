@@ -181,12 +181,9 @@ spec:
             enabled: true
   configOverrides:
     server:
-      # Workaround for CFK bug: KRaft mode configures controller listener with FileLoginModule
       - listener.name.controller.plain.sasl.jaas.config=${file:/mnt/secrets/credential-plain/plain-jaas.conf:sasl.jaas.config}
-      # Include broker principal (svc-cflt-kafka) as init cluster admin so auth-reader can access _confluent-metadata-auth topic during startup
       - confluent.metadata.init.cluster.admins=User:${MDS_ADMIN_USER},User:${KAFKA_USER}
       - inter.broker.protocol.version=4.3
-      # local-path tidak mereplikasi blok: cegah ack dari ISR menyusut.
       - min.insync.replicas=2
       - unclean.leader.election.enable=false
       - confluent.metadata.server.user.store=LDAP
@@ -206,8 +203,6 @@ spec:
       - ldap.group.member.attribute.pattern=CN=(.*),OU=.*
       - ldap.group.object.class=group
       - ldap.search.mode=GROUPS
-      # Telemetri broker ke Prometheus C3: mengisi tab Clients (producer,
-      # consumer, share group). Tanpa ini tab Clients kosong.
       - confluent.telemetry.external.client.metrics.push.enabled=true
       - confluent.telemetry.external.client.metrics.delta.temporality=false
       - confluent.telemetry.external.client.metrics.subscription.interval.ms.list=60000

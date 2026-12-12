@@ -1,0 +1,32 @@
+# Dependency Aset Dev
+
+Berkas besar tidak disimpan di git. Tabel ini menentukan aset yang wajib ada di
+worktree dev, dan aset yang sengaja tidak dipakai.
+
+| Aset | Dipakai oleh | Wajib |
+|---|---|---|
+| `assets/tools/helm3/helm` | Runbook dev Section 3, 5, 9 | ya |
+| `assets/charts/traefik-41.7.1.tgz` | Runbook dev Section 3.1 | ya |
+| `assets/charts/confluent-for-kubernetes-0.1718.99.tgz` | Runbook dev Section 5.1 | ya |
+| `assets/charts/prometheus-31.0.2.tgz` | `scripts/deploy-monitoring.sh` | ya |
+| `assets/charts/grafana-10.5.15.tgz` | `scripts/deploy-monitoring.sh` | ya |
+| `assets/dashboards` | `scripts/deploy-monitoring.sh` | ya |
+| `assets/images.txt` | `scripts/pre-deployment-checklist.sh` | ya |
+| `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh` | ya |
+| `assets/images/jenkins-agent/Dockerfile` | Build agent dev `jenkins/inbound-agent:cflt-tools-dev` di Nexus | ya |
+| `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |
+| `assets/charts/cert-manager-v1.21.2.tgz` | Tidak dipakai, hanya job infra lab | tidak |
+| `assets/tools/helm-v4.3.0-linux-amd64.tar.gz` | Tidak dipakai, CFK membutuhkan Helm 3 | tidak |
+| `assets/plugins/*.zip` | Tidak dipakai, plugin sudah ada di Nexus | tidak |
+| `assets/manifests/calico-v3.33.0.yaml` | Tidak dipakai, hanya job infra lab | tidak |
+| `assets/manifests/local-path-storage.yaml` | Tidak dipakai, NKP memakai CSI sendiri | tidak |
+
+Referensi:
+- https://github.com/helm/helm/releases/tag/v3.22.1
+- https://docs.confluent.io/operator/3.3/co-supported-environments.html
+- https://docs.confluent.io/operator/3.3/co-custom-registry.html
+
+Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools-dev`. Belum ada di Nexus permata, jadi wajib masuk `assets/images.txt` untuk mirror.
+
+Catatan Helm: CFK 3.3 membutuhkan Helm 3. Versi yang direkomendasikan 3.22.1.
+Biner dev memakai `assets/tools/helm3/helm` dan tidak disimpan di git.

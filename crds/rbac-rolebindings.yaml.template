@@ -1,23 +1,4 @@
-# rbac-rolebindings.yaml.template - MDS rolebinding untuk principal komponen Confluent.
-# Tanpa ini, SR/Connect/ksqlDB/C3 crash dengan TopicAuthorizationException
-# karena Kafka sudah authorization.type=rbac (root cause build #17).
-# Principal = user LDAP yang dipakai secret bearer client-* (lihat create-secrets.sh).
-#
-# Catatan RBAC (2026-11-04): SystemAdmin saja TIDAK memberi akses operasi
-# resource pada SR/Connect/ksqlDB. 403 "denied operation Write on Subject"
-# terjadi saat binding hanya scope kafka-cluster. Komponen butuh binding ke
-# cluster id masing-masing. Detail MDS CP 8.3:
-#  - SecurityAdmin = role CLUSTER-LEVEL (tanpa resourcePatterns) pada cluster
-#    id komponen → akses penuh subject/connector/stream/ksqlDB cluster.
-#  - ResourceOwner pada kafka cluster WAJIB punya resourcePatterns (40002 kalau
-#    kosong); pakai DeveloperWrite/DeveloperRead + PREFIXED pattern per topic.
-#  - DeveloperManage juga wajib resourcePatterns, tidak bisa cluster-level.
-# Placeholder KAFKA_CLUSTER_ID (gaya dollar-brace) bukan secret: baru diketahui
-# setelah Kafka Ready, maka dibiarkan di file hasil generate dan di-substitusi
-# saat apply (Jenkins query .status.clusterID dari cluster hidup).
 
-# --- SystemAdmin dasar ---
-# Akses awal tiap principal komponen. Role ini hanya cluster Kafka, bukan resource SR/Connect/ksqlDB.
 
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
@@ -71,10 +52,6 @@ spec:
 
 ---
 
-# --- Schema Registry ---
-# SecurityAdmin untuk cluster SR, DeveloperWrite/Read untuk subject ftest dengan pattern PREFIXED.
-
-# SecurityAdmin cluster-level SR = akses penuh operasi subject (register/read).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -91,8 +68,6 @@ spec:
 
 ---
 
-# Write/Read subject untuk API client (SecurityAdmin TIDAK cukup - 40301
-# "denied operation Write on Subject"; DeveloperWrite+Subject pattern wajib).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -133,11 +108,6 @@ spec:
 
 ---
 
-# --- Connect ---
-# SecurityAdmin untuk cluster Connect, ResourceOwner dan Developer* untuk connector ftest.
-
-# SecurityAdmin cluster-level Connect = lihat status; CRUD connector butuh
-# ResourceOwner dengan resourcePattern Connector (SecurityAdmin saja → 403).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -174,8 +144,6 @@ spec:
 
 ---
 
-# Akses topic worker Connect untuk topic fungsional (prefix ftest-*).
-# MDS: DeveloperManage/Write/Read WAJIB resourcePatterns.
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -236,10 +204,6 @@ spec:
 
 ---
 
-# --- ksqlDB ---
-# SecurityAdmin untuk eksekusi statement ksqlDB, Developer* untuk topic dan group ftest.
-
-# SecurityAdmin cluster-level ksqlDB = eksekusi statement SQL.
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -256,7 +220,6 @@ spec:
 
 ---
 
-# Akses topic untuk stream/table ksqlDB (auto-create + read/write, prefix ftest).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -317,10 +280,6 @@ spec:
 
 ---
 
-# --- Control Center ---
-# ClusterAdmin lintas cluster dan scope eksplisit agar C3 menampilkan Connect, ksqlDB, dan SR.
-
-# ClusterAccess untuk caller MDS (C3 dan KafkaRestClass melihat resource antar cluster).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -336,9 +295,6 @@ spec:
 
 ---
 
-# C3 butuh scope eksplisit per cluster untuk menampilkan Connect/ksqlDB/SR.
-# Tanpa binding ini, visibility filter MDS membuang cluster dari UI walau
-# koneksi sehat (GET /2.0/clusters/ksql balas []).
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -422,10 +378,6 @@ spec:
     name: "*"
 
 ---
-
-# --- Platform administration ---
-# SystemAdmin bersifat per cluster. Empat binding ini memberi akses penuh
-# dan kemampuan mengelola role binding di Kafka, SR, Connect, dan ksqlDB.
 
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding

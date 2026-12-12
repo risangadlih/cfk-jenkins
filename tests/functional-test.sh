@@ -2,17 +2,18 @@
 # functional-test.sh - Functional test suite Confluent Platform (RBAC/MDS token).
 # Jalankan dari pod yang punya curl + akses DNS svc cluster (mis. test-client).
 # Sumber: runbook Section 7.x. Prasyarat: rolebinding cluster-scope CREATED
-# (crs/rbac-rolebindings.yaml) dan MDS Kafka Ready.
+# (crds/rbac-rolebindings.yaml) dan MDS Kafka Ready.
 #
 # Alur token MDS CP 8.x: GET /security/1.0/authenticate dengan Basic auth
 # → {"auth_token": "<jwt>"}. BUKAN POST/grant_type; field access_token kosong.
 
 set -u
-MDS="${MDS_URL:-https://kafka.confluent-permata.svc.cluster.local:8090}"
-SR="${SR_URL:-https://schemaregistry.confluent-permata.svc.cluster.local:8081}"
-CT="${CONNECT_URL:-https://connect.confluent-permata.svc.cluster.local:8083}"
-KS="${KSQL_URL:-https://ksqldb.confluent-permata.svc.cluster.local:8088}"
-C3="${C3_URL:-https://controlcenter.confluent-permata.svc.cluster.local:9021}"
+NS="${NAMESPACE:-confluent-dev}"
+MDS="${MDS_URL:-https://kafka.${NS}.svc.cluster.local:8090}"
+SR="${SR_URL:-https://schemaregistry.${NS}.svc.cluster.local:8081}"
+CT="${CONNECT_URL:-https://connect.${NS}.svc.cluster.local:8083}"
+KS="${KSQL_URL:-https://ksqldb.${NS}.svc.cluster.local:8088}"
+C3="${C3_URL:-https://controlcenter.${NS}.svc.cluster.local:9021}"
 
 U_SR="${SR_CLIENT_USER:?SR_CLIENT_USER wajib diisi}"
 U_CT="${CONNECT_CLIENT_USER:?CONNECT_CLIENT_USER wajib diisi}"
@@ -25,7 +26,7 @@ P_KS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi}"
 P_C3="${C3_CLIENT_PASS:?C3_CLIENT_PASS wajib diisi}"
 
 # SR/Connect/ksqlDB wajib mTLS: sertifikat client dipasang di /certs
-# (secret controlcenter-tls, lihat crs/test-client.yaml).
+# (secret controlcenter-tls, lihat crds/test-client.yaml).
 CURL="curl -sk --cert /certs/fullchain.pem --key /certs/privkey.pem --cacert /certs/cacerts.pem"
 
 PASS=0
@@ -89,6 +90,10 @@ echo "================ TEST C3: UI + backend ================"
 ${CURL} -o /dev/null -w "%{http_code}" "${C3}/" | grep -q 200 && ok "C3 UI HTTP 200" || bad "C3 UI"
 ${CURL} -H "Authorization: Bearer $T_C3" "${C3}/2.0/clusters/connect" | grep -q clusterId \
   && ok "C3 melihat cluster Connect" || bad "C3 cluster Connect"
+
+echo "================ TEST RBAC: rolebinding ================"
+RBN=$(kubectl -n "${NS}" get confluentrolebinding --no-headers -o custom-columns=ST:.status.state 2>/dev/null | grep -c CREATED || true)
+[ "${RBN}" -ge 4 ] && ok "RBAC rolebinding CREATED (${RBN})" || bad "RBAC rolebinding tervalidasi: ${RBN}"
 
 echo "================ RINGKASAN ================"
 echo "PASS=${PASS} FAIL=${FAIL}"

@@ -9,8 +9,6 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    # Dua label ini terverifikasi ada di pod Kafka (docs CFK podAntiAffinity
-    # memakai app: kafka; webhook CFK 3.3 memakai confluent-platform).
     app: kafka
     confluent-platform: "true"
   ports:

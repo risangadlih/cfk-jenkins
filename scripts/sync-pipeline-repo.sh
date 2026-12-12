@@ -22,13 +22,15 @@ fi
 git config --global --add safe.directory "${WORK}" 2>/dev/null || true
 git config --global --add safe.directory "${BARE}" 2>/dev/null || true
 
-for F in jenkins/Jenkinsfile-confluent-permata-deploy \
-         jenkins/Jenkinsfile-confluent-permata-teardown \
-         jenkins/Jenkinsfile-confluent-permata-akses-testing \
+for F in jenkins/Jenkinsfile-traefik-dev-deploy \
+         jenkins/Jenkinsfile-traefik-dev-teardown \
+         jenkins/Jenkinsfile-confluent-dev-deploy \
+         jenkins/Jenkinsfile-confluent-dev-teardown \
+         jenkins/Jenkinsfile-confluent-dev-functional-testing \
          jenkins/Jenkinsfile-confluent-pre-deployment-checklist \
-         jenkins/Jenkinsfile-confluent-permata-monitoring \
-         jenkins/Jenkinsfile-infra-permata-deploy \
-         jenkins/Jenkinsfile-infra-permata-teardown; do
+         jenkins/Jenkinsfile-confluent-dev-monitoring-deploy \
+         jenkins/Jenkinsfile-confluent-dev-monitoring-teardown; do
+
   [ -f "${PROJECT_DIR}/${F}" ] || { echo "GAGAL: ${PROJECT_DIR}/${F} tidak ada" >&2; exit 1; }
   install -m 644 "${PROJECT_DIR}/${F}" "${WORK}/${F}"
 done

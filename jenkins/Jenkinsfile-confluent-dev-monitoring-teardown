@@ -1,0 +1,54 @@
+// Jenkinsfile-confluent-dev-monitoring-teardown
+// Parameter MONITORING_TEARDOWN_CONFIRM: DRY-RUN (default) | DELETE.
+// DELETE: helm uninstall Prometheus dan Grafana, hapus namespace monitoring-dev, gate.
+
+node('cflt-agent') {
+  timeout(time: 30, unit: 'MINUTES') {
+  def CONFIRM = env.MONITORING_TEARDOWN_CONFIRM ?: 'DRY-RUN'
+  if (!(CONFIRM in ['DRY-RUN', 'DELETE'])) { error("MONITORING_TEARDOWN_CONFIRM harus DRY-RUN atau DELETE, dapat: ${CONFIRM}") }
+  def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def ENVFILE = "${WORKSPACE}/.env.dev"
+  echo "MONITORING_TEARDOWN_CONFIRM mode: ${CONFIRM}"
+  withCredentials([string(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
+  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}"]) {
+  try {
+      stage('Rakit envfile') {
+        sh '''
+set +x
+          set -eu
+          umask 077
+          TPL="${PROJECT_DIR}/env/.env.dev.template"
+          [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
+          if [ -z "${DEV_SECRETS:-}" ]; then
+            echo "GAGAL: credential dev-secrets-env kosong"; exit 1
+          fi
+          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
+          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; echo "$DEV_SECRETS"; } > "${ENVFILE}"
+          chmod 600 "${ENVFILE}"
+        '''
+      }
+
+      stage('Teardown monitoring dev') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          if [ "${MONITORING_TEARDOWN_CONFIRM}" = "DRY-RUN" ]; then
+            echo "MODE DRY-RUN: tidak ada resource dihapus."
+            ${PROJECT_DIR}/assets/tools/helm3/helm list -n "${MONITORING_NAMESPACE}" 2>/dev/null || true
+            kubectl get namespace "${MONITORING_NAMESPACE}" 2>/dev/null || echo "namespace tidak ada"
+          else
+            for R in $(${PROJECT_DIR}/assets/tools/helm3/helm list -n "${MONITORING_NAMESPACE}" -q 2>/dev/null); do
+              ${PROJECT_DIR}/assets/tools/helm3/helm uninstall "$R" -n "${MONITORING_NAMESPACE}"
+            done
+            kubectl delete namespace "${MONITORING_NAMESPACE}" --ignore-not-found --timeout=600s
+            kubectl get namespace "${MONITORING_NAMESPACE}" 2>/dev/null && { echo "GAGAL: namespace masih ada"; exit 1; } || echo "VERIFIKASI TEARDOWN MONITORING DEV SELESAI."
+          fi
+        '''
+      }
+  } finally {
+      sh 'set +x; rm -f "${WORKSPACE}/.env.dev" 2>/dev/null || true'
+  }
+  }
+  }
+}

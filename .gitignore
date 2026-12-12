@@ -7,9 +7,6 @@ backup-*.md
 # Environment files
 .env.permata
 .env.permata.*
-!.env.permata.example
-.confluent.env
-.confluent.env-*
 
 # Secrets dan root CA private key
 secrets/
@@ -22,8 +19,8 @@ __pycache__/
 *.pyc
 
 # Generated CRs (not templates)
-crs/*.yaml
-!crs/*.yaml.template
+crds/*.yaml
+!crds/*.yaml.template
 
 # Temporary files
 /tmp/
@@ -55,3 +52,10 @@ certs/*
 assets/charts/*.tgz
 assets/plugins/*.zip
 assets/tools/
+
+# Environment dev bersifat lokal, tidak pernah di-commit
+env/.env.dev
+work/dev-secrets.env
+
+# Worktree dev berada di dalam direktori project
+/dev/

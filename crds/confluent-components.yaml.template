@@ -12,10 +12,6 @@ spec:
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
       - confluent-registry
-  # Plugin diunduh init container CFK dari Nexus raw-hosted (anonim read,
-  # hanya repo raw-hosted). Tanpa PVC, tanpa pod stager, tanpa kubectl cp.
-  # checksum dan versi di bawah harus cocok dengan zip di assets/plugins;
-  # tests/test_fresh_install_regressions.py menghitung ulang sha512.
   build:
     type: onDemand
     onDemand:
@@ -49,8 +45,6 @@ spec:
   podTemplate:
     probe:
       liveness:
-        # Tujuh plugin di disk HDD membuat scan classpath lambat. Beri 20 menit
-        # sebelum kubelet membunuh Connect.
         initialDelaySeconds: 300
         periodSeconds: 10
         failureThreshold: 120
@@ -61,9 +55,6 @@ spec:
     podSecurityContext:
       fsGroup: 1001
     affinity:
-      # Pool Connect hanya 1 node (CONNECT_NODE) dengan replicas=2:
-      # required anti-affinity membuat connect-1 Pending permanen.
-      # preferred tetap menyebar kalau ada node lain, tanpa memblokir schedulability.
       podAntiAffinity:
         preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100
@@ -259,7 +250,6 @@ spec:
         timeoutSeconds: 500
     securityContext:
       runAsNonRoot: true
-      # uid 1000 = appuser di semua image CP; selaras dengan fsGroup PVC.
       runAsUser: 1000
     podSecurityContext:
       fsGroup: 1000

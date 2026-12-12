@@ -25,7 +25,7 @@ for F in "${CHART_PROM}" "${CHART_GRAF}" \
   [ -s "${F}" ] || { echo "GAGAL: ${F} tidak ada"; exit 1; }
 done
 
-kubectl apply -f "${PROJECT_DIR}/crs/monitoring-namespace.yaml"
+kubectl create namespace "${MON_NS}" --dry-run=client -o yaml | kubectl apply -f -
 
 # Pull secret dan kredensial Grafana di namespace monitoring.
 kubectl -n "${MON_NS}" create secret docker-registry confluent-registry \
@@ -87,7 +87,7 @@ done
 kubectl -n "${MON_NS}" rollout restart deployment/grafana >/dev/null
 kubectl -n "${MON_NS}" rollout status deployment/grafana --timeout=600s
 
-envsubst '${DOMAIN}' < "${PROJECT_DIR}/crs/grafana-route.yaml.template" | kubectl apply -f -
+envsubst '${DOMAIN} ${MONITORING_NAMESPACE}' < "${PROJECT_DIR}/crds/grafana-route.yaml.template" | kubectl apply -f -
 
 curl -sf --max-time 30 "${PROM}/-/ready" >/dev/null || { echo "GAGAL: Prometheus belum ready"; exit 1; }
 UP=0

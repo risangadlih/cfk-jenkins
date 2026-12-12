@@ -1,5 +1,3 @@
-# Values Traefik: ingress produksi, tanpa port kustom, offline registry.
-# Render dengan envsubst dari .env.permata sebelum helm.
 deployment:
   kind: Deployment
   replicas: 2

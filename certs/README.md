@@ -1,7 +1,11 @@
-# Sertifikat lokal
+# Sertifikat TLS
 
-Direktori ini tidak disimpan di GitHub. Sertifikat dan private key dibuat di
-host dengan `scripts/create-certs.sh`, memakai Root CA Playground yang disalin
-manual ke `certs/rootca.crt` dan `certs/rootca.key`.
+Direktori ini hanya menyimpan README. Sertifikat dan private key tidak masuk git.
 
-Jangan commit isi direktori ini.
+Isi direktori dibuat oleh `scripts/create-certs.sh` memakai `env/.env.dev`. Untuk dev, CA dan sertifikat dibuat lokal. Saat implementasi di permata, ganti dengan CA korporat sesuai kebutuhan.
+
+Syarat sertifikat mengikuti dokumentasi Confluent:
+- https://docs.confluent.io/operator/3.3/co-security.html
+- https://docs.confluent.io/platform/8.3/security/security_tutorial.html
+
+Jangan commit `*.crt`, `*.key`, atau `*.csr`.

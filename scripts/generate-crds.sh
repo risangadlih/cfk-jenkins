@@ -5,24 +5,20 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
-ENV_FILE="${ENVFILE:-${PROJECT_DIR}/.env.permata}"
-CR_DIR="${PROJECT_DIR}/crs"
+ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+CR_DIR="${PROJECT_DIR}/crds"
 
 if [ -f "${ENV_FILE}" ]; then
   # shellcheck source=/dev/null
   source "${ENV_FILE}"
 else
-  echo "HILANG: ${ENV_FILE}. Salin dari .env.permata.example lalu isi nilai." >&2
+  echo "HILANG: ${ENV_FILE}. Salin dari env/.env.dev.template lalu isi nilai." >&2
   exit 1
 fi
 
 # Variabel yang wajib terisi sebelum render.
-for V in NAMESPACE DOMAIN REGISTRY STORAGE_CLASS LDAP_HOST LDAP_PORT LDAP_USER_BASE LDAP_GROUP_BASE \
-         MDS_ADMIN_USER KAFKA_USER KAFKA_PASS \
-         KAFKA_NODE_0 KAFKA_NODE_1 KAFKA_NODE_2 CONNECT_NODE C3_NODE JENKINS_NAMESPACE \
-         TRAEFIK_NAMESPACE LOCAL_PATH_NAMESPACE \
-         REGISTRY_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS \
-         LDAP_SEARCH_PASSWORD MDS_ADMIN_PASS; do
+for V in NAMESPACE TRAEFIK_NAMESPACE JENKINS_NAMESPACE DOMAIN INGRESS_VIP REGISTRY NEXUS_URL STORAGE_CLASS \
+         LDAP_HOST LDAP_PORT LDAP_USER_BASE LDAP_GROUP_BASE MDS_ADMIN_USER KAFKA_USER CONNECT_NODE; do
   [ -n "${!V:-}" ] || { echo "KOSONG: ${V} belum diisi di ${ENV_FILE}" >&2; exit 1; }
 done
 
@@ -30,7 +26,7 @@ done
 VARS='${NAMESPACE} ${JENKINS_NAMESPACE} ${TRAEFIK_NAMESPACE} ${DOMAIN} ${REGISTRY} ${NEXUS_URL} ${STORAGE_CLASS} ${LDAP_HOST} ${LDAP_PORT} ${LDAP_USER_BASE} ${LDAP_GROUP_BASE} ${MDS_ADMIN_USER} ${KAFKA_USER} ${KAFKA_NODE_0} ${KAFKA_NODE_1} ${KAFKA_NODE_2} ${CONNECT_NODE} ${C3_NODE}'
 
 RENDERED=""
-for T in kafka-kraft confluent-components rbac-rolebindings kafka-restclass traefik-routes bootstrap-service jenkins-project-pvc; do
+for T in kafka-kraft confluent-components rbac-rolebindings kafka-restclass traefik-routes bootstrap-service jenkins-project-pvc test-client; do
   envsubst "${VARS}" < "${CR_DIR}/${T}.yaml.template" > "${CR_DIR}/${T}.yaml"
   RENDERED="${RENDERED} ${CR_DIR}/${T}.yaml"
 done

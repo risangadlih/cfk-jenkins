@@ -1,4 +1,3 @@
-# Prometheus untuk Grafana. Terpisah dari Prometheus bawaan Control Center.
 fullnameOverride: prometheus
 
 imagePullSecrets:
@@ -19,8 +18,6 @@ configmapReload:
       repository: lb-svr.playground.id:8082/quay.io/prometheus-operator/prometheus-config-reloader
       tag: v0.95.2
 
-# Hanya scrape pod Confluent dan Prometheus sendiri. Default chart memindai
-# seluruh cluster dan menambah puluhan target yang tidak dipakai dashboard.
 scrapeConfigs:
   prometheus:
     enabled: true
@@ -75,7 +72,6 @@ extraScrapeConfigs: |
       - source_labels: [__meta_kubernetes_pod_container_port_name]
         action: keep
         regex: prometheus
-      # Satu target per pod; container lain memakai port yang sama.
       - source_labels: [__meta_kubernetes_pod_container_name]
         action: keep
         regex: (kafka|kraftcontroller|connect|schemaregistry|ksqldb|controlcenter)
@@ -95,7 +91,6 @@ extraScrapeConfigs: |
       - target_label: confluent_platform
         replacement: "true"
     metric_relabel_configs:
-      # Kardinalitas REST/Jersey tidak dipakai dashboard dan membengkakkan TSDB.
       - source_labels: [__name__]
         action: drop
         regex: (io_confluent_rest_.*|kafka_rest_jersey_.*)

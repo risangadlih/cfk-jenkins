@@ -1,3 +1,6 @@
+# Images environment dev. Dipakai precheck S8 dan verifikasi registry.
+# Source: docs/DEPENDENCIES.md
+
 # Confluent Platform 8.3.2
 docker.io/confluentinc/cp-server:8.3.2
 docker.io/confluentinc/cp-server-connect:8.3.2
@@ -5,53 +8,24 @@ docker.io/confluentinc/cp-schema-registry:8.3.2
 docker.io/confluentinc/cp-ksqldb-server:8.3.2
 
 # Control Center 2.6.1
-docker.io/confluentinc/cp-enterprise-control-center-next-gen:2.6.1
-docker.io/confluentinc/cp-enterprise-prometheus:2.6.1
-docker.io/confluentinc/cp-enterprise-alertmanager:2.6.1
+docker.io/confluentinc/confluent-enterprise-control-center:2.6.1
 
 # Operator dan init container
 docker.io/confluentinc/confluent-operator:0.1718.99
 docker.io/confluentinc/confluent-init-container:3.3.1
 docker.io/confluentinc/confluent-observer-container:3.3.1
 
-# Jenkins
-docker.io/jenkins/jenkins:2.580.1-jdk21
-docker.io/jenkins/inbound-agent:3385.vf1123fb_515da_-1
-docker.io/jenkins/inbound-agent:cflt-tools-2
+# Jenkins agent dev: image khusus dev, belum ada di Nexus permata
+docker.io/jenkins/inbound-agent:cflt-tools-dev
 
-# Kubernetes control plane v1.37.1
-registry.k8s.io/kube-apiserver:v1.37.1
-registry.k8s.io/kube-controller-manager:v1.37.1
-registry.k8s.io/kube-scheduler:v1.37.1
-registry.k8s.io/kube-proxy:v1.37.1
-registry.k8s.io/etcd:3.7.0-0
-registry.k8s.io/coredns/coredns:v1.14.6
-registry.k8s.io/pause:3.10.2
-
-# Jaringan dan storage
-quay.io/calico/calico:v3.33.0
-quay.io/calico/node:v3.33.0
-quay.io/calico/third-party-cni-plugins:v3.33.0
-docker.io/rancher/local-path-provisioner:v0.0.37
+# Ingress
 docker.io/library/traefik:v3.7.13
 
-# cert-manager
-quay.io/jetstack/cert-manager-controller:v1.21.2
-quay.io/jetstack/cert-manager-cainjector:v1.21.2
-quay.io/jetstack/cert-manager-webhook:v1.21.2
-quay.io/jetstack/cert-manager-acmesolver:v1.21.2
-quay.io/jetstack/cert-manager-startupapicheck:v1.21.2
-
-# Utilitas
-docker.io/library/busybox:1.37.0
-docker.io/curlimages/curl:8.10.0
-
-# Alias CoreDNS untuk kubeadm
-registry.k8s.io/coredns:v1.14.6
-
-# Monitoring: Prometheus dan Grafana
-docker.io/grafana/grafana:12.3.1
-docker.io/library/busybox:1.31.1
-docker.io/bats/bats:v1.4.1
+# Monitoring
 quay.io/prometheus/prometheus:v3.16.0
 quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
+docker.io/grafana/grafana:12.3.1
+docker.io/library/busybox:1.31.1
+
+# Utilitas
+docker.io/curlimages/curl:8.10.0

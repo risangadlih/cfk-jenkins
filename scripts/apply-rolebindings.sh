@@ -9,7 +9,7 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
 . "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
 
-RB="${PROJECT_DIR}/crs/rbac-rolebindings.yaml"
+RB="${PROJECT_DIR}/crds/rbac-rolebindings.yaml"
 [ -s "${RB}" ] || { echo "GAGAL: ${RB} tidak ada"; exit 1; }
 export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"
 [ -n "${KAFKA_CLUSTER_ID}" ] || { echo "GAGAL: KAFKA_CLUSTER_ID kosong"; exit 1; }

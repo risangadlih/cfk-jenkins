@@ -1,4 +1,3 @@
-# PVC untuk project files agent Jenkins di lokasi /opt/confluent-permata.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

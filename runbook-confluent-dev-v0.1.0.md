@@ -1,0 +1,475 @@
+# Runbook Confluent Dev: v0.1.0
+
+# Section 0 Persiapan
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-supported-environments.html
+- https://docs.confluent.io/operator/3.3/co-plan-storage.html
+- https://docs.confluent.io/operator/3.3/co-plan-network.html
+
+## 0.0 Push branch dev
+
+- Khusus lab: langkah ini memakai terminal lab. Di permata, branch `dev` sudah tersedia di GitHub.
+- Bila push ditolak read-only, aktifkan sementara **Allow write access** pada deploy key `cp-k8s-01-cfk-jenkins`, ulangi push, lalu kembalikan read-only.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+git remote add origin git@github.com:risangadlih/cfk-jenkins.git 2>/dev/null || true
+git status --short
+git add -A
+git commit -m "feat(dev): runbook dan aset environment dev" || echo "TIDAK-ADA-PERUBAHAN"
+git fetch origin
+git push -u origin dev
+# ekspektasi: branch dev terkirim ke GitHub
+```
+
+```bash
+git ls-remote --heads origin | grep -c 'refs/heads/dev'
+# ekspektasi: 1, artinya branch dev ada di remote
+```
+
+## 0.1 Credential PAT GitHub
+
+Langkah:
+
+1. Verifikasi alamat email bila belum terverifikasi.
+2. Klik foto profil di kanan atas, klik **Settings**.
+3. Di sidebar kiri, klik **Developer settings**.
+4. Di sidebar kiri, di bawah **Personal access tokens**, klik **Fine-grained tokens**.
+5. Klik **Generate new token**.
+6. Di **Token name**, isi `cfk-jenkins-dev`.
+7. Opsional, di **Description**, isi `PAT untuk checkout Jenkins`.
+8. Di **Resource owner**, pilih akun `risangadlih`.
+9. Di **Expiration**, pilih 90 hari.
+10. Di **Repository access**, pilih **Only select repositories**.
+11. Di dropdown **Selected repositories**, pilih `risangadlih/cfk-jenkins`.
+12. Di **Permissions**, pada bagian **Repository permissions**, klik **Add permission**.
+13. Pada kolom pencarian, ketik **Contents**, lalu pilih **Contents**.
+14. Set **Access** = **Read-only**, klik **Add**.
+15. Klik **Generate token**.
+16. Salin nilai token ke tempat aman; token tidak bisa dilihat lagi setelah halaman ditutup.
+
+Langkah:
+
+1. Buka Jenkins, klik **Manage Jenkins**.
+2. Klik **Credentials**.
+3. Klik **System**.
+4. Klik **Global**.
+5. Klik **Add Credentials**.
+6. Pada **Select a type of credential**, pilih **Username and password**, klik **Next**.
+7. Pada **Scope**, pilih **Global**.
+8. Isi **Username** `x-access-token`.
+9. Biarkan **Treat username as secret** tidak dicentang.
+10. Isi **Password** dengan PAT.
+11. Isi **ID** `github-cfk-jenkins-pat`.
+12. Isi **Description** `PAT checkout repo cfk-jenkins`.
+13. Klik **Create**.
+
+Ekspektasi:
+
+- Credential `github-cfk-jenkins-pat` tampil di daftar.
+- PAT hanya membaca repo, tidak bisa push.
+- Tanggal kedaluwarsa PAT dicatat untuk rotasi.
+
+Referensi:
+- https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+- https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens?apiVersion=2026-03-10
+
+## 0.2 Nilai environment dev lewat GitHub
+
+1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
+2. Buka berkas `env/.env.dev.template`, klik ikon **pencil**.
+3. Ganti nilai non-rahasia: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
+4. Biarkan placeholder baris rahasia apa adanya. Nilainya tidak diisi di sini; diisi pada credential `dev-secrets-env` di 0.3.
+5. Klik **Commit changes...**.
+6. Di field **Commit message**, tulis pesan commit singkat.
+7. Di bawah field, pilih radio **Commit directly to the dev branch**.
+8. Klik **Commit changes**.
+9. Cek daftar commit branch `dev`, commit baru tampil paling atas.
+
+Ekspektasi:
+
+- Commit tampil di branch `dev`.
+- Nilai divalidasi job pertama di 0.5, sebelum digunakan job lain.
+
+Referensi:
+- https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files
+
+## 0.3 Credential dev-secrets-env
+
+1. Buka Jenkins, klik **Manage Jenkins**.
+2. Klik **Credentials**.
+3. Klik **System**.
+4. Klik **Global**.
+5. Klik **Add Credentials**.
+6. Pada **Select a type of credential**, pilih **Secret text**, klik **Next**.
+7. Pada **Scope**, pilih **Global**.
+8. Isi **Secret** dengan 13 baris di bawah, satu baris per kunci, nilai diganti password nyata.
+9. Isi **ID** dengan `dev-secrets-env`.
+10. Isi **Description** `Kredensial rahasia pipeline environment dev untuk deployment Confluent Platform`.
+11. Klik **Create**.
+
+- Nilai yang ditempel ke **Secret**, ganti `<ISI-DI-SINI>` dengan password nyata:
+
+| Kunci | Baris |
+|---|---|
+| Nexus | `export NEXUS_PASS='<ISI-DI-SINI>'` |
+| Registry | `export REGISTRY_PASS='<ISI-DI-SINI>'` |
+| Registry legacy | `export REGISTRY_LEGACY_PASS='<ISI-DI-SINI>'` |
+| LDAP bind | `export LDAP_SEARCH_PASSWORD='<ISI-DI-SINI>'` |
+| Kafka broker | `export KAFKA_PASS='<ISI-DI-SINI>'` |
+| MDS admin | `export MDS_ADMIN_PASS='<ISI-DI-SINI>'` |
+| Schema Registry client | `export SR_CLIENT_PASS='<ISI-DI-SINI>'` |
+| Connect client | `export CONNECT_CLIENT_PASS='<ISI-DI-SINI>'` |
+| ksqlDB client | `export KSQL_CLIENT_PASS='<ISI-DI-SINI>'` |
+| Control Center client | `export C3_CLIENT_PASS='<ISI-DI-SINI>'` |
+| Jenkins admin | `export JENKINS_ADMIN_PASS='<ISI-DI-SINI>'` |
+| Traefik dashboard | `export TRAEFIK_DASHBOARD_PASS='<ISI-DI-SINI>'` |
+| Grafana admin | `export GRAFANA_ADMIN_PASS='<ISI-DI-SINI>'` |
+
+- `MDS_ADMIN_PASS` memakai password yang sama dengan `LDAP_SEARCH_PASSWORD`, karena akun AD-nya sama.
+- Baris di atas hanya nilai; placeholder pada `env/.env.dev.template` tidak diisi di sana.
+
+Ekspektasi:
+
+- Credential `dev-secrets-env` tampil di daftar.
+- Tidak ada berkas rahasia di workstation maupun di repo.
+- Pipeline menulis envfile sementara di workspace Jenkins dan menghapusnya di akhir job.
+
+Referensi:
+- https://www.jenkins.io/doc/book/security/credentials/
+- https://plugins.jenkins.io/credentials/
+
+## 0.4 Buat delapan job dev
+
+1. Buka **Jenkins > New Item**.
+2. Isi **Enter an item name** sesuai tabel.
+3. Pilih **Pipeline**, klik **OK**.
+4. Centang **This project is parameterized**.
+5. Tambah **String Parameter** dengan **Name** `ENVFILE_PATH`, **Default Value** kosong.
+6. Tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
+7. Tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
+8. Tambah parameter konfirmasi sesuai tabel.
+9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
+10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
+11. Pilih **Credentials** `github-cfk-jenkins-pat`, **Branch** `*/dev`.
+12. Isi **Script Path** sesuai tabel.
+13. Klik **Save**.
+14. Ulangi untuk setiap baris tabel.
+
+| Job | Script Path | Parameter konfirmasi |
+|---|---|---|
+| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM` |
+| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` |
+| `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` |
+| `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` |
+| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` |
+| `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` |
+| `confluent-dev-monitoring-deploy` | `jenkins/Jenkinsfile-confluent-dev-monitoring-deploy` | `MONITORING_CONFIRM` |
+| `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` |
+
+Ekspektasi:
+
+- Delapan job dibuat tanpa menjalankan build.
+- Job lain di Jenkins boleh ada dan tidak dilayani runbook ini.
+- Bila nama job sudah dipakai, Jenkins menolak; gunakan nama lain dan sesuaikan tabel.
+- Checkout job memakai HTTPS dan PAT, bukan SSH.
+
+## 0.5 Job pertama: preflight
+
+1. Buka job `traefik-dev-deploy`.
+2. Klik **Build with Parameters**.
+3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
+4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
+5. Klik **Build**.
+6. Klik **Console Output**, cek baris `PRE-FLIGHT OK`.
+7. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
+8. Buka dashboard Jenkins, pastikan delapan job dev tampil.
+9. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
+
+Ekspektasi:
+
+- Job `Success`.
+- `PRE-FLIGHT OK` memuat Kubernetes v1.31.x, minimal tiga node Ready, StorageClass, Helm 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
+- Delapan job dev tampil di dashboard.
+- Tanpa satu pun perintah terminal.
+
+# Section 1 Bersihkan Lab
+
+Referensi:
+- https://kubernetes.io/docs/concepts/architecture/garbage-collection/
+
+## 1.1 Teardown Confluent lab
+
+- Khusus lab: section ini memakai terminal lab dan tidak dijalankan di permata.
+
+```bash
+# BEFORE: namespace confluent-permata masih ada dan dipakai lab
+# ACTION: uninstall release helm dan hapus namespace
+cd /home/cflt_adm/projects/confluent-permata/dev
+for R in $(./assets/tools/helm3/helm list -n confluent-permata -q 2>/dev/null); do
+  ./assets/tools/helm3/helm uninstall "$R" -n confluent-permata
+done
+kubectl delete namespace confluent-permata --ignore-not-found --timeout=600s
+# ekspektasi: namespace confluent-permata hilang, Traefik lab tetap ada
+```
+
+Ekspektasi:
+
+- Namespace confluent-permata hilang.
+- Traefik lab tetap, karena Jenkins memakai route lab sampai traefik-dev siap.
+- Jenkins masih bisa dibuka di `https://jenkins.permata.playground.id`.
+
+## 1.2 Teardown monitoring lab
+
+```bash
+# BEFORE: namespace monitoring masih memuat Prometheus dan Grafana lab
+# ACTION: uninstall release dan hapus namespace
+cd /home/cflt_adm/projects/confluent-permata/dev
+for R in $(./assets/tools/helm3/helm list -n monitoring -q 2>/dev/null); do
+  ./assets/tools/helm3/helm uninstall "$R" -n monitoring
+done
+kubectl delete namespace monitoring --ignore-not-found --timeout=600s
+# ekspektasi: namespace monitoring hilang
+```
+
+## 1.3 Sisa PV dan kapasitas
+
+```bash
+# data node dibersihkan manual di lab, tidak termasuk runbook ini
+kubectl get pv --no-headers | awk '$5=="Released"{print $1}' | xargs -r kubectl delete pv
+kubectl get pvc -A | grep -E 'confluent-permata|monitoring' || echo "PVC-BERSIH"
+# ekspektasi: PVC-BERSIH
+```
+
+```bash
+kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu,MEM:.status.allocatable.memory
+# ekspektasi: kapasitas cukup untuk 3 broker Kafka, SR, Connect, ksqlDB, C3, Prometheus, Grafana
+```
+
+# Section 2 Sertifikat dan Traefik Dev
+
+Referensi:
+- https://doc.traefik.io/traefik/routing/providers/kubernetes-crd/
+- https://doc.traefik.io/traefik/middlewares/http/basicauth/
+- https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
+
+## 2.1 Jalankan job PLAN
+
+1. Buka job `traefik-dev-deploy`.
+2. Klik **Build with Parameters**.
+3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
+4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
+5. Klik **Build**.
+6. Klik **Console Output**, cek baris `MODE PLAN: manifest dirender, tidak dipasang.`
+
+Ekspektasi:
+
+- Job `Success`.
+- Manifest Traefik dirender, tidak ada resource dihapus atau dibuat.
+
+## 2.2 Jalankan job APPLY
+
+1. Buka job `traefik-dev-deploy`.
+2. Klik **Build with Parameters**, isi `TRAEFIK_CONFIRM` = `APPLY`.
+3. Klik **Build**.
+4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
+
+Ekspektasi:
+
+- Job `Success`.
+- Sertifikat dan secret dibuat: `traefik-tls`, `traefik-dashboard-auth`, `confluent-registry` di namespace `traefik-dev`.
+- Deployment Traefik Ready dengan externalIPs `192.168.0.81`.
+- Sertifikat disimpan di PVC `${PROJECT_DIR}/certs`, bukan di workstation.
+- Console job memuat jumlah secret traefik-dev dan externalIPs `192.168.0.81`; tidak ada langkah manual.
+
+# Section 3 Jenkins Job
+
+Referensi:
+- https://www.jenkins.io/doc/book/pipeline/
+- https://www.jenkins.io/doc/book/using/using-credentials/
+- https://docs.confluent.io/operator/3.3/co-plan-checklist.html
+
+## 3.1 Verifikasi delapan job dev
+
+1. Buka dashboard Jenkins.
+2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.4.
+3. Buka tiap job, pastikan tiga parameter String (`ENVFILE_PATH`, `SECRETS_ID`, `PROJECT_DIR`) dan satu parameter konfirmasi.
+
+Ekspektasi:
+
+- Delapan job dev tampil dan parameter sesuai.
+- Checkout job memakai HTTPS dan PAT, bukan SSH.
+
+# Section 4 Confluent for Kubernetes
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-deploy-cfk.html
+- https://docs.confluent.io/operator/3.3/co-custom-registry.html
+- https://github.com/helm/helm/releases/tag/v3.22.1
+
+## 4.1 Jalankan job PLAN
+
+1. Buka job `confluent-dev-deploy`.
+2. Klik **Build with Parameters**.
+3. Isi `DEPLOY_CONFIRM` = `PLAN`.
+4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
+5. Klik **Build**.
+6. Klik **Console Output**.
+
+Ekspektasi:
+
+- Job `Success`.
+- Console memuat pracheck REPORT, verifikasi bahan secret pull dan sertifikat di filesystem, render CRD, dan status CRD operator.
+- Mode PLAN tidak membuat namespace, secret, atau install operator.
+
+# Section 5 Deploy Confluent
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-deploy-kafka.html
+- https://docs.confluent.io/operator/3.3/co-kraft.html
+- https://docs.confluent.io/operator/3.3/co-rbac.html
+
+## 5.1 Apply lewat Jenkins
+
+- BEFORE: CRD belum diterapkan, namespace confluent-dev hanya berisi operator.
+- ACTION: render CRD, jalankan checklist REPORT, lalu deploy job dengan APPLY.
+
+1. Buka job `confluent-dev-deploy`.
+2. Klik **Build with Parameters**, isi `DEPLOY_CONFIRM` = `APPLY`.
+3. Biarkan `ENVFILE_PATH` kosong dan `SECRETS_ID` = `dev-secrets-env`.
+4. Klik **Build**, tunggu status `Success`.
+
+- Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
+
+Ekspektasi:
+
+- Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center.
+- Secret komponen TLS, credential, mds-token, dan pull secret dibuat di `confluent-dev`.
+- SR, Connect, dan ksqlDB butuh rolebinding ke cluster id masing-masing, bukan hanya SystemAdmin Kafka; tanpa itu komponen 401 TopicAuthorizationException.
+- `ResourceOwner` dan `Developer*` wajib punya resourcePatterns; `SecurityAdmin` cluster-level; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply.
+- Plugin Connect diunduh init container dari Nexus raw-hosted anonim; checksum SHA512 wajib cocok dengan aset.
+- Startup probe Connect 20 menit karena HDD; anti-affinity Connect `preferred`, bukan `required`, karena pool hanya satu node.
+- Listener controller KRaft memakai `FileLoginModule` (workaround CFK); principal broker masuk init cluster admin agar auth-reader membaca `_confluent-metadata-auth`.
+- local-path tidak mereplikasi blok: min ISR menjaga replika; REST MDS tertanam di broker port 8090.
+- Tidak ada rahasia tercetak di console.
+
+## 5.2 Gate CR ready
+
+1. Buka build terakhir job `confluent-dev-deploy`.
+2. Buka **Console Output**, cek baris `CR-READY-OK`.
+
+Ekspektasi:
+
+- Baris `CR-READY-OK: lima CR cluster-ready` dengan jumlah rolebinding CREATED minimal 4.
+- Console memuat `kubectl get pods` dengan setiap pod READY seperti `1/1` dan STATUS Running, sesuai doc deploy Confluent Platform.
+- Tidak ada langkah manual di workstation.
+
+## 5.3 Routing
+
+1. Buka **Console Output** build terakhir, cari baris apply `traefik-routes.yaml` dan `bootstrap-service.yaml`.
+
+Ekspektasi:
+
+- Route Kafka TCP dan HTTP Control Center diterapkan ke namespace `confluent-dev`.
+- Route memakai secret `traefik-tls` yang dibuat job `traefik-dev-deploy`.
+
+# Section 6 Monitoring Dev
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-monitoring.html
+- https://github.com/confluentinc/jmx-monitoring-stacks/tree/main/jmxexporter-prometheus-grafana/cfk
+
+## 6.1 Jalankan job monitoring
+
+1. Buka job `confluent-dev-monitoring-deploy`.
+2. Klik **Build with Parameters**, isi `MONITORING_CONFIRM` = `APPLY`.
+3. Klik **Build**, tunggu status `Success`.
+4. Buka **Console Output**, cek baris `prometheus-server` dan `grafana` Ready.
+
+Ekspektasi:
+
+- Namespace `monitoring-dev` berisi Prometheus dan Grafana.
+- Tab Clients Control Center terisi setelah telemetri broker aktif.
+- Secret `grafana-admin`, `confluent-registry`, dan `traefik-tls` dibuat oleh pipeline.
+- Route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
+- Verifikasi deployment, PVC Bound, dan route dilakukan stage job, dibaca dari console.
+
+# Section 7 Validasi
+
+Referensi:
+- https://docs.confluent.io/platform/8.3/
+
+## 7.1 Jalankan functional testing
+
+1. Buka job `confluent-dev-functional-testing`.
+2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `RUN`.
+3. Klik **Build**, buka **Console Output**.
+4. Cek baris `PASS=<jumlah> FAIL=0 (suite_rc=0)`.
+5. Cek baris `RBAC rolebinding CREATED`.
+6. Cek baris `STATUS-RESOURCE-OK`.
+
+Ekspektasi:
+
+- `FAIL=0` dan status build `Success`.
+- Semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP.
+- test-client memakai mTLS ke SR, Connect, dan ksqlDB; identitas client adalah sertifikat Control Center yang sudah punya rolebinding.
+- Cakupan sesuai pengujian fungsional: semua komponen Confluent, RBAC, dan connector.
+
+# Section 8 Teardown Dev
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-delete-deployment.html
+- https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
+
+## 8.1 Teardown Confluent
+
+1. Buka job `confluent-dev-teardown`.
+2. Klik **Build with Parameters**, isi `TEARDOWN_CONFIRM` = `DELETE`.
+3. Klik **Build**, tunggu status `Success`.
+4. Buka **Console Output**, cek baris `VERIFIKASI BERSIH`.
+
+Ekspektasi:
+
+- CR Confluent, PVC, dan PV di namespace dev tidak tersisa.
+- Status build `Success`.
+
+## 8.2 Teardown Traefik dev
+
+1. Buka job `traefik-dev-teardown`.
+2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, biarkan `TEARDOWN_NS` kosong, klik **Build**.
+3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus. Target namespace traefik-dev.`
+4. Ulangi dengan `TRAEFIK_TEARDOWN_CONFIRM` = `DELETE`, biarkan `TEARDOWN_NS` kosong.
+5. Cek baris `VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI.`
+
+Ekspektasi:
+
+- Namespace `traefik-dev` hilang.
+- Traefik lab tetap ada.
+
+Langkah:
+
+1. Alternatif manual hanya untuk lab yang punya akses terminal.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+for R in $(./assets/tools/helm3/helm list -n traefik-dev -q 2>/dev/null); do
+  ./assets/tools/helm3/helm uninstall "$R" -n traefik-dev
+done
+kubectl delete namespace traefik-dev --ignore-not-found --timeout=600s
+# ekspektasi: namespace traefik-dev hilang, Traefik lab tetap ada
+```
+
+## 8.3 Teardown monitoring dev
+
+1. Buka job `confluent-dev-monitoring-teardown`.
+2. Klik **Build with Parameters**, isi `MONITORING_TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
+3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus.`
+4. Ulangi dengan `MONITORING_TEARDOWN_CONFIRM` = `DELETE`.
+5. Cek baris `VERIFIKASI TEARDOWN MONITORING DEV SELESAI.`
+
+Ekspektasi:
+
+- Namespace `monitoring-dev` hilang beserta Prometheus dan Grafana.
+- Namespace `confluent-dev` sudah hilang oleh job `confluent-dev-teardown`.
+- Gate `DEV-BERSIH` dan `PV-DEV-BERSIH` tercetak di console job `traefik-dev-teardown` DELETE.

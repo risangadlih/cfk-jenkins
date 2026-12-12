@@ -1,0 +1,259 @@
+"""Regresi branch dev: hanya konten dev, tanpa konten lab."""
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.0.md"
+
+HAPUS = [
+    "runbook-confluent-v2.12.0.md",
+    ".env.permata.example",
+    ".env.permata",
+    "teardown",
+    "docs/BACKUP.md",
+    "docs/FLOW-END-TO-END.md",
+    "docs/PANDUAN-HANDOVER.md",
+    "docs/SKILL-USAGE.md",
+    "docs/plan-review-prompt.md",
+    "docs/superpowers",
+    "values/jenkins-values.yaml",
+    "values/permata-config.env",
+    "jenkins/Jenkinsfile-infra-permata-deploy",
+    "jenkins/Jenkinsfile-infra-permata-teardown",
+    "scripts/bootstrap-jenkins.sh",
+    "scripts/setup-jenkins-jobs.sh",
+    "scripts/jenkins-build.sh",
+    "scripts/generate-monitoring-dashboards.py",
+    "scripts/manual",
+    "tests/test_fresh_install_regressions.py",
+]
+
+
+class DevRegressionTests(unittest.TestCase):
+    def test_checker_lulus(self):
+        r = subprocess.run(["python3", "scripts/check-runbook-structure.py", RUNBOOK.name],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_konten_lab_tidak_ada(self):
+        for p in HAPUS:
+            self.assertFalse((ROOT / p).exists(), f"{p} tidak boleh ada di dev")
+
+    def test_crds_hanya_template(self):
+        out = subprocess.run(["git", "ls-files", "crds"], cwd=ROOT,
+                             capture_output=True, text=True).stdout.splitlines()
+        self.assertTrue(out, "crds kosong")
+        for f in out:
+            self.assertTrue(f.endswith(".template") or f.endswith("README.md"), f)
+        lokal = [f.name for f in (ROOT / "crds").glob("*.yaml")]
+        for f in lokal:
+            self.assertTrue((ROOT / "crds" / f).exists(), f)
+
+    def test_env_template_dev(self):
+        t = (ROOT / "env/.env.dev.template").read_text()
+        for k in ("NAMESPACE=confluent-dev", "DOMAIN=confluent-dev.playground.id",
+                  "INGRESS_VIP=192.168.0.81", "TRAEFIK_NAMESPACE=traefik-dev",
+                  "MONITORING_NAMESPACE=monitoring-dev"):
+            self.assertIn(f"export {k}", t, k)
+        self.assertFalse((ROOT / "env/.env.dev.example").exists())
+        self.assertFalse((ROOT / "env/.env.dev").exists(), "env nyata tidak masuk git")
+
+    def test_images_hanya_dev(self):
+        t = (ROOT / "assets/images.txt").read_text()
+        wajib = ["cp-server:8.3.2", "cp-server-connect:8.3.2", "cp-schema-registry:8.3.2",
+                 "cp-ksqldb-server:8.3.2", "confluent-enterprise-control-center:2.6.1",
+                 "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
+                 "confluent-observer-container:3.3.1", "inbound-agent:cflt-tools-dev",
+                 "library/traefik:v3.7.13", "prometheus:v3.16.0", "grafana:12.3.1",
+                 "curl:8.10.0"]
+        for i in wajib:
+            self.assertIn(i, t, i)
+        for i in ("kube-apiserver", "calico", "local-path-provisioner", "coredns",
+                  "cert-manager", "bats"):
+            self.assertNotIn(i, t, i)
+
+    def test_jenkinsfile_dev(self):
+        dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
+        tea = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
+        self.assertIn("TRAEFIK_CONFIRM", dep)
+        self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", tea)
+        self.assertIn("dev-secrets-env", dep)
+        self.assertIn("traefik-41.7.1.tgz", dep)
+        self.assertIn("create-certs.sh", dep)
+        self.assertIn("traefik-dashboard-auth", dep)
+        self.assertIn("helm uninstall", tea)
+        self.assertIn("TEARDOWN_NS", tea)
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.0.md").read_text())
+        dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        self.assertIn("crds/test-client.yaml.template", dep2)
+        self.assertNotIn("crds/test-client.yaml\n", dep2)
+        mon = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").read_text()
+        self.assertNotIn("monitoring-namespace.yaml", mon)
+        self.assertIn('kubectl -n "${MONITORING_NAMESPACE}"', mon)
+        mt = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-teardown").read_text()
+        self.assertIn("MONITORING_TEARDOWN_CONFIRM", mt)
+        self.assertIn("helm uninstall", mt)
+        self.assertIn("VERIFIKASI TEARDOWN MONITORING DEV SELESAI.", mt)
+
+    def test_runbook_job_table(self):
+        t = RUNBOOK.read_text()
+        for job in ("traefik-dev-deploy", "traefik-dev-teardown",
+                    "confluent-dev-deploy", "confluent-dev-teardown",
+                    "confluent-dev-functional-testing",
+                    "confluent-pre-deployment-checklist",
+                    "confluent-dev-monitoring-deploy",
+                    "confluent-dev-monitoring-teardown"):
+            self.assertIn(job, t, job)
+        self.assertIn("TRAEFIK_CONFIRM", t)
+        self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
+        self.assertIn("## 0.0 Push branch dev", t)
+        self.assertIn("## 0.1 Credential PAT GitHub", t)
+        self.assertIn("## 0.2 Nilai environment dev lewat GitHub", t)
+        self.assertIn("## 0.3 Credential dev-secrets-env", t)
+        self.assertIn("## 0.4 Buat delapan job dev", t)
+        self.assertIn("## 0.5 Job pertama: preflight", t)
+        self.assertIn("git push -u origin dev", t)
+        self.assertLess(t.find("## 0.0 Push branch dev"), t.find("## 0.1 Credential PAT GitHub"))
+        for key in ("NEXUS_PASS", "REGISTRY_PASS", "REGISTRY_LEGACY_PASS",
+                    "LDAP_SEARCH_PASSWORD", "KAFKA_PASS", "MDS_ADMIN_PASS",
+                    "SR_CLIENT_PASS", "CONNECT_CLIENT_PASS", "KSQL_CLIENT_PASS",
+                    "C3_CLIENT_PASS", "JENKINS_ADMIN_PASS", "TRAEFIK_DASHBOARD_PASS",
+                    "GRAFANA_ADMIN_PASS"):
+            self.assertIn(f"export {key}='<ISI-DI-SINI>'", t, key)
+        self.assertIn("Kredensial rahasia pipeline environment dev", t)
+        self.assertNotIn("Rahasia environment dev Confluent", t)
+        self.assertIn("Biarkan placeholder baris rahasia apa adanya", t)
+        self.assertIn("## 3.1 Verifikasi delapan job dev", t)
+        self.assertIn("PRE-FLIGHT OK", t)
+        for w in ("Developer settings", "Fine-grained tokens", "Resource owner",
+                  "Selected repositories", "Add permission", "Contents", "Read-only",
+                  "Generate token", "Username and password", "Select a type of credential",
+                  "Next", "Treat username as secret", "Scope", "Description", "Create"):
+            self.assertIn(w, t, w)
+        self.assertNotIn("Username with password", t)
+        self.assertIn("permissions-required-for-fine-grained-personal-access-tokens", t)
+        self.assertIn("plugins.jenkins.io/credentials", t)
+        self.assertIn("keeping-your-account-and-data-secure/managing-your-personal-access-tokens", t)
+        self.assertIn("working-with-files/managing-files/editing-files", t)
+        self.assertIn("pod READY seperti `1/1`", t)
+        self.assertIn("Job lain di Jenkins dibiarkan", t)
+        self.assertNotIn("CONFIG_FILE", t)
+        self.assertNotIn("curl -sk -u \"admin:", t)
+        self.assertIn("New Item", t.split("# Section 1")[0])
+        self.assertNotIn("New Item", t.split("# Section 1")[1])
+        sync = (ROOT / "scripts/sync-pipeline-repo.sh").read_text()
+        for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-confluent-dev-monitoring-teardown"):
+            self.assertIn(name, sync, name)
+        self.assertNotIn("infra-permata", sync)
+        self.assertIn("FUNCTIONAL_CONFIRM", t)
+        self.assertIn("MONITORING_TEARDOWN_CONFIRM", t)
+        self.assertIn("confluentrolebinding", (ROOT / "tests/functional-test.sh").read_text())
+        self.assertNotIn("confluent-permata.svc", (ROOT / "tests/functional-test.sh").read_text())
+        self.assertNotRegex(t, r"(?m)^\s*ssh\s")
+        self.assertIn("Langkah:", t)
+        self.assertIn("helm uninstall", t.split("# Section 8")[1])
+
+    def test_dependency_table(self):
+        doc = (ROOT / "docs/DEPENDENCIES.md").read_text()
+        rows = re.findall(r"\| `([^`]+)` \|[^|]+\| (ya|tidak) \|", doc)
+        self.assertTrue(rows, "tabel dependency kosong")
+        for path, wajib in rows:
+            if wajib == "ya":
+                self.assertTrue((ROOT / path).exists(), f"{path} wajib ada")
+        for gone in ("assets/manifests/local-path-storage.yaml",
+                     "assets/manifests/calico-v3.33.0.yaml",
+                     "assets/tools/helm-v4.3.0-linux-amd64.tar.gz",
+                     "assets/charts/jenkins-5.9.66.tgz",
+                     "assets/charts/cert-manager-v1.21.2.tgz"):
+            self.assertFalse((ROOT / gone).exists(), gone)
+        self.assertIn("cflt-tools-dev", doc)
+
+    def test_values_dev_dihapus(self):
+        self.assertFalse((ROOT / "values/dev").exists(), "values/dev tidak boleh ada")
+        self.assertFalse((ROOT / "values/permata-config.env").exists())
+
+    def test_jenkinsfile_env_template_dan_secret_text(self):
+        for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
+            t = f.read_text()
+            self.assertIn("env/.env.dev.template", t, f.name)
+            self.assertIn("string(credentialsId:", t, f.name)
+            self.assertNotIn("CONFIG_FILE", t, f.name)
+            self.assertNotIn("permata-config.env", t, f.name)
+            self.assertNotIn("file(credentialsId:", t, f.name)
+        dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
+        self.assertIn("PRE-FLIGHT OK", dep)
+        self.assertIn("kubectl auth can-i create namespace", dep)
+        deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        self.assertIn("Gate CR ready", deploy)
+        self.assertIn("CR-READY-OK", deploy)
+        self.assertIn("pod belum READY", deploy)
+        self.assertIn("pod belum Running", deploy)
+        func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
+        self.assertIn("STATUS-RESOURCE-OK", func)
+        tea = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
+        self.assertIn("DEV-BERSIH", tea)
+        self.assertIn("PV-DEV-BERSIH", tea)
+
+    def test_template_sesuai_definisi(self):
+        # Definisi template: kerangka dengan variabel, tanpa komentar, tanpa nilai lab.
+        for f in list((ROOT / "crds").glob("*.template")) + [
+                ROOT / "values/traefik-values.yaml",
+                ROOT / "values/monitoring/grafana-values.yaml",
+                ROOT / "values/monitoring/prometheus-values.yaml"]:
+            t = f.read_text()
+            for line in t.splitlines():
+                self.assertFalse(line.strip().startswith("#"), f"{f.name}: {line}")
+            self.assertNotIn("confluent-permata", t, f.name)
+        tml = (ROOT / "env/.env.dev.template").read_text()
+        self.assertIn("# Satu sumber nilai environment dev.", tml)
+        for bad in ("OFFLINE", "POD_CIDR", "LOCAL_PATH_VERSION", "NEXUS_HOST",
+                    "NEXUS_PORT", "NEXUS_REGISTRY", "LDAP_SVC_BASE",
+                    "JENKINS_URL", "JENKINS_NODE", "CP_VERSION", "CFK_VERSION",
+                    "CFK_CHART_VERSION", "C3_VERSION", "TRAEFIK_CHART_VERSION",
+                    "JENKINS_CHART_VERSION", "PLATFORM_ADMINS", "Bank Permata"):
+            self.assertNotIn(bad, tml, bad)
+        # create-secrets dan create-certs tetap punya semua kunci yang mereka butuh.
+        cs = (ROOT / "scripts/create-secrets.sh").read_text()
+        cc = (ROOT / "scripts/create-certs.sh").read_text()
+        for key in ("LOCAL_PATH_NAMESPACE", "CERT_MANAGER_NAMESPACE",
+                    "SR_CLIENT_USER", "CONNECT_CLIENT_USER", "KSQL_CLIENT_USER"):
+            self.assertIn(key, cs, key)
+        self.assertIn("CLUSTER_NODES", cc, key)
+        self.assertIn("CLUSTER_NODES", tml)
+
+    def test_runbook_tanpa_ssh_dan_tanpa_env_lab(self):
+        t = RUNBOOK.read_text()
+        self.assertNotRegex(t, r"(?m)^\s*ssh\s")
+        self.assertNotIn(".env.permata.example", t)
+        self.assertNotIn("runbook-confluent-v2", t)
+        self.assertIn("Secret text", t)
+        self.assertIn("pencil", t)
+        # kubectl dan cd hanya di Section 1 (lab) dan alternatif lab di 8.2
+        parts = t.split("\n# Section ")
+        for part in parts[1:]:
+            nama = part.splitlines()[0]
+            if nama.startswith(("1 ",)) or "hanya untuk lab" in part:
+                continue
+            for line in part.splitlines():
+                self.assertFalse(line.strip().startswith("kubectl "),
+                                 f"kubectl di {nama}: {line}")
+        for old in ("traefik-deploy-dev", "traefik-teardown-dev", "infra-permata-deploy",
+                    "confluent-permata-deploy-dev", "confluent-permata-teardown-dev",
+                    "confluent-permata-akses-testing-dev",
+                    "confluent-pre-deployment-checklist-dev",
+                    "confluent-permata-monitoring-dev"):
+            self.assertNotIn(old, t, old)
+
+    def test_gitignore_tanpa_aturan_lab(self):
+        g = (ROOT / ".gitignore").read_text()
+        self.assertNotIn("!.env.permata.example", g)
+        self.assertNotIn("env/.env.permata", g)
+        self.assertNotIn(".confluent.env", g)
+        self.assertIn("env/.env.dev", g)
+        self.assertIn("!crds/*.yaml.template", g)
+
+
+if __name__ == "__main__":
+    unittest.main()

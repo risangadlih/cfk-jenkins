@@ -313,7 +313,7 @@ else
   emit S5-cert CRITICAL FAIL "sertifikat kedaluwarsa atau kurang dari 30 hari:${CERT_BAD}"
 fi
 
-KAFKA_TPL="${PROJECT_DIR}/crs/kafka-kraft.yaml.template"
+KAFKA_TPL="${PROJECT_DIR}/crds/kafka-kraft.yaml.template"
 if [ -f "${KAFKA_TPL}" ]; then
   if grep -q '^  tls:' "${KAFKA_TPL}" && grep -q 'type: plain' "${KAFKA_TPL}"; then
     emit S5-tls CRITICAL PASS "CR Kafka memuat TLS dan SASL/PLAIN"
@@ -335,7 +335,7 @@ else
   emit S5-rbac CRITICAL SKIP "RBAC tidak dicek karena CR tidak ada"
 fi
 
-PLAIN=$(grep -rnE '^\s*(password|passwd)\s*:\s*[^"$<{ ]' "${PROJECT_DIR}/crs" "${PROJECT_DIR}/values" 2>/dev/null | head -n 3)
+PLAIN=$(grep -rnE '^\s*(password|passwd)\s*:\s*[^"$<{ ]' "${PROJECT_DIR}/crds" "${PROJECT_DIR}/values" 2>/dev/null | head -n 3)
 if [ -z "${PLAIN}" ]; then emit S5-plaintext CRITICAL PASS "tidak ada password plaintext di crs dan values"; else emit S5-plaintext CRITICAL FAIL "password plaintext: ${PLAIN}"; fi
 
 # ---------- Stage 6: sizing ----------
@@ -465,7 +465,7 @@ done
 
 # Doc co-plan-checklist bagian Docker registry: image yang dipakai CR harus ada di registry.
 # Daftar diambil dari CR, bukan dari daftar aset proyek.
-CR_IMAGES=$(grep -hE '^[[:space:]]+(application|init|image):' "${PROJECT_DIR}"/crs/*.yaml.template 2>/dev/null \
+CR_IMAGES=$(grep -hE '^[[:space:]]+(application|init|image):' "${PROJECT_DIR}"/crds/*.yaml.template 2>/dev/null \
   | sed -E 's/^[[:space:]]+[a-z]+:[[:space:]]*//' \
   | sed "s#\${REGISTRY}#${REGISTRY}#g" \
   | grep 'confluentinc/' | sort -u)

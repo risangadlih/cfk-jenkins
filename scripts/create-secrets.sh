@@ -46,6 +46,7 @@ if [ "${PULL_SECRETS_ONLY:-0}" = "1" ]; then
   : "${REGISTRY_USER:?Set REGISTRY_USER untuk mode PULL_SECRETS_ONLY}"
   : "${REGISTRY_PASS:?Set REGISTRY_PASS untuk mode PULL_SECRETS_ONLY}"
   for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${JENKINS_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+  kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
     create_pull_secret "${NS_SECRET}"
   done
   echo "Pull-secret confluent-registry siap di namespace infra dan ${NAMESPACE}."
@@ -99,6 +100,7 @@ kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply
 # Workload di namespace lain (traefik, jenkins) juga menarik image dari registry
 # offline, jadi pull-secret yang sama dibuat di setiap namespace yang dipakai.
 for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${JENKINS_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
   create_pull_secret "${NS_SECRET}"
 done
 
