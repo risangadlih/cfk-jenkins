@@ -204,6 +204,20 @@ class DevRegressionTests(unittest.TestCase):
             t = f.read_text()
             self.assertEqual(t.count("{"), t.count("}"), f"{f.name} kurung tidak seimbang")
 
+    def test_agent_image_konsisten_dev(self):
+        for f in list((ROOT / "assets").rglob("*.md")) + list((ROOT / "jenkins").glob("Jenkinsfile-*")) + [RUNBOOK]:
+            t = f.read_text()
+            self.assertNotIn("cflt-tools-2", t, f.name)
+        img = (ROOT / "assets/images.txt").read_text()
+        self.assertIn("inbound-agent:cflt-tools-dev", img)
+        readme = (ROOT / "assets/images/jenkins-agent/README.md").read_text()
+        self.assertIn("cflt-tools-dev", readme)
+        self.assertIn("helm3/helm", readme)
+        t = RUNBOOK.read_text()
+        self.assertIn("cflt-agent", t)
+        self.assertIn("cflt-tools-dev", t)
+        self.assertIn("bukan di repo", (ROOT / "docs/DEPENDENCIES.md").read_text())
+
     def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             t = f.read_text()

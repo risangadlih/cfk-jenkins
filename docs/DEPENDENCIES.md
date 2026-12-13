@@ -28,5 +28,7 @@ Referensi:
 
 Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools-dev`. Belum ada di Nexus permata, jadi wajib masuk `assets/images.txt` untuk mirror.
 
+Template Kubernetes cloud Jenkins dengan label `cflt-agent` juga wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
+
 Catatan Helm: CFK 3.3 membutuhkan Helm 3. Versi yang direkomendasikan 3.22.1.
 Biner dev memakai `assets/tools/helm3/helm` dan tidak disimpan di git.
