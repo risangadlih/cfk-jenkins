@@ -35,8 +35,16 @@ kubectl -n "${MON_NS}" create secret generic grafana-admin \
   --from-literal=admin-user="${GRAFANA_ADMIN_USER}" \
   --from-literal=admin-password="${GRAFANA_ADMIN_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
+TLS_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
 if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
-  kubectl -n "${MON_NS}" get secret traefik-tls >/dev/null || { echo "GAGAL: secret traefik-tls disiapkan platform di ${MON_NS}"; exit 1; }
+  if ! kubectl -n "${MON_NS}" get secret traefik-tls >/dev/null 2>&1; then
+    test -s "${TLS_DIR}/fullchain.pem" || { echo "GAGAL: ${TLS_DIR}/fullchain.pem tidak ada"; exit 1; }
+    test -s "${TLS_DIR}/privkey.pem" || { echo "GAGAL: ${TLS_DIR}/privkey.pem tidak ada"; exit 1; }
+    kubectl -n "${MON_NS}" create secret tls traefik-tls \
+      --cert="${TLS_DIR}/fullchain.pem" --key="${TLS_DIR}/privkey.pem" \
+      --dry-run=client -o yaml | kubectl apply -f -
+    echo "traefik-tls dibuat dari sertifikat platform di ${MON_NS}."
+  fi
 else
   kubectl -n "${MON_NS}" create secret tls traefik-tls \
     --cert="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.crt" \

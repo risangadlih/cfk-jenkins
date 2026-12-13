@@ -24,7 +24,7 @@ trap 'rm -rf "${TMP}"' EXIT
 check_pem_secret() {
   NS="$1"; NAME="$2"
   for K in fullchain.pem cacerts.pem privkey.pem; do
-    if ! kubectl -n "${NS}" get secret "${NAME}" -o "jsonpath={.data.${K//./\\.}}" | grep -q .; then
+    if ! kubectl -n "${NS}" get secret "${NAME}" -o "jsonpath={.data.${K//./\\.}}" 2>/dev/null | grep -q .; then
       echo "GAGAL PKI: secret ${NS}/${NAME} tidak memuat ${K}"; exit 1
     fi
   done

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.2.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.3.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,21 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.1.2.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.1.2", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.1.3.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.1.3", t)
+
+    def test_traefik_tls_ownership(self):
+        t = RUNBOOK.read_text()
+        self.assertIn("dibuat platform di namespace dev", t)
+        self.assertIn("job monitoring menaruhnya di `monitoring-dev`", t)
+        tr = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
+        self.assertIn('JENKINS_NAMESPACE}" create secret tls traefik-tls', tr)
+        self.assertIn("external-pki", tr)
+        mon = (ROOT / "scripts/deploy-monitoring.sh").read_text()
+        self.assertIn("dibuat dari sertifikat platform", mon)
+        csr = (ROOT / "scripts/create-csr.sh").read_text()
+        self.assertNotIn("restproxy", csr)
+        self.assertIn("2>/dev/null", (ROOT / "scripts/verify-pki.sh").read_text())
 
     def test_checker_lulus(self):
         r = subprocess.run(["python3", "scripts/check-runbook-structure.py", RUNBOOK.name],
@@ -90,7 +103,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.2.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.3.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -177,7 +190,8 @@ class DevRegressionTests(unittest.TestCase):
         kk = (ROOT / "crds/kafka-kraft.yaml.template").read_text()
         self.assertNotIn("prometheus-client-tls", kk)
         self.assertNotIn("type: mtls", kk)
-        self.assertIn("empat namespace", t)
+        self.assertIn("dibuat pipeline: job `traefik-dev-deploy` menaruhnya di `traefik-dev` dan `jenkins`", t)
+        self.assertIn("Salinan `traefik-tls` dibuat di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
         self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
         for w in ("traefik-only", "monitoring-only", "JENKINS_NAMESPACE", "ca\\.crt"):
@@ -256,7 +270,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("NAMESPACE-OK", dep)
         self.assertLess(dep.find("stage('Namespace')"), dep.find("stage('Secrets pull + certs')"))
         t = RUNBOOK.read_text()
-        self.assertIn("Job membuat sertifikat wildcard", t)
+        self.assertIn("Mode lab membuat sertifikat wildcard", t)
 
     def test_agent_image_konsisten_dev(self):
         for f in list((ROOT / "assets").rglob("*.md")) + list((ROOT / "jenkins").glob("Jenkinsfile-*")) + [RUNBOOK]:

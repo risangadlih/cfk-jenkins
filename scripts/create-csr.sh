@@ -23,7 +23,7 @@ mkdir -p "${CERT_DIR}"
 KEY="${CERT_DIR}/${DOMAIN}.key"
 CSR="${CERT_DIR}/${DOMAIN}.csr"
 CONF="${CERT_DIR}/${DOMAIN}.cnf"
-COMPONENTS="kafka kraftcontroller schemaregistry connect ksqldb controlcenter restproxy"
+COMPONENTS="kafka kraftcontroller schemaregistry connect ksqldb controlcenter"
 
 {
   echo "[req]"

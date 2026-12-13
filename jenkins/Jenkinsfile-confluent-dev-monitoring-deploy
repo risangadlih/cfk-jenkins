@@ -68,7 +68,6 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          . "${ENVFILE}"
           if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
             ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh" monitoring-only
           else

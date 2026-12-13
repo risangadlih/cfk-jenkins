@@ -78,7 +78,14 @@ set +x
           sh '''
 set +x
           set -eu
-          ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/create-certs.sh"
+          . "${ENVFILE}"
+          if [ "${TLS_MODE}" = "external-pki" ]; then
+            cp "${CERT_DIR}/fullchain.pem" "${CERT_DIR}/traefik-wildcard.crt"
+            cp "${CERT_DIR}/privkey.pem" "${CERT_DIR}/traefik-wildcard.key"
+            echo "MODE EKSTERNAL: wildcard dari fullchain.pem dan privkey.pem platform."
+          else
+            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/create-certs.sh"
+          fi
           openssl x509 -in "${CERT_DIR}/traefik-wildcard.crt" -noout -ext subjectAltName,extendedKeyUsage
           '''
         } else {
@@ -103,6 +110,11 @@ set +x
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret tls traefik-tls \\
             --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
             --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n "${JENKINS_NAMESPACE}" create secret tls traefik-tls \\
+            --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
+            --dry-run=client -o yaml | kubectl apply -f -
+          echo "traefik-tls tersedia di ${TRAEFIK_NAMESPACE} dan ${JENKINS_NAMESPACE}."
           HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
             --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml | kubectl apply -f -

@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.1.2
+# Runbook Confluent Dev: v0.1.3
 
 # Section 0 Persiapan
 
@@ -56,9 +56,8 @@ ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 Ekspektasi:
 
 - Sekali sertifikat yang sama dipakai untuk delapan Secret komponen. Nama berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikatnya berbeda.
-- Secret komponen `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls` ada di namespace dev.
-- Secret `rootca` ada di namespace dev dan memuat `ca.crt`.
-- Secret `traefik-tls` ada di empat namespace: dev, ingress, Jenkins, dan monitoring.
+- Secret komponen `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, dan `rootca` dibuat platform di namespace dev.
+- Secret `traefik-tls` dibuat pipeline: job `traefik-dev-deploy` menaruhnya di `traefik-dev` dan `jenkins`, job monitoring menaruhnya di `monitoring-dev`.
 - Masing-masing secret komponen memuat `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
 - Prometheus dan Alertmanager tidak memakai mTLS, jadi tidak ada client certificate untuk keduanya.
 - Tidak ada root CA private key di repo, Jenkins, atau cluster.
@@ -70,7 +69,7 @@ Referensi:
 ## 0.2 Image agent
 
 - Tim platform, sekali per environment. Operator tidak membangun image.
-- Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev. 
+- Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev.
 
 Langkah:
 
@@ -389,10 +388,10 @@ Referensi:
 Ekspektasi:
 
 - Job `Success`.
-- Sertifikat dan secret dibuat: `traefik-tls`, `traefik-dashboard-auth`, `confluent-registry` di namespace `traefik-dev`.
+- Secret `traefik-tls`, `traefik-dashboard-auth`, dan `confluent-registry` dibuat di `traefik-dev`. Salinan `traefik-tls` dibuat di `jenkins` untuk route Jenkins.
 - Deployment Traefik Ready dengan externalIPs `192.168.0.81`.
-- Sertifikat disimpan di `${WORKSPACE}/certs` milik job, bukan di workstation.
-- Console job memuat jumlah secret traefik-dev dan externalIPs `192.168.0.81`; tidak ada langkah manual.
+- Mode lab membuat sertifikat di `${WORKSPACE}/certs` milik job. Mode external memakai `certs/` hasil PKI yang tersinkron lewat repo.
+- Console job memuat secret `traefik-tls` di `traefik-dev` dan `jenkins`, serta externalIPs `192.168.0.81`; tidak ada langkah manual.
 
 # Section 3 Confluent for Kubernetes
 
@@ -482,10 +481,10 @@ Referensi:
 
 Ekspektasi:
 
-- Job membuat sertifikat wildcard di `${WORKSPACE}/certs` sebelum memasang.
+- Mode lab membuat sertifikat wildcard di `${WORKSPACE}/certs`. Mode external memverifikasi Secret TLS platform lewat `verify-pki.sh monitoring-only`.
 - Namespace `monitoring-dev` berisi Prometheus dan Grafana.
 - Tab Clients Control Center terisi setelah telemetri broker aktif.
-- Secret `grafana-admin`, `confluent-registry`, dan `traefik-tls` dibuat oleh pipeline.
+- Secret `grafana-admin` dan `confluent-registry` dibuat pipeline. Secret `traefik-tls` dibuat pipeline dari sertifikat platform di `certs/`, atau dilewati bila sudah ada.
 - Route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
 - Verifikasi deployment, PVC Bound, dan route dilakukan stage job, dibaca dari console.
 
@@ -499,7 +498,7 @@ Referensi:
 1. Buka job `confluent-dev-functional-testing`.
 2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `RUN`.
 3. Klik **Build**, buka **Console Output**.
-4. Cek baris `PASS=<jumlah> FAIL=0 (suite_rc=0)`.
+4. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
 5. Cek baris `RBAC rolebinding CREATED`.
 6. Cek baris `STATUS-RESOURCE-OK`.
 
