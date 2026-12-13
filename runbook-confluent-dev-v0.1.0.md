@@ -174,12 +174,12 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh berkas repo tersalin ke workspace.
-7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, perbaiki credential di 0.3 dengan menempel 13 baris.
+7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, unggah ulang berkas 13 baris di 0.3.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
 10. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
-8. Buka dashboard Jenkins, pastikan delapan job dev tampil.
-9. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
+11. Buka dashboard Jenkins, pastikan delapan job dev tampil.
+12. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
 
 Ekspektasi:
 

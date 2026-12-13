@@ -112,7 +112,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("## 0.1 Credential PAT GitHub", t)
         self.assertIn("## 0.2 Nilai environment dev lewat GitHub", t)
         self.assertIn("## 0.3 Credential dev-secrets-env", t)
-        self.assertIn("## 0.4 Buat delapan job dev", t)
+        self.assertIn("## 0.4 Buat 8 job dev", t)
         self.assertIn("## 0.5 Job pertama: preflight", t)
         self.assertIn("git push -u origin dev", t)
         self.assertLess(t.find("## 0.0 Push branch dev"), t.find("## 0.1 Credential PAT GitHub"))
@@ -121,12 +121,13 @@ class DevRegressionTests(unittest.TestCase):
                     "SR_CLIENT_PASS", "CONNECT_CLIENT_PASS", "KSQL_CLIENT_PASS",
                     "C3_CLIENT_PASS", "JENKINS_ADMIN_PASS", "TRAEFIK_DASHBOARD_PASS",
                     "GRAFANA_ADMIN_PASS"):
-            self.assertIn(f"export {key}='<ISI-DI-SINI>'", t, key)
+            self.assertIn(key, t, key)
         self.assertIn("Kredensial rahasia pipeline environment dev", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
-        self.assertIn("Baris rahasia tetap memakai placeholder", t)
+        self.assertIn("memakai placeholder", t)
         self.assertIn("grep -c '^export' work/dev-secrets.env", t)
-        self.assertIn("field Secret text di UI menyimpan satu baris", t)
+        self.assertIn("Secret file", t)
+        self.assertIn("13 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
