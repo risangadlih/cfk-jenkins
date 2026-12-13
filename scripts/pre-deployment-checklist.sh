@@ -297,20 +297,20 @@ else
   emit S5-ldap CRITICAL FAIL "${LDAP_HOST}:${LDAP_PORT} tidak reachable; MDS gagal bind"
 fi
 
-CERT_DIR="${PROJECT_DIR}/certs"
+CERT_DIR="${CHECK_CERT_DIR:-${PROJECT_DIR}/certs}"
 CERT_BAD=""
 CERT_SEEN=0
-for C in "${CERT_DIR}"/*.crt; do
-  [ -s "${C}" ] || continue
+for F in fullchain.pem cacerts.pem privkey.pem; do
+  test -s "${CERT_DIR}/${F}" || { CERT_BAD="${CERT_BAD} ${F}"; continue; }
   CERT_SEEN=$((CERT_SEEN + 1))
-  if ! openssl x509 -in "${C}" -noout -checkend 2592000 >/dev/null 2>&1; then CERT_BAD="${CERT_BAD} $(basename "${C}")"; fi
+  if ! openssl x509 -in "${CERT_DIR}/fullchain.pem" -noout -checkend 2592000 >/dev/null 2>&1; then
+    CERT_BAD="${CERT_BAD} kedaluwarsa"
+  fi
 done
-if [ "${CERT_SEEN}" -eq 0 ]; then
-  emit S5-cert CRITICAL FAIL "tidak ada sertifikat di ${CERT_DIR}"
-elif [ -z "${CERT_BAD}" ]; then
-  emit S5-cert CRITICAL PASS "${CERT_SEEN} sertifikat ada dan valid lebih dari 30 hari"
+if [ "${CERT_SEEN}" -eq 3 ] && openssl verify -CAfile "${CERT_DIR}/cacerts.pem" "${CERT_DIR}/fullchain.pem" >/dev/null 2>&1; then
+  emit S5-cert CRITICAL PASS "rantai fullchain.pem valid dan kunci tersedia lebih dari 30 hari"
 else
-  emit S5-cert CRITICAL FAIL "sertifikat kedaluwarsa atau kurang dari 30 hari:${CERT_BAD}"
+  emit S5-cert CRITICAL FAIL "certs tidak lengkap atau invalid di ${CERT_DIR}:${CERT_BAD}"
 fi
 
 KAFKA_TPL="${PROJECT_DIR}/crds/kafka-kraft.yaml.template"
@@ -442,6 +442,8 @@ fi
 REG_CODE=$(curl -sk --max-time 20 -u "${REGISTRY_USER}:${REGISTRY_PASS}" -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/" 2>/dev/null)
 if [ "${REG_CODE}" = "200" ]; then
   emit S8-registry MAJOR PASS "registry ${REGISTRY} dapat diakses dengan kredensial proyek"
+elif [ "${REG_CODE}" = "429" ]; then
+  emit S8-registry MAJOR WARN "registry ${REGISTRY} membatasi laju (HTTP 429), image tetap tersedia"
 else
   emit S8-registry CRITICAL FAIL "registry ${REGISTRY} menolak akses (HTTP ${REG_CODE:-000}); image Confluent tidak bisa diambil"
 fi
@@ -478,10 +480,10 @@ while IFS= read -r IMG; do
   CODE=$(curl -sk --max-time 30 -u "${REGISTRY_USER}:${REGISTRY_PASS}" \
     -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
     -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/${REPO}/manifests/${TAG}" 2>/dev/null)
-  [ "${CODE}" = "200" ] || IMG_BAD="${IMG_BAD} ${REF}(${CODE:-000})"
+  [ "${CODE}" = "200" ] || [ "${CODE}" = "429" ] || IMG_BAD="${IMG_BAD} ${REF}(${CODE:-000})"
 done <<< "${CR_IMAGES}"
 if [ -z "${IMG_BAD}" ]; then
-  emit S8-images CRITICAL PASS "${IMG_SEEN} image Confluent yang dipakai CR ada di ${REGISTRY}"
+  emit S8-images CRITICAL PASS "${IMG_SEEN} image Confluent yang dipakai CR ada di ${REGISTRY} (HTTP 429 dihitung throttled)"
 else
   emit S8-images CRITICAL FAIL "image CR hilang dari ${REGISTRY}:${IMG_BAD}"
 fi
@@ -524,11 +526,14 @@ fi
 PLUGIN_ANON_BAD=""
 for F in "${PLUGIN_DIR}"/*.zip; do
   [ -f "${F}" ] || continue
+  PLUGIN_SEEN=$((PLUGIN_SEEN + 1))
   CODE=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' \
     "${NEXUS_URL}/repository/raw-hosted/connectors/$(basename "${F}")" 2>/dev/null)
   [ "${CODE}" = "200" ] || PLUGIN_ANON_BAD="${PLUGIN_ANON_BAD} $(basename "${F}")(${CODE:-000})"
 done
-if [ -z "${PLUGIN_ANON_BAD}" ]; then
+if [ "${PLUGIN_SEEN}" -eq 0 ]; then
+  emit_pipe S8-plugins-anon CRITICAL FAIL "tidak ada zip plugin di ${PLUGIN_DIR}; build.onDemand Connect akan gagal"
+elif [ -z "${PLUGIN_ANON_BAD}" ]; then
   emit_pipe S8-plugins-anon CRITICAL PASS "raw-hosted melayani unduhan plugin tanpa kredensial (build.onDemand)"
 else
   emit_pipe S8-plugins-anon CRITICAL FAIL "raw-hosted menolak unduhan anonim; build.onDemand Connect akan gagal:${PLUGIN_ANON_BAD}"

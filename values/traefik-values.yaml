@@ -74,8 +74,6 @@ providers:
   kubernetesIngress:
     enabled: true
 
-# IngressClass traefik sudah dibuat release lab Traefik. Route dev memakai CRD
-# IngressRoute, bukan Ingress, jadi dev tidak membuat IngressClass baru.
 ingressClass:
   enabled: false
 

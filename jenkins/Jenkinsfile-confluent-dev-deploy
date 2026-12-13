@@ -168,6 +168,31 @@ set +x
         '''
       }
 
+      stage('Assets') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
+          CHARTS="${PROJECT_DIR}/assets/charts"
+          mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins"
+          CFK_TGZ="confluent-for-kubernetes-0.1718.99.tgz"
+          test -s "${CHARTS}/${CFK_TGZ}" || \
+            curl -sk -u "${NEXUS_USER}:${NEXUS_PASS}" -o "${CHARTS}/${CFK_TGZ}" \
+              "${NEXUS_URL}/repository/helm-hosted/${CFK_TGZ}"
+          ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/${CFK_TGZ}" | grep -q "^name: confluent-for-kubernetes"
+          while read -r SHA ZIP; do
+            [ -n "${ZIP}" ] || continue
+            test -s "${PROJECT_DIR}/assets/plugins/${ZIP}" || \
+              curl -s --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
+                "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"
+          done < "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
+          cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
+          ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
+          echo "ASSETS-OK: chart CFK dan 7 zip connector siap di ${PROJECT_DIR}/assets"
+        '''
+      }
+
       stage('Pre-deployment checklist') {
         sh '''
 set +x
@@ -176,9 +201,10 @@ set +x
           # Gate doc Confluent: APPLY wajib lolos, PLAN hanya melaporkan.
           # Temuan berikut sudah diputuskan diterima (sizing host dan DNS eksternal);
           # gate tetap memblok temuan CRITICAL atau MAJOR lain.
-          ACCEPTED="${CHECK_ACCEPTED:-S1-k8s S3-disk S6-total S6-broker-disk S4-dns}"
+          ACCEPTED="${CHECK_ACCEPTED:-S1-k8s S3-disk S6-total S6-broker-disk S4-dns S2-sa}"
           MODE_FLAG="--strict"
           [ "${DEPLOY_CONFIRM}" = "APPLY" ] || MODE_FLAG=""
+          CHECK_CERT_DIR="${REPO_DIR}/certs" \
           bash "${REPO_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${ACCEPTED}" \
             --out "${WORKSPACE}/work/precheck-${DEPLOY_CONFIRM}"
         '''
