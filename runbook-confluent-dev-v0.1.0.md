@@ -53,9 +53,11 @@ ENVFILE=env/.env.dev bash scripts/verify-pki.sh
 
 Ekspektasi:
 
-- Secret `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, dan `rootca` ada di namespace dev.
-- Secret `traefik-tls` ada di namespace ingress.
-- Masing-masing secret memuat `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+- Secret komponen `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls` ada di namespace dev.
+- Secret `rootca` ada di namespace dev dan memuat `ca.crt`.
+- Secret `traefik-tls` ada di empat namespace: dev, ingress, Jenkins, dan monitoring.
+- Masing-masing secret komponen memuat `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+- Prometheus dan Alertmanager tidak memakai mTLS, jadi tidak ada client certificate untuk keduanya.
 - Tidak ada root CA private key di repo, Jenkins, atau cluster.
 
 Referensi:

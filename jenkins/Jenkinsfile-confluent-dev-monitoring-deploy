@@ -70,7 +70,7 @@ set +x
           . "${ENVFILE}"
           . "${ENVFILE}"
           if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
-            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh"
+            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh" monitoring-only
           else
             ENVFILE="${ENVFILE}" CERT_DIR="${CERT_DIR}" bash "${REPO_DIR}/scripts/create-certs.sh"
             test -f "${CERT_DIR}/traefik-wildcard.crt" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.crt tidak ada"; exit 1; }

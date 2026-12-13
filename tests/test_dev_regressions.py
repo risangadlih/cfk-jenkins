@@ -164,6 +164,13 @@ class DevRegressionTests(unittest.TestCase):
         cr = (ROOT / "crds/confluent-components.yaml.template").read_text()
         self.assertNotIn("prometheus-client-tls", cr)
         self.assertNotIn("alertmanager-client-tls", cr)
+        kk = (ROOT / "crds/kafka-kraft.yaml.template").read_text()
+        self.assertNotIn("prometheus-client-tls", kk)
+        self.assertNotIn("type: mtls", kk)
+        self.assertIn("empat namespace", t)
+        vp = (ROOT / "scripts/verify-pki.sh").read_text()
+        for w in ("traefik-only", "monitoring-only", "JENKINS_NAMESPACE", "ca\\.crt"):
+            self.assertIn(w, vp, w)
         env = (ROOT / "env/.env.dev.template").read_text()
         self.assertIn("TLS_MODE=external-pki", env)
         self.assertIn("PRE-FLIGHT OK", t)

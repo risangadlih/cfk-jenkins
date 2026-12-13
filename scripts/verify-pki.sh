@@ -31,16 +31,29 @@ check_pem_secret() {
   echo "PKI-OK: ${NS}/${NAME}"
 }
 
-if [ "${MODE}" != "traefik-only" ]; then
+if [ "${MODE}" = "full" ] || [ -z "${MODE}" ]; then
   for S in ${SERVER_SECRETS}; do
     check_pem_secret "${NAMESPACE}" "${S}"
   done
-  if ! kubectl -n "${NAMESPACE}" get secret rootca >/dev/null 2>&1; then
-    echo "GAGAL PKI: secret ${NAMESPACE}/rootca tidak ada"; exit 1
-  fi
+  kubectl -n "${NAMESPACE}" get secret rootca >/dev/null 2>&1 || { echo "GAGAL PKI: secret ${NAMESPACE}/rootca tidak ada"; exit 1; }
 fi
-if ! kubectl -n "${TRAEFIK_NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
-  echo "GAGAL PKI: secret ${TRAEFIK_NAMESPACE}/traefik-tls tidak ada"; exit 1
-fi
+check_traefik_tls() {
+  NS="$1"
+  kubectl -n "${NS}" get secret traefik-tls >/dev/null 2>&1 || { echo "GAGAL PKI: secret ${NS}/traefik-tls tidak ada"; exit 1; }
+  echo "TRAEFIK-PKI-OK: ${NS}"
+}
+
+case "${MODE}" in
+  traefik-only)
+    check_traefik_tls "${TRAEFIK_NAMESPACE}" ;;
+  monitoring-only)
+    check_traefik_tls "${MONITORING_NAMESPACE:?Set MONITORING_NAMESPACE}" ;;
+  *)
+    check_traefik_tls "${NAMESPACE}"
+    check_traefik_tls "${JENKINS_NAMESPACE:?Set JENKINS_NAMESPACE}"
+    if ! kubectl -n "${NAMESPACE}" get secret rootca -o jsonpath='{.data.ca\.crt}' 2>/dev/null | grep -q .; then
+      echo "GAGAL PKI: secret ${NAMESPACE}/rootca tidak memuat ca.crt"; exit 1
+    fi ;;
+esac
 echo "TRAEFIK-PKI-OK"
 echo "PKI-VERIFY-SELESAI"
