@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.0.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.1.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -32,6 +32,11 @@ HAPUS = [
 
 
 class DevRegressionTests(unittest.TestCase):
+    def test_runbook_version_sesuai_nama_berkas(self):
+        t = RUNBOOK.read_text()
+        self.assertTrue(RUNBOOK.name.endswith("v0.1.1.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.1.1", t)
+
     def test_checker_lulus(self):
         r = subprocess.run(["python3", "scripts/check-runbook-structure.py", RUNBOOK.name],
                            cwd=ROOT, capture_output=True, text=True)
@@ -85,7 +90,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.0.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.1.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)

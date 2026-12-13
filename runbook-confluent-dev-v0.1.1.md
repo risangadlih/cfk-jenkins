@@ -1,3 +1,5 @@
+# Runbook Confluent Dev: v0.1.1
+
 # Section 0 Persiapan
 
 Referensi:
@@ -53,6 +55,7 @@ ENVFILE=env/.env.dev bash scripts/verify-pki.sh
 
 Ekspektasi:
 
+- Sekali sertifikat yang sama dipakai untuk delapan Secret komponen. Nama berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikatnya berbeda.
 - Secret komponen `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls` ada di namespace dev.
 - Secret `rootca` ada di namespace dev dan memuat `ca.crt`.
 - Secret `traefik-tls` ada di empat namespace: dev, ingress, Jenkins, dan monitoring.
