@@ -94,7 +94,7 @@ class DevRegressionTests(unittest.TestCase):
     def test_images_hanya_dev(self):
         t = (ROOT / "assets/images.txt").read_text()
         wajib = ["cp-server:8.3.2", "cp-server-connect:8.3.2", "cp-schema-registry:8.3.2",
-                 "cp-ksqldb-server:8.3.2", "confluent-enterprise-control-center:2.6.1",
+                 "cp-ksqldb-server:8.3.2", "cp-enterprise-control-center-next-gen:2.6.1",
                  "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
                  "confluent-observer-container:3.3.1", "inbound-agent:cflt-tools",
                  "library/traefik:v3.7.13", "prometheus:v3.16.0", "grafana:12.3.1",
