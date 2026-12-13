@@ -195,6 +195,7 @@ set +x
           done < "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
           cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
           ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
+          cp -rn "${PROJECT_DIR}/assets/tools" "${REPO_DIR}/assets/" 2>/dev/null || true
           echo "ASSETS-OK: 4 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
         '''
       }

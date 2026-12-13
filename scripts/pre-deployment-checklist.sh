@@ -450,6 +450,8 @@ fi
 
 # index.yaml Nexus punya cache; pakai search API agar hasil tidak bergantung cache.
 # Semua chart di assets/charts harus ada di helm-hosted agar deploy air-gap tidak butuh internet.
+HELM_BIN="${HELM_BIN:-${PROJECT_DIR}/assets/tools/helm3/helm}"
+[ -x "${HELM_BIN}" ] || HELM_BIN="$(command -v helm 2>/dev/null)"
 for CF in "${PROJECT_DIR}"/assets/charts/*.tgz; do
   [ -f "${CF}" ] || continue
   C_NAME=$("${HELM_BIN}" show chart "${CF}" 2>/dev/null | awk '/^name:/{print $2}')
