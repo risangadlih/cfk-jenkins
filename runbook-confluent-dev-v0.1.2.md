@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.1.1
+# Runbook Confluent Dev: v0.1.2
 
 # Section 0 Persiapan
 
@@ -21,7 +21,7 @@ Ekspektasi:
 
 Langkah:
 
-1. Pastikan `TLS_MODE=external-pki` di `env/.env.dev`.
+1. Pastikan `TLS_MODE=external-pki` di `env/.env.dev.template`.
 2. Jalankan `create-csr.sh`.
 3. Kirim `certs/<DOMAIN>.csr` ke PKI.
 4. Terima tiga file dan simpan di `certs/`.
@@ -49,7 +49,7 @@ openssl rsa -in certs/privkey.pem -noout -modulus | openssl sha256
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-ENVFILE=env/.env.dev bash scripts/verify-pki.sh
+ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 # ekspektasi: PKI-OK untuk setiap komponen dan PKI-VERIFY-SELESAI
 ```
 
@@ -97,14 +97,14 @@ sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools 
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-. ./.env.permata
-sudo podman login --tls-verify=false -u "${REGISTRY_USER:-admin}" -p "${REGISTRY_PASS}" lb-svr.playground.id:8082
+. /home/cflt_adm/projects/confluent-permata/.env.permata
+printf %s "${REGISTRY_PASS}" | sudo podman login --tls-verify=false -u "${REGISTRY_USER:-admin}" --password-stdin lb-svr.playground.id:8082
 sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
 # ekspektasi: login sukses, push selesai tanpa error autentikasi
 ```
 
 ```bash
-skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools | grep -E '"Name"|"Digest"'
+sudo skopeo inspect --tls-verify=false docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools | grep -E '"Name"|"Digest"'
 # ekspektasi: Name memuat cflt-tools, Digest terisi
 ```
 
@@ -204,7 +204,7 @@ Referensi:
 
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
-3. Ganti nilai : `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
+3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
 4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
@@ -242,7 +242,7 @@ grep -c '^export' env/dev-secrets.env
 10. Isi **ID** dengan `dev-secrets-env`.
 11. Isi **Description** `Development environment credentials for the Confluent Platform deployment pipeline`.
 12. Klik **Create**.
-13. Hapus `dev-secrets.env` setelah upload.
+13. Hapus `env/dev-secrets.env` setelah upload.
 
 Referensi:
 - https://www.jenkins.io/doc/book/security/credentials/
@@ -413,7 +413,7 @@ Referensi:
 Ekspektasi:
 
 - Job `Success`.
-- Console memuat pracheck REPORT, verifikasi bahan secret pull dan sertifikat di filesystem, render CRD, dan status CRD operator.
+- Console memuat pracheck REPORT, verifikasi Secret TLS yang disiapkan platform, render CRD, dan status CRD operator.
 - Mode PLAN tidak membuat namespace, secret, atau install operator.
 
 # Section 4 Deploy Confluent
@@ -438,7 +438,7 @@ Referensi:
 Ekspektasi:
 
 - Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center.
-- Secret komponen TLS, credential, mds-token, dan pull secret dibuat di `confluent-dev`.
+- Credential, mds-token, dan pull secret dibuat pipeline. Secret TLS komponen disiapkan platform sejak 0.1.
 - SR, Connect, dan ksqlDB butuh rolebinding ke cluster id masing-masing, bukan hanya SystemAdmin Kafka; tanpa itu komponen 401 TopicAuthorizationException.
 - `ResourceOwner` dan `Developer*` wajib punya resourcePatterns; `SecurityAdmin` cluster-level; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply.
 - Plugin Connect diunduh init container dari Nexus raw-hosted anonim; checksum SHA512 wajib cocok dengan aset.

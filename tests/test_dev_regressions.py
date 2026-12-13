@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.1.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.2.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.1.1.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.1.1", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.1.2.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.1.2", t)
 
     def test_checker_lulus(self):
         r = subprocess.run(["python3", "scripts/check-runbook-structure.py", RUNBOOK.name],
@@ -90,7 +90,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.1.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.2.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -157,6 +157,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("## 2.1 Jalankan job APPLY", t)
         self.assertIn("scripts/create-csr.sh", t)
         self.assertIn("ENVFILE=env/.env.dev.template bash scripts/create-csr.sh", t)
+        self.assertIn("ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh", t)
+        self.assertIn("--password-stdin", t)
+        self.assertNotIn(". ./.env.permata", t)
+        self.assertNotIn('-p "${REGISTRY_PASS}"', t)
+        self.assertIn("Hapus `env/dev-secrets.env` setelah upload", t)
         csr = (ROOT / "scripts/create-csr.sh").read_text()
         self.assertIn("env/.env.dev.template", csr)
         self.assertIn("PERINGATAN: env/.env.dev tidak ada", csr)
@@ -174,6 +179,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("type: mtls", kk)
         self.assertIn("empat namespace", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
+        self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
         for w in ("traefik-only", "monitoring-only", "JENKINS_NAMESPACE", "ca\\.crt"):
             self.assertIn(w, vp, w)
         env = (ROOT / "env/.env.dev.template").read_text()
