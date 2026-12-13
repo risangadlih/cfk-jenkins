@@ -198,6 +198,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertFalse((ROOT / "values/dev").exists(), "values/dev tidak boleh ada")
         self.assertFalse((ROOT / "values/permata-config.env").exists())
 
+    def test_jenkinsfile_braces_seimbang(self):
+        for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
+            t = f.read_text()
+            self.assertEqual(t.count("{"), t.count("}"), f"{f.name} kurung tidak seimbang")
+
     def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             t = f.read_text()

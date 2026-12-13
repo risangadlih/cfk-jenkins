@@ -7,6 +7,7 @@ backup-*.md
 # Environment files
 .env.permata
 .env.permata.*
+dev-secrets.env
 
 # Secrets dan root CA private key
 secrets/

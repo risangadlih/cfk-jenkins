@@ -9,8 +9,13 @@ Referensi:
 
 ## 0.0 Push branch dev
 
-- Khusus lab: langkah ini memakai terminal lab. Di permata, branch `dev` sudah tersedia di GitHub.
-- Bila push ditolak read-only, aktifkan sementara **Allow write access** pada deploy key `cp-k8s-01-cfk-jenkins`, ulangi push, lalu kembalikan read-only.
+Langkah:
+
+1. Buka repository `risangadlih/cfk-jenkins`.
+2. Klik **Settings**, lalu **Deploy keys**.
+3. Klik key `cp-k8s-01-cfk-jenkins`.
+4. Centang **Allow write access**.
+5. Klik **Save**.
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
@@ -79,8 +84,8 @@ Referensi:
 
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka berkas `env/.env.dev.template`, klik ikon **pencil**.
-3. Ganti nilai non-rahasia: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
-4. Baris rahasia tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.3.
+3. Ganti nilai : `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
+4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.3.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
 7. Di bawah field, pilih radio **Commit directly to the dev branch**.
@@ -96,7 +101,16 @@ Referensi:
 
 ## 0.3 Credential dev-secrets-env
 
-1. Buat berkas `dev-secrets.env` di komputer operator, isi 13 baris di bawah, ganti `<ISI-DI-SINI>` dengan nilai nyata.
+1. Buat file `dev-secrets.env`, isi 13 baris di bawah, ganti `<PASSWORD>` dengan nilai nyata.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+grep -E "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" env/.env.dev.template > env/dev-secrets.env
+chmod 600 env/dev-secrets.env
+grep -c '^export' env/dev-secrets.env
+# ekspektasi: 13
+```
+
 2. Buka Jenkins, klik **Manage Jenkins**.
 3. Klik **Credentials**.
 4. Klik **System**.
@@ -106,56 +120,15 @@ Referensi:
 8. Pada **Scope**, pilih **Global**.
 9. Pada **File**, klik **Choose File**, pilih `dev-secrets.env`.
 10. Isi **ID** dengan `dev-secrets-env`.
-11. Isi **Description** `Kredensial rahasia pipeline environment dev untuk deployment Confluent Platform`.
+11. Isi **Description** `Development environment credentials for the Confluent Platform deployment pipeline`.
 12. Klik **Create**.
-13. Hapus `dev-secrets.env` dari komputer operator setelah unggah.
-
-- Secret file dipakai karena field Secret text di UI menyimpan satu baris, sehingga newline hilang.
-- Untuk lab, berkas itu bisa dibuat dari template dengan perintah di bawah; jangan commit berkas hasilnya.
-
-- Perintah lab untuk menyusun berkas dari template, lalu isi nilainya:
-
-```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
-mkdir -p work
-grep -E "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" env/.env.dev.template > work/dev-secrets.env
-chmod 600 work/dev-secrets.env
-grep -c '^export' work/dev-secrets.env
-# ekspektasi: 13
-```
-
-- Nilai baris di berkas `work/dev-secrets.env`, ganti `<ISI-DI-SINI>` dengan password nyata:
-
-| Kunci | Baris |
-|---|---|
-| Nexus | `export NEXUS_PASS='<ISI-DI-SINI>'` |
-| Registry | `export REGISTRY_PASS='<ISI-DI-SINI>'` |
-| Registry legacy | `export REGISTRY_LEGACY_PASS='<ISI-DI-SINI>'` |
-| LDAP bind | `export LDAP_SEARCH_PASSWORD='<ISI-DI-SINI>'` |
-| Kafka broker | `export KAFKA_PASS='<ISI-DI-SINI>'` |
-| MDS admin | `export MDS_ADMIN_PASS='<ISI-DI-SINI>'` |
-| Schema Registry client | `export SR_CLIENT_PASS='<ISI-DI-SINI>'` |
-| Connect client | `export CONNECT_CLIENT_PASS='<ISI-DI-SINI>'` |
-| ksqlDB client | `export KSQL_CLIENT_PASS='<ISI-DI-SINI>'` |
-| Control Center client | `export C3_CLIENT_PASS='<ISI-DI-SINI>'` |
-| Jenkins admin | `export JENKINS_ADMIN_PASS='<ISI-DI-SINI>'` |
-| Traefik dashboard | `export TRAEFIK_DASHBOARD_PASS='<ISI-DI-SINI>'` |
-| Grafana admin | `export GRAFANA_ADMIN_PASS='<ISI-DI-SINI>'` |
-
-- `MDS_ADMIN_PASS` memakai password yang sama dengan `LDAP_SEARCH_PASSWORD`, karena akun AD-nya sama.
-- Baris di atas hanya nilai; placeholder pada `env/.env.dev.template` tidak diisi di sana.
-
-Ekspektasi:
-
-- Credential `dev-secrets-env` tampil di daftar.
-- Tidak ada berkas rahasia di workstation maupun di repo.
-- Pipeline menulis envfile sementara di workspace Jenkins dan menghapusnya di akhir job.
+13. Hapus `dev-secrets.env` setelah upload.
 
 Referensi:
 - https://www.jenkins.io/doc/book/security/credentials/
 - https://plugins.jenkins.io/credentials/
 
-## 0.4 Buat delapan job dev
+## 0.4 Buat 8 job dev
 
 1. Buka **Jenkins > New Item**.
 2. Isi **Enter an item name** sesuai tabel.
@@ -164,8 +137,7 @@ Referensi:
 5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
 6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
 7. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris.
-8. Untuk `traefik-dev-deploy` saja, ulangi langkah 7 untuk parameter `K8S_MATRIX`.
-9. Klik **Save**.
+8. Klik **Save**.
 9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
 10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
 11. Pilih **Credentials** `github-cfk-jenkins-pat`, **Branch** `*/dev`.
@@ -187,16 +159,13 @@ Referensi:
 
 Ekspektasi:
 
-- Delapan job dibuat tanpa menjalankan build.
-- Job lain di Jenkins boleh ada dan tidak dilayani runbook ini.
-- Bila nama job sudah dipakai, Jenkins menolak; gunakan nama lain dan sesuaikan tabel.
 - Checkout job memakai HTTPS dan PAT, bukan SSH.
-- Berkas repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
+- File repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
 - Aset biner (`assets/charts`, `assets/tools/helm3`, `assets/plugins`) dibaca dari `${PROJECT_DIR}/assets`. Pastikan direktori itu terisi di agent.
 
 ## 0.5 Job pertama: preflight
 
-- `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris rahasia placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
+- `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
 - Jenkins memakai image agent yang dikonfigurasi admin Jenkins permata, label `cflt-agent`. Image itu wajib ada di registry permata dan memuat tool `kubectl`, `jq`, `envsubst`, `openssl`, `curl`, `git`, serta Helm 3. Rujukan image dev: `jenkins/inbound-agent:cflt-tools-dev` di `assets/images.txt`.
 
 1. Buka job `traefik-dev-deploy`.
@@ -205,7 +174,7 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh berkas repo tersalin ke workspace.
-7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris rahasia`, perbaiki credential di 0.3 dengan menempel 13 baris.
+7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, perbaiki credential di 0.3 dengan menempel 13 baris.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
 10. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
@@ -378,7 +347,7 @@ Ekspektasi:
 - Startup probe Connect 20 menit karena HDD; anti-affinity Connect `preferred`, bukan `required`, karena pool hanya satu node.
 - Listener controller KRaft memakai `FileLoginModule` (workaround CFK); principal broker masuk init cluster admin agar auth-reader membaca `_confluent-metadata-auth`.
 - local-path tidak mereplikasi blok: min ISR menjaga replika; REST MDS tertanam di broker port 8090.
-- Tidak ada rahasia tercetak di console.
+- Tidak ada tercetak di console.
 
 ## 5.2 Gate CR ready
 
