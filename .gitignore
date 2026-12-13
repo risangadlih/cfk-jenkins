@@ -60,3 +60,5 @@ work/dev-secrets.env
 
 # Worktree dev berada di dalam direktori project
 /dev/
+# Build context image agent bersifat lokal
+assets/images/jenkins-agent/agent-build/
