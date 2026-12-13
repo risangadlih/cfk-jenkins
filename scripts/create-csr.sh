@@ -7,6 +7,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 CERT_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
 ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+if [ ! -f "${ENV_FILE}" ]; then
+  ENV_FILE="${PROJECT_DIR}/env/.env.dev.template"
+  echo "PERINGATAN: env/.env.dev tidak ada, memakai env/.env.dev.template untuk CSR"
+fi
 
 # shellcheck source=/dev/null
 source "${ENV_FILE}"

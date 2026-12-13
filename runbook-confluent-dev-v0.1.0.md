@@ -12,13 +12,10 @@ Referensi:
 Ekspektasi:
 
 - Cluster, Jenkins, Nexus, dan StorageClass tersedia.
-- Langkah 0.9 membuktikan semuanya lewat preflight. Bila gagal, hentikan di sini.
 
 ## 0.1 Sertifikat PKI
 
-- Tim platform atau PKI, sekali per environment. Operator tidak memegang root CA key.
 - Ajukan CSR, terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
-- `cacerts.pem` adalah rantai CA publik. Root CA private key tetap di PKI.
 
 Langkah:
 
@@ -29,7 +26,7 @@ Langkah:
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-ENVFILE=env/.env.dev bash scripts/create-csr.sh
+ENVFILE=env/.env.dev.template bash scripts/create-csr.sh
 openssl req -in certs/confluent-dev.playground.id.csr -noout -subject -text | grep -A6 "Subject Alternative Name"
 # ekspektasi: CSR-SIAP, SAN memuat *.confluent-dev.playground.id dan *.kafka.confluent-dev.svc.cluster.local
 ```
