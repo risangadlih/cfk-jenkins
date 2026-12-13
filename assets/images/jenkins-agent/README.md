@@ -30,14 +30,14 @@ chmod 0755 work/agent-build/kubectl work/agent-build/helm work/agent-build/jq wo
 Build dan push:
 
 ```bash
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev -f assets/images/jenkins-agent/Dockerfile work/agent-build
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev
+sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools -f assets/images/jenkins-agent/Dockerfile work/agent-build
+sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
 ```
 
 Verifikasi:
 
 ```bash
-sudo podman run --rm --entrypoint kubectl lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev version --client
-sudo podman run --rm --entrypoint helm lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev version --short
-sudo podman run --rm --entrypoint jq lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev --version
+sudo podman run --rm --entrypoint kubectl lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools version --client
+sudo podman run --rm --entrypoint helm lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools version --short
+sudo podman run --rm --entrypoint jq lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools --version
 ```

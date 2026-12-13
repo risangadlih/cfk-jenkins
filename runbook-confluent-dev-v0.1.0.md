@@ -166,6 +166,7 @@ Ekspektasi:
 ## 0.5 Image agent dan pod template
 
 - Tim platform, sekali per environment. Operator tidak membangun image.
+- Image ini tidak bisa dibangun oleh Jenkins job yang memakai image itu sendiri. Job agent baru bisa jalan setelah image ada di Nexus. Karena itu langkah ini prasyarat platform, bukan job pipeline.
 - Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev. Jangan menyalin image lab karena image lab memakai Helm 4, sedangkan CFK 3.3 membutuhkan Helm 3.
 - Container image disimpan di Nexus, bukan GitHub. GitHub hanya menyimpan Dockerfile dan README.
 
@@ -187,14 +188,14 @@ work/agent-build/helm version --short
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev -f assets/images/jenkins-agent/Dockerfile work/agent-build
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev
+sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools -f assets/images/jenkins-agent/Dockerfile work/agent-build
+sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
 # ekspektasi: build dan push selesai tanpa error
 ```
 
 ```bash
-skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev | grep -E '"Name"|"Digest"'
-# ekspektasi: Name memuat cflt-tools-dev, Digest terisi
+skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools | grep -E '"Name"|"Digest"'
+# ekspektasi: Name memuat cflt-tools, Digest terisi
 ```
 
 Langkah:
@@ -202,7 +203,7 @@ Langkah:
 1. Buka **Manage Jenkins > Clouds**.
 2. Pada cloud Kubernetes, klik **Pod Templates**.
 3. Buka template dengan label `cflt-agent`.
-4. Isi **Docker Image** dengan `lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev`.
+4. Isi **Docker Image** dengan `lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools`.
 5. Pastikan **Service Account** `jenkins`, volume PVC `confluent-project` pada `/opt/confluent-permata`, dan nodeSelector `cp-k8s-05.playground.id` tidak berubah.
 6. Klik **Save**.
 7. Bila Jenkins baru belum punya template, klik **Add Pod Template**, isi nama dan label `cflt-agent`, lalu field yang sama seperti langkah 4 dan 5.
@@ -210,7 +211,7 @@ Langkah:
 Ekspektasi:
 
 - Label tetap `cflt-agent`, hanya image yang berubah.
-- Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev"`.
+- Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools"`.
 - Job lab lain ikut memakai image ini. Pastikan image memuat semua tool yang mereka butuhkan.
 
 Referensi:

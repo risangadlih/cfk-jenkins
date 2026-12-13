@@ -1,6 +1,6 @@
 // Jenkinsfile-traefik-dev-deploy
 // Prerequisite:
-//   - Agent image cflt-tools-dev: kubectl, helm3, curl, openssl, envsubst
+//   - Agent image cflt-tools: kubectl, helm3, curl, openssl, envsubst
 //   - Aset dev di PROJECT_DIR (PVC), branch dev
 //   - SECRETS_ID: dev-secrets-env (Secret file)
 // Parameter TRAEFIK_CONFIRM: PLAN (default) = validasi tanpa apply; APPLY = pasang.
@@ -66,7 +66,7 @@ set +x
           for T in kubectl jq envsubst openssl curl git; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di image agent"; exit 1; }
           done
-          grep -q 'inbound-agent:cflt-tools-dev' "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
+          grep -q 'inbound-agent:cflt-tools' "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
           kubectl auth can-i create namespace >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh create namespace"; exit 1; }
           timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" || { echo "GAGAL: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1; }
           echo "PRE-FLIGHT OK: kubernetes ${KVER}, namespace ${NAMESPACE}, storage ${STORAGE_CLASS}, ${HELM_V}, LDAP ok, RBAC ok"

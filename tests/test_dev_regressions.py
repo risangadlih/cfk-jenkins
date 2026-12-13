@@ -65,7 +65,7 @@ class DevRegressionTests(unittest.TestCase):
         wajib = ["cp-server:8.3.2", "cp-server-connect:8.3.2", "cp-schema-registry:8.3.2",
                  "cp-ksqldb-server:8.3.2", "confluent-enterprise-control-center:2.6.1",
                  "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
-                 "confluent-observer-container:3.3.1", "inbound-agent:cflt-tools-dev",
+                 "confluent-observer-container:3.3.1", "inbound-agent:cflt-tools",
                  "library/traefik:v3.7.13", "prometheus:v3.16.0", "grafana:12.3.1",
                  "curl:8.10.0"]
         for i in wajib:
@@ -130,7 +130,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("Secret file", t)
         self.assertIn("13 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
-        self.assertIn("cflt-tools-dev", t)
+        self.assertIn("cflt-tools", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
                   "`K8S_MATRIX` | `STRICT`, `ALLOW-LAB`", "Envfile dirakit: 50 variabel",
@@ -195,7 +195,7 @@ class DevRegressionTests(unittest.TestCase):
                      "assets/charts/jenkins-5.9.66.tgz",
                      "assets/charts/cert-manager-v1.21.2.tgz"):
             self.assertFalse((ROOT / gone).exists(), gone)
-        self.assertIn("cflt-tools-dev", doc)
+        self.assertIn("cflt-tools", doc)
 
     def test_values_dev_dihapus(self):
         self.assertFalse((ROOT / "values/dev").exists(), "values/dev tidak boleh ada")
@@ -211,13 +211,13 @@ class DevRegressionTests(unittest.TestCase):
             t = f.read_text()
             self.assertNotIn("cflt-tools-2", t, f.name)
         img = (ROOT / "assets/images.txt").read_text()
-        self.assertIn("inbound-agent:cflt-tools-dev", img)
+        self.assertIn("inbound-agent:cflt-tools", img)
         readme = (ROOT / "assets/images/jenkins-agent/README.md").read_text()
-        self.assertIn("cflt-tools-dev", readme)
+        self.assertIn("cflt-tools", readme)
         self.assertIn("helm3/helm", readme)
         t = RUNBOOK.read_text()
         self.assertIn("cflt-agent", t)
-        self.assertIn("cflt-tools-dev", t)
+        self.assertIn("cflt-tools", t)
         self.assertIn("bukan di repo", (ROOT / "docs/DEPENDENCIES.md").read_text())
 
     def test_jenkinsfile_env_template_dan_secret_file(self):

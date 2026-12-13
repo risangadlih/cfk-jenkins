@@ -13,7 +13,7 @@ worktree dev, dan aset yang sengaja tidak dipakai.
 | `assets/dashboards` | `scripts/deploy-monitoring.sh` | ya |
 | `assets/images.txt` | `scripts/pre-deployment-checklist.sh` | ya |
 | `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh` | ya |
-| `assets/images/jenkins-agent/Dockerfile` | Build agent dev `jenkins/inbound-agent:cflt-tools-dev` di Nexus | ya |
+| `assets/images/jenkins-agent/Dockerfile` | Build agent dev `jenkins/inbound-agent:cflt-tools` di Nexus | ya |
 | `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |
 | `assets/charts/cert-manager-v1.21.2.tgz` | Tidak dipakai, hanya job infra lab | tidak |
 | `assets/tools/helm-v4.3.0-linux-amd64.tar.gz` | Tidak dipakai, CFK membutuhkan Helm 3 | tidak |
@@ -26,7 +26,7 @@ Referensi:
 - https://docs.confluent.io/operator/3.3/co-supported-environments.html
 - https://docs.confluent.io/operator/3.3/co-custom-registry.html
 
-Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools-dev`. Belum ada di Nexus permata, jadi wajib masuk `assets/images.txt` untuk mirror.
+Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools`. Belum ada di Nexus permata, jadi wajib masuk `assets/images.txt` untuk mirror.
 
 Template Kubernetes cloud Jenkins dengan label `cflt-agent` juga wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
 

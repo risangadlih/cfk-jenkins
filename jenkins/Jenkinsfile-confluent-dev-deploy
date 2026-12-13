@@ -2,7 +2,7 @@
 // Jenkinsfile-confluent-dev-deploy
 // Prerequisite:
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
-//   - Agent image cflt-tools-dev: kubectl, helm 3, curl, openssl, envsubst terinstall
+//   - Agent image cflt-tools: kubectl, helm 3, curl, openssl, envsubst terinstall
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
 //     13 kunci rahasia di Jenkins Secret text credential dev-secrets-env.
 //     Pipeline merakit keduanya ke ${WORKSPACE}/.env.permata lalu menghapusnya.
