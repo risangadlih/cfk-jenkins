@@ -169,6 +169,18 @@ set +x
         '''
       }
 
+      stage('Namespace') {
+        sh '''
+set +x
+        set -eu
+        . "${ENVFILE}"
+        kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+        kubectl label namespace "${NAMESPACE}" pod-security.kubernetes.io/enforce=baseline --overwrite
+        kubectl get namespace "${NAMESPACE}" >/dev/null
+        echo "NAMESPACE-OK: ${NAMESPACE}"
+        '''
+      }
+
       stage('Pre-deployment checklist') {
         sh '''
 set +x

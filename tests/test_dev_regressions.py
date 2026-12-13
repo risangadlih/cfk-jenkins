@@ -108,15 +108,15 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn(job, t, job)
         self.assertIn("TRAEFIK_CONFIRM", t)
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
-        self.assertIn("## 0.0 Push branch dev", t)
-        self.assertIn("## 0.1 Credential PAT GitHub", t)
-        self.assertIn("## 0.2 Nilai environment dev lewat GitHub", t)
-        self.assertIn("## 0.3 Credential dev-secrets-env", t)
-        self.assertIn("## 0.4 Buat 8 job dev", t)
-        self.assertIn("## 0.5 Image agent dan pod template", t)
-        self.assertIn("## 0.6 Job pertama: preflight", t)
+        urut = ["## 0.0 Prasyarat platform", "## 0.1 Image agent", "## 0.2 Pod template",
+                "## 0.3 Branch dev (lab)", "## 0.4 Credential PAT GitHub",
+                "## 0.5 Nilai environment dev lewat GitHub", "## 0.6 Credential dev-secrets-env",
+                "## 0.7 Buat 8 job dev", "## 0.8 Verifikasi delapan job dev",
+                "## 0.9 Job pertama: preflight"]
+        pos = [t.find(h) for h in urut]
+        self.assertNotIn(-1, pos, [h for h, p2 in zip(urut, pos) if p2 == -1])
+        self.assertEqual(pos, sorted(pos), "urutan Section 0 salah")
         self.assertIn("git push -u origin dev", t)
-        self.assertLess(t.find("## 0.0 Push branch dev"), t.find("## 0.1 Credential PAT GitHub"))
         for key in ("NEXUS_PASS", "REGISTRY_PASS", "REGISTRY_LEGACY_PASS",
                     "LDAP_SEARCH_PASSWORD", "KAFKA_PASS", "MDS_ADMIN_PASS",
                     "SR_CLIENT_PASS", "CONNECT_CLIENT_PASS", "KSQL_CLIENT_PASS",
@@ -148,7 +148,8 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
         self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())
-        self.assertIn("## 3.1 Verifikasi delapan job dev", t)
+        self.assertIn("## 0.8 Verifikasi delapan job dev", t)
+        self.assertIn("## 2.1 Jalankan job APPLY", t)
         self.assertIn("PRE-FLIGHT OK", t)
         self.assertIn("stage('Checkout')", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
         self.assertIn("checkout scm", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
@@ -180,7 +181,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("confluent-permata.svc", (ROOT / "tests/functional-test.sh").read_text())
         self.assertNotRegex(t, r"(?m)^\s*ssh\s")
         self.assertIn("Langkah:", t)
-        self.assertIn("helm uninstall", t.split("# Section 8")[1])
+        self.assertIn("helm uninstall", t.split("# Section 7")[1])
 
     def test_dependency_table(self):
         doc = (ROOT / "docs/DEPENDENCIES.md").read_text()
@@ -205,6 +206,18 @@ class DevRegressionTests(unittest.TestCase):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             t = f.read_text()
             self.assertEqual(t.count("{"), t.count("}"), f"{f.name} kurung tidak seimbang")
+
+    def test_urutan_pipeline_dukung_prasyarat(self):
+        mon = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").read_text()
+        self.assertIn("stage('Certs')", mon)
+        self.assertIn("CERTS-OK", mon)
+        self.assertLess(mon.find("stage('Certs')"), mon.find("stage('Pasang monitoring')"))
+        dep = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        self.assertIn("stage('Namespace')", dep)
+        self.assertIn("NAMESPACE-OK", dep)
+        self.assertLess(dep.find("stage('Namespace')"), dep.find("stage('Secrets pull + certs')"))
+        t = RUNBOOK.read_text()
+        self.assertIn("Job membuat sertifikat wildcard", t)
 
     def test_agent_image_konsisten_dev(self):
         for f in list((ROOT / "assets").rglob("*.md")) + list((ROOT / "jenkins").glob("Jenkinsfile-*")) + [RUNBOOK]:
