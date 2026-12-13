@@ -14,7 +14,7 @@ Referensi:
 Ekspektasi:
 - Cluster, Jenkins, Nexus, dan StorageClass tersedia.
 
- 
+## 0.1 Sertifikat PKI
 
 - Ajukan CSR, terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
 - Satu sertifikat dipakai semua komponen. Delapan nama Secret komponen berbeda karena tiap CR merujuk nama berbeda.
