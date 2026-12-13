@@ -79,20 +79,15 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          if [ "${TLS_MODE}" = "external-pki" ]; then
-            cp "${CERT_DIR}/fullchain.pem" "${CERT_DIR}/traefik-wildcard.crt"
-            cp "${CERT_DIR}/privkey.pem" "${CERT_DIR}/traefik-wildcard.key"
-            echo "MODE EKSTERNAL: wildcard dari fullchain.pem dan privkey.pem platform."
-          else
-            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/create-certs.sh"
-          fi
+          cp "${CERT_DIR}/fullchain.pem" "${CERT_DIR}/traefik-wildcard.crt"
+          cp "${CERT_DIR}/privkey.pem" "${CERT_DIR}/traefik-wildcard.key"
           openssl x509 -in "${CERT_DIR}/traefik-wildcard.crt" -noout -ext subjectAltName,extendedKeyUsage
           '''
         } else {
           sh '''
 set +x
           set -eu
-          echo "MODE PLAN: skip create-certs (read-only)."
+          echo "MODE PLAN: sertifikat dilewati."
           '''
         }
       }

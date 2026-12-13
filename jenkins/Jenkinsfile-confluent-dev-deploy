@@ -213,7 +213,7 @@ set +x
           set -eu
             PULL_SECRETS_ONLY=1 bash "${REPO_DIR}/scripts/create-secrets.sh"
             . "${ENVFILE}"
-            if [ "${TLS_MODE:-lab-ca}" = "external-pki" ] && ! kubectl -n "${NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
+            if ! kubectl -n "${NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
               kubectl -n "${NAMESPACE}" create secret tls traefik-tls \
                 --cert="${CERT_DIR}/fullchain.pem" --key="${CERT_DIR}/privkey.pem" \
                 --dry-run=client -o yaml | kubectl apply -f -
@@ -225,14 +225,7 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
-            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh"
-          else
-            bash "${REPO_DIR}/scripts/create-certs.sh"
-            for C in rootca.crt rootca.key kafka.crt traefik-wildcard.crt traefik-wildcard.key; do
-              [ -s "${CERT_DIR}/${C}" ] || { echo "GAGAL: ${C} tidak ada setelah create-certs"; exit 1; }
-            done
-          fi
+          bash "${REPO_DIR}/scripts/verify-pki.sh"
           echo "CERTS-DEPLOY-OK"
           '''
         } else {
@@ -242,11 +235,8 @@ set +x
           # Jangan cetak kredensial envfile build ke console.
           set +x
             # PLAN: jangan menyentuh cluster. Verifikasi bahan saja di filesystem.
-            for F in "${REPO_DIR}/scripts/create-secrets.sh" \
-                     "${REPO_DIR}/scripts/create-certs.sh"; do
-              [ -f "$F" ] || { echo "GAGAL PLAN: script hilang: $F"; exit 1; }
-            done
-            echo "MODE PLAN: skip create-secrets/create-certs (read-only)."
+            [ -f "${REPO_DIR}/scripts/create-secrets.sh" ] || { echo "GAGAL PLAN: script hilang: create-secrets.sh"; exit 1; }
+            echo "MODE PLAN: skip create-secrets (read-only)."
           '''
         }
       }

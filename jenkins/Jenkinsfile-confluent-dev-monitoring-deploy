@@ -68,17 +68,18 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
-            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh" monitoring-only
-          else
-            ENVFILE="${ENVFILE}" CERT_DIR="${CERT_DIR}" bash "${REPO_DIR}/scripts/create-certs.sh"
-            test -f "${CERT_DIR}/traefik-wildcard.crt" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.crt tidak ada"; exit 1; }
-            test -f "${CERT_DIR}/traefik-wildcard.key" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.key tidak ada"; exit 1; }
+          test -s "${CERT_DIR}/fullchain.pem" || { echo "GAGAL: ${CERT_DIR}/fullchain.pem tidak ada"; exit 1; }
+          test -s "${CERT_DIR}/privkey.pem" || { echo "GAGAL: ${CERT_DIR}/privkey.pem tidak ada"; exit 1; }
+          if ! kubectl -n "${MONITORING_NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
+            kubectl -n "${MONITORING_NAMESPACE}" create secret tls traefik-tls \\
+              --cert="${CERT_DIR}/fullchain.pem" --key="${CERT_DIR}/privkey.pem" \\
+              --dry-run=client -o yaml | kubectl apply -f -
+            echo "traefik-tls dibuat dari sertifikat platform di ${MONITORING_NAMESPACE}."
           fi
-          echo "CERTS-OK: traefik-wildcard siap"
+          echo "CERTS-OK: traefik-tls siap di ${MONITORING_NAMESPACE}"
           '''
         } else {
-          echo 'MODE PLAN: create-certs dilewati.'
+          echo 'MODE PLAN: verifikasi cert dilewati.'
         }
       }
 

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.1.3.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.2.0.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,16 +34,16 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.1.3.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.1.3", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.2.0.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.2.0", t)
 
     def test_traefik_tls_ownership(self):
         t = RUNBOOK.read_text()
-        self.assertIn("dibuat platform di namespace dev", t)
-        self.assertIn("job monitoring menaruhnya di `monitoring-dev`", t)
+        self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
+        self.assertIn("salinan `traefik-tls` di `jenkins`", t)
         tr = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertIn('JENKINS_NAMESPACE}" create secret tls traefik-tls', tr)
-        self.assertIn("external-pki", tr)
+        self.assertIn("fullchain.pem", tr)
         mon = (ROOT / "scripts/deploy-monitoring.sh").read_text()
         self.assertIn("dibuat dari sertifikat platform", mon)
         csr = (ROOT / "scripts/create-csr.sh").read_text()
@@ -99,11 +99,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", tea)
         self.assertIn("dev-secrets-env", dep)
         self.assertIn("traefik-41.7.1.tgz", dep)
-        self.assertIn("create-certs.sh", dep)
+        self.assertIn("fullchain.pem", dep)
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.1.3.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.2.0.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -155,7 +155,7 @@ class DevRegressionTests(unittest.TestCase):
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
-        self.assertIn("dibaca dari checkout job", t)
+        self.assertIn("aset biner dari `${PROJECT_DIR}/assets`", t)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             j = f.read_text()
             self.assertIn("REPO_DIR", j, f.name)
@@ -165,7 +165,7 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("ENVFILE_PATH", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
-        self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())
+        self.assertIn("CERT_DIR:-", (ROOT / "scripts/deploy-monitoring.sh").read_text())
         self.assertIn("## 0.9 Verifikasi delapan job dev", t)
         self.assertIn("## 2.1 Jalankan job APPLY", t)
         self.assertIn("scripts/create-csr.sh", t)
@@ -179,29 +179,30 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("env/.env.dev.template", csr)
         self.assertIn("PERINGATAN: env/.env.dev tidak ada", csr)
         self.assertIn("scripts/verify-pki.sh", t)
-        self.assertIn("TLS_MODE=external-pki", t)
         self.assertIn("fullchain.pem", t)
         self.assertNotIn("rootca.key", t.split("## 0.1 Sertifikat PKI",1)[1].split("## 0.2",1)[0])
+        self.assertNotIn("TLS_MODE", t)
         for f in ("scripts/create-csr.sh","scripts/verify-pki.sh"):
             self.assertTrue((ROOT / f).exists(), f)
+        self.assertFalse((ROOT / "scripts/create-certs.sh").exists(), "create-certs harus dihapus")
         cr = (ROOT / "crds/confluent-components.yaml.template").read_text()
         self.assertNotIn("prometheus-client-tls", cr)
         self.assertNotIn("alertmanager-client-tls", cr)
         kk = (ROOT / "crds/kafka-kraft.yaml.template").read_text()
         self.assertNotIn("prometheus-client-tls", kk)
         self.assertNotIn("type: mtls", kk)
-        self.assertIn("dibuat pipeline: job `traefik-dev-deploy` menaruhnya di `traefik-dev` dan `jenkins`", t)
-        self.assertIn("Salinan `traefik-tls` dibuat di `jenkins`", t)
+        self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
+        self.assertIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
         self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
         for w in ("traefik-only", "monitoring-only", "JENKINS_NAMESPACE", "ca\\.crt"):
             self.assertIn(w, vp, w)
         env = (ROOT / "env/.env.dev.template").read_text()
-        self.assertIn("TLS_MODE=external-pki", env)
+        self.assertNotIn("TLS_MODE", env)
         self.assertIn("PRE-FLIGHT OK", t)
         self.assertIn("stage('Checkout')", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
         self.assertIn("checkout scm", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
-        self.assertIn("env/.env.dev.template` adalah template", t)
+        self.assertIn("credential `dev-secrets-env`", t)
         self.assertIn("cflt-agent", t)
         for w in ("Developer settings", "Fine-grained tokens", "Resource owner",
                   "Selected repositories", "Add permission", "Contents", "Read-only",
@@ -213,8 +214,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("plugins.jenkins.io/credentials", t)
         self.assertIn("keeping-your-account-and-data-secure/managing-your-personal-access-tokens", t)
         self.assertIn("working-with-files/managing-files/editing-files", t)
-        self.assertIn("pod READY seperti `1/1`", t)
-        self.assertIn("Job lain di Jenkins dibiarkan", t)
+        self.assertIn("semua pod READY `1/1`", t)
+        self.assertIn("tanpa perintah terminal", t)
         self.assertNotIn("CONFIG_FILE", t)
         self.assertNotIn("curl -sk -u \"admin:", t)
         self.assertIn("New Item", t.split("# Section 1")[0])
@@ -270,7 +271,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("NAMESPACE-OK", dep)
         self.assertLess(dep.find("stage('Namespace')"), dep.find("stage('Secrets pull + certs')"))
         t = RUNBOOK.read_text()
-        self.assertIn("Mode lab membuat sertifikat wildcard", t)
+        self.assertIn("wildcard diambil dari `certs/fullchain.pem`", t)
 
     def test_agent_image_konsisten_dev(self):
         for f in list((ROOT / "assets").rglob("*.md")) + list((ROOT / "jenkins").glob("Jenkinsfile-*")) + [RUNBOOK]:
@@ -334,14 +335,12 @@ class DevRegressionTests(unittest.TestCase):
                     "CFK_CHART_VERSION", "C3_VERSION", "TRAEFIK_CHART_VERSION",
                     "JENKINS_CHART_VERSION", "PLATFORM_ADMINS", "Bank Permata"):
             self.assertNotIn(bad, tml, bad)
-        # create-secrets dan create-certs tetap punya semua kunci yang mereka butuh.
+        # create-secrets tetap punya semua kunci yang ia butuh.
         cs = (ROOT / "scripts/create-secrets.sh").read_text()
-        cc = (ROOT / "scripts/create-certs.sh").read_text()
         for key in ("LOCAL_PATH_NAMESPACE", "CERT_MANAGER_NAMESPACE",
-                    "SR_CLIENT_USER", "CONNECT_CLIENT_USER", "KSQL_CLIENT_USER"):
+                    "SR_CLIENT_USER", "CONNECT_CLIENT_USER", "KSQL_CLIENT_USER",
+                    "fullchain.pem", "cacerts.pem", "privkey.pem", "ca.crt"):
             self.assertIn(key, cs, key)
-        self.assertIn("CLUSTER_NODES", cc, key)
-        self.assertIn("CLUSTER_NODES", tml)
 
     def test_runbook_tanpa_ssh_dan_tanpa_env_lab(self):
         t = RUNBOOK.read_text()

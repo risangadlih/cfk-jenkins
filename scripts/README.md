@@ -4,8 +4,8 @@
 |---|---|---|
 | `apply-rolebindings.sh` | `scripts/` | Pipeline deploy, stage Komponen dan RBAC gate |
 | `bootstrap-jenkins.sh` | `scripts/` | Runbook bootstrap Jenkins |
-| `create-certs.sh` | `scripts/` | Pipeline deploy, stage Secrets |
-| `create-secrets.sh` | `scripts/` | Pipeline deploy dan infra |
+| `create-csr.sh` | `scripts/` | Runbook 0.1, buat CSR PKI |
+| `create-secrets.sh` | `scripts/` | Pipeline deploy dan runbook 0.1 |
 | `generate-crs.sh` | `scripts/` | Pipeline deploy dan runbook |
 | `jenkins-build.sh` | `scripts/` | Runbook dan flow, trigger job dari host |
 | `setup-jenkins-jobs.sh` | `scripts/` | Runbook, buat 5 job Jenkins |

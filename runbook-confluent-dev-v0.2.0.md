@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.1.3
+# Runbook Confluent Dev: v0.2.0
 
 # Section 0 Persiapan
 
@@ -12,16 +12,16 @@ Referensi:
 - Container image disimpan di Nexus. GitHub hanya menyimpan Dockerfile dan README.
 
 Ekspektasi:
-
 - Cluster, Jenkins, Nexus, dan StorageClass tersedia.
 
 ## 0.1 Sertifikat PKI
 
 - Ajukan CSR, terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+- Satu sertifikat dipakai semua komponen. Delapan nama Secret komponen berbeda karena tiap CR merujuk nama berbeda.
 
 Langkah:
 
-1. Pastikan `TLS_MODE=external-pki` di `env/.env.dev.template`.
+1. Mode PKI eksternal adalah satu-satunya mode.
 2. Jalankan `create-csr.sh`.
 3. Kirim `certs/<DOMAIN>.csr` ke PKI.
 4. Terima tiga file dan simpan di `certs/`.
@@ -36,7 +36,7 @@ openssl req -in certs/confluent-dev.playground.id.csr -noout -subject -text | gr
 Langkah:
 
 1. Validasi rantai dan kecocokan kunci.
-2. Serahkan ke platform untuk membuat Secret per komponen.
+2. Buat Secret lewat `create-secrets.sh`.
 3. Jalankan verifikasi.
 
 ```bash
@@ -49,18 +49,13 @@ openssl rsa -in certs/privkey.pem -noout -modulus | openssl sha256
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
+ENVFILE=env/.env.dev.template bash scripts/create-secrets.sh
 ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 # ekspektasi: PKI-OK untuk setiap komponen dan PKI-VERIFY-SELESAI
 ```
 
 Ekspektasi:
-
-- Sekali sertifikat yang sama dipakai untuk delapan Secret komponen. Nama berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikatnya berbeda.
-- Secret komponen `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, dan `rootca` dibuat platform di namespace dev.
-- Secret `traefik-tls` dibuat pipeline: job `traefik-dev-deploy` menaruhnya di `traefik-dev` dan `jenkins`, job monitoring menaruhnya di `monitoring-dev`.
-- Masing-masing secret komponen memuat `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
-- Prometheus dan Alertmanager tidak memakai mTLS, jadi tidak ada client certificate untuk keduanya.
-- Tidak ada root CA private key di repo, Jenkins, atau cluster.
+- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` di `confluent-dev`, `traefik-dev`, `jenkins` dibuat `create-secrets.sh` dari `certs/`; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-manage-certificates.html
@@ -120,7 +115,6 @@ Langkah:
 7. Bila Jenkins baru belum punya template, klik **Add Pod Template**, isi nama dan label `cflt-agent`, lalu field yang sama seperti langkah 4 dan 5.
 
 Ekspektasi:
-
 - Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools"`.
 
 Referensi:
@@ -190,10 +184,7 @@ Langkah:
 13. Klik **Create**.
 
 Ekspektasi:
-
-- Credential `github-cfk-jenkins-pat` tampil di daftar.
-- PAT hanya membaca repo, tidak bisa push.
-- Tanggal kedaluwarsa PAT dicatat untuk rotasi.
+- Credential `github-cfk-jenkins-pat` tampil di daftar; PAT hanya membaca repo; tanggal kedaluwarsa dicatat untuk rotasi.
 
 Referensi:
 - https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
@@ -212,7 +203,6 @@ Referensi:
 9. Cek daftar commit branch `dev`, commit baru tampil paling atas.
 
 Ekspektasi:
-
 - Commit tampil di branch `dev`.
 
 Referensi:
@@ -276,10 +266,7 @@ Referensi:
 | `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 
 Ekspektasi:
-
-- Checkout job memakai HTTPS dan PAT, bukan SSH.
-- File repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
-- Aset biner (`assets/charts`, `assets/tools/helm3`, `assets/plugins`) dibaca dari `${PROJECT_DIR}/assets`. Pastikan direktori itu terisi di agent.
+- Checkout memakai HTTPS dan PAT; file repo dari checkout job; aset biner dari `${PROJECT_DIR}/assets`.
 
 ## 0.9 Verifikasi delapan job dev
 
@@ -288,35 +275,23 @@ Ekspektasi:
 3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter Choice. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
 
 Ekspektasi:
-
-- Delapan job dev tampil dan parameter sesuai.
-- Checkout job memakai HTTPS dan PAT, bukan SSH.
+- Delapan job tampil dan parameter sesuai.
 
 ## 0.10 Job pertama: preflight
-
-- `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
-- Image agent dan pod template disiapkan pada 0.2 dan 0.3. Pre-flight memverifikasi tool di dalam image.
 
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.
 3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
-6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh file repo tersalin ke workspace.
+6. Klik **Console Output**, cek baris `Checkout`.
 7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
-10. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
-11. Buka dashboard Jenkins, pastikan delapan job dev tampil.
-12. Job lain di Jenkins dibiarkan. Penghapusannya Anda lakukan manual bila dibutuhkan, runbook ini tidak menyuruh menghapus.
+10. Pastikan baris itu memuat namespace `confluent-dev`.
 
 Ekspektasi:
-
-- Job `Success`.
-- `PRE-FLIGHT OK` memuat versi Kubernetes, minimal tiga node Ready, StorageClass, Helm 3.x, direkomendasikan 3.22.1, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`.
-- Lab memakai Kubernetes di luar matriks, jadi pilih `K8S_MATRIX` = `ALLOW-LAB` dan cek baris `PERINGATAN`. Permata wajib `STRICT` dengan Kubernetes 1.31.
-- Delapan job dev tampil di dashboard.
-- Tanpa satu pun perintah terminal.
+- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, StorageClass, Helm 3.x, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
 
 # Section 1 Bersihkan Lab
 
@@ -339,10 +314,7 @@ kubectl delete namespace confluent-permata --ignore-not-found --timeout=600s
 ```
 
 Ekspektasi:
-
-- Namespace confluent-permata hilang.
-- Traefik lab tetap, karena Jenkins memakai route lab sampai traefik-dev siap.
-- Jenkins masih bisa dibuka di `https://jenkins.permata.playground.id`.
+- Namespace confluent-permata hilang; Jenkins masih bisa dibuka di `https://jenkins.permata.playground.id`.
 
 ## 1.2 Teardown monitoring lab
 
@@ -360,7 +332,6 @@ kubectl delete namespace monitoring --ignore-not-found --timeout=600s
 ## 1.3 Sisa PV dan kapasitas
 
 ```bash
-# data node dibersihkan manual di lab, tidak termasuk runbook ini
 kubectl get pv --no-headers | awk '$5=="Released"{print $1}' | xargs -r kubectl delete pv
 kubectl get pvc -A | grep -E 'confluent-permata|monitoring' || echo "PVC-BERSIH"
 # ekspektasi: PVC-BERSIH
@@ -386,12 +357,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-
-- Job `Success`.
-- Secret `traefik-tls`, `traefik-dashboard-auth`, dan `confluent-registry` dibuat di `traefik-dev`. Salinan `traefik-tls` dibuat di `jenkins` untuk route Jenkins.
-- Deployment Traefik Ready dengan externalIPs `192.168.0.81`.
-- Mode lab membuat sertifikat di `${WORKSPACE}/certs` milik job. Mode external memakai `certs/` hasil PKI yang tersinkron lewat repo.
-- Console job memuat secret `traefik-tls` di `traefik-dev` dan `jenkins`, serta externalIPs `192.168.0.81`; tidak ada langkah manual.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `confluent-registry` di `traefik-dev`, salinan `traefik-tls` di `jenkins`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform.
 
 # Section 3 Confluent for Kubernetes
 
@@ -410,10 +376,7 @@ Referensi:
 6. Klik **Console Output**.
 
 Ekspektasi:
-
-- Job `Success`.
-- Console memuat pracheck REPORT, verifikasi Secret TLS yang disiapkan platform, render CRD, dan status CRD operator.
-- Mode PLAN tidak membuat namespace, secret, atau install operator.
+- Job `Success`; console memuat REPORT, verifikasi Secret TLS, render CRD, dan status CRD operator; PLAN tidak membuat secret dan tidak install operator.
 
 # Section 4 Deploy Confluent
 
@@ -424,9 +387,6 @@ Referensi:
 
 ## 4.1 Apply lewat Jenkins
 
-- BEFORE: CRD belum diterapkan, namespace confluent-dev hanya berisi operator.
-- ACTION: render CRD, jalankan checklist REPORT, lalu deploy job dengan APPLY.
-
 1. Buka job `confluent-dev-deploy`.
 2. Klik **Build with Parameters**, isi `DEPLOY_CONFIRM` = `APPLY`.
 3. Pastikan `SECRETS_ID` = `dev-secrets-env`.
@@ -435,16 +395,7 @@ Referensi:
 - Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
 
 Ekspektasi:
-
-- Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center.
-- Credential, mds-token, dan pull secret dibuat pipeline. Secret TLS komponen disiapkan platform sejak 0.1.
-- SR, Connect, dan ksqlDB butuh rolebinding ke cluster id masing-masing, bukan hanya SystemAdmin Kafka; tanpa itu komponen 401 TopicAuthorizationException.
-- `ResourceOwner` dan `Developer*` wajib punya resourcePatterns; `SecurityAdmin` cluster-level; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply.
-- Plugin Connect diunduh init container dari Nexus raw-hosted anonim; checksum SHA512 wajib cocok dengan aset.
-- Startup probe Connect 20 menit karena HDD; anti-affinity Connect `preferred`, bukan `required`, karena pool hanya satu node.
-- Listener controller KRaft memakai `FileLoginModule` (workaround CFK); principal broker masuk init cluster admin agar auth-reader membaca `_confluent-metadata-auth`.
-- local-path tidak mereplikasi blok: min ISR menjaga replika; REST MDS tertanam di broker port 8090.
-- Tidak ada tercetak di console.
+- Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; rolebinding SR, Connect, dan ksqlDB ke cluster id masing-masing; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; startup probe Connect 20 menit dan anti-affinity `preferred`; tanpa kredensial tercetak di console.
 
 ## 4.2 Gate CR ready
 
@@ -452,19 +403,14 @@ Ekspektasi:
 2. Buka **Console Output**, cek baris `CR-READY-OK`.
 
 Ekspektasi:
-
-- Baris `CR-READY-OK: lima CR cluster-ready` dengan jumlah rolebinding CREATED minimal 4.
-- Console memuat `kubectl get pods` dengan setiap pod READY seperti `1/1` dan STATUS Running, sesuai doc deploy Confluent Platform.
-- Tidak ada langkah manual di workstation.
+- Baris `CR-READY-OK: lima CR cluster-ready` dengan rolebinding CREATED minimal 4; semua pod READY `1/1` dan STATUS Running.
 
 ## 4.3 Routing
 
 1. Buka **Console Output** build terakhir, cari baris apply `traefik-routes.yaml` dan `bootstrap-service.yaml`.
 
 Ekspektasi:
-
-- Route Kafka TCP dan HTTP Control Center diterapkan ke namespace `confluent-dev`.
-- Route memakai secret `traefik-tls` yang dibuat job `traefik-dev-deploy`.
+- Route Kafka TCP dan HTTP Control Center diterapkan ke `confluent-dev` memakai secret `traefik-tls`.
 
 # Section 5 Monitoring Dev
 
@@ -477,16 +423,10 @@ Referensi:
 1. Buka job `confluent-dev-monitoring-deploy`.
 2. Klik **Build with Parameters**, isi `MONITORING_CONFIRM` = `APPLY`.
 3. Klik **Build**, tunggu status `Success`.
-4. Buka **Console Output**, cek baris `prometheus-server` dan `grafana` Ready.
+4. Buka **Console Output**, cek baris `CERTS-OK`, `prometheus-server`, dan `grafana` Ready.
 
 Ekspektasi:
-
-- Mode lab membuat sertifikat wildcard di `${WORKSPACE}/certs`. Mode external memverifikasi Secret TLS platform lewat `verify-pki.sh monitoring-only`.
-- Namespace `monitoring-dev` berisi Prometheus dan Grafana.
-- Tab Clients Control Center terisi setelah telemetri broker aktif.
-- Secret `grafana-admin` dan `confluent-registry` dibuat pipeline. Secret `traefik-tls` dibuat pipeline dari sertifikat platform di `certs/`, atau dilewati bila sudah ada.
-- Route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
-- Verifikasi deployment, PVC Bound, dan route dilakukan stage job, dibaca dari console.
+- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `confluent-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
 
 # Section 6 Validasi
 
@@ -503,11 +443,7 @@ Referensi:
 6. Cek baris `STATUS-RESOURCE-OK`.
 
 Ekspektasi:
-
-- `FAIL=0` dan status build `Success`.
-- Semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP.
-- test-client memakai mTLS ke SR, Connect, dan ksqlDB; identitas client adalah sertifikat Control Center yang sudah punya rolebinding.
-- Cakupan sesuai pengujian fungsional: semua komponen Confluent, RBAC, dan connector.
+- `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
 
 # Section 7 Teardown Dev
 
@@ -523,9 +459,7 @@ Referensi:
 4. Buka **Console Output**, cek baris `VERIFIKASI BERSIH`.
 
 Ekspektasi:
-
-- CR Confluent, PVC, dan PV di namespace dev tidak tersisa.
-- Status build `Success`.
+- CR Confluent, PVC, dan PV di namespace dev tidak tersisa; status build `Success`.
 
 ## 7.2 Teardown monitoring dev
 
@@ -536,9 +470,8 @@ Ekspektasi:
 5. Cek baris `VERIFIKASI TEARDOWN MONITORING DEV SELESAI.`
 
 Ekspektasi:
-
 - Namespace `monitoring-dev` hilang beserta Prometheus dan Grafana.
-- Namespace `confluent-dev` sudah hilang oleh job `confluent-dev-teardown`.
+
 ## 7.3 Teardown Traefik dev
 
 1. Buka job `traefik-dev-teardown`.
@@ -548,9 +481,7 @@ Ekspektasi:
 5. Cek baris `VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI.`
 
 Ekspektasi:
-
-- Namespace `traefik-dev` hilang.
-- Traefik lab tetap ada.
+- Namespace `traefik-dev` hilang; Traefik lab tetap ada.
 
 Langkah:
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# create-secrets.sh - Buat secret Kubernetes untuk namespace confluent-permata
+# create-secrets.sh - Buat secret Kubernetes untuk namespace confluent-dev.
+# Mode external-pki: Secret TLS dibuat dari certs/fullchain.pem, cacerts.pem, privkey.pem.
 #
 # Keamanan produksi: setiap service account mendapat password unik.
 # Password untuk service account (MDS, Schema Registry, Connect, ksqlDB,
@@ -12,14 +13,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 NAMESPACE=""
 CERT_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
-ROOT_CA_CERT="${CERT_DIR}/rootca.crt"
-ENV_FILE="${ENVFILE:-${PROJECT_DIR}/.env.permata}"
-
-# Load environment
-if [ -f "${ENV_FILE}" ]; then
-  # shellcheck source=/dev/null
-  source "${ENV_FILE}"
+ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+if [ ! -f "${ENV_FILE}" ]; then
+  ENV_FILE="${PROJECT_DIR}/env/.env.dev.template"
+  echo "PERINGATAN: env/.env.dev tidak ada, memakai env/.env.dev.template"
 fi
+
+# shellcheck source=/dev/null
+source "${ENV_FILE}"
 
 : "${NAMESPACE:?Set NAMESPACE in .env.permata}"
 : "${REGISTRY:?Set REGISTRY in .env.permata}"
@@ -208,18 +209,15 @@ create_user_secret "mds-client-connect" "${CONNECT_USER}" "${CONNECT_CLIENT_PASS
 create_user_secret "mds-client-ksql" "${KSQL_USER}" "${KSQL_CLIENT_PASS}"
 create_user_secret "mds-client-c3" "${C3_USER}" "${C3_CLIENT_PASS}"
 
-if [ "${TLS_MODE:-lab-ca}" != "external-pki" ]; then
-# 5. Component TLS Secrets
-# Dokumentasi CFK: gunakan Secret TLS unik per komponen (co-network-encryption).
-# Satu Secret besar = risiko: satu rotasi sertifikat memicu restart semua komponen.
-# Nama mengikuti doc Confluent: <komponen>-tls untuk server, <client>-tls untuk client.
+# 5. Secret TLS komponen. Delapan komponen memakai sertifikat yang sama dari platform.
+# Nama Secret berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikat berbeda.
 create_tls_secret() {
   local NAME=$1
   kubectl create secret generic "${NAME}-tls" \
     --namespace="${NAMESPACE}" \
-    --from-file=fullchain.pem="${CERT_DIR}/${NAME}.crt" \
-    --from-file=cacerts.pem="${ROOT_CA_CERT}" \
-    --from-file=privkey.pem="${CERT_DIR}/${NAME}.key" \
+    --from-file=fullchain.pem="${CERT_DIR}/fullchain.pem" \
+    --from-file=cacerts.pem="${CERT_DIR}/cacerts.pem" \
+    --from-file=privkey.pem="${CERT_DIR}/privkey.pem" \
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
@@ -229,29 +227,14 @@ create_tls_secret "schemaregistry"
 create_tls_secret "connect"
 create_tls_secret "ksqldb"
 create_tls_secret "controlcenter"
-
-# 6. Prometheus and Alertmanager mTLS secrets for C3
 create_tls_secret "prometheus"
 create_tls_secret "alertmanager"
 
-
-# Client TLS for C3 Prometheus and Alertmanager
-create_client_tls_secret() {
-  local NAME=$1
-  local CN=$2
-  kubectl create secret generic "${NAME}" \
-    --namespace="${NAMESPACE}" \
-    --from-file=fullchain.pem="${CERT_DIR}/${CN}.crt" \
-    --from-file=cacerts.pem="${ROOT_CA_CERT}" \
-    --from-file=privkey.pem="${CERT_DIR}/${CN}.key" \
-    --dry-run=client -o yaml | kubectl apply -f -
-}
-
-create_client_tls_secret "prometheus-client-tls" "prometheus-client"
-create_client_tls_secret "alertmanager-client-tls" "alertmanager-client"
-else
-  echo "TLS_MODE=external-pki: TLS Secret disiapkan platform, dilewati."
-fi
+# Secret rootca untuk verifikasi backend HTTPS Traefik (ServersTransport rootCAsSecrets).
+kubectl create secret generic rootca \
+  --namespace="${NAMESPACE}" \
+  --from-file=ca.crt="${CERT_DIR}/cacerts.pem" \
+  --dry-run=client -o yaml | kubectl apply -f -
 
 # 7. Confluent License Secret (opsional; default trial)
 # Komponen memakai spec.license.globalLicense=true, lisensi di-inject operator CFK.
@@ -270,22 +253,11 @@ fi
 
 # Wildcard TLS untuk Traefik (namespace terpisah, terpisah dari Secret CFK)
 kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-if [ "${TLS_MODE:-lab-ca}" != "external-pki" ]; then
 kubectl create secret tls traefik-tls \
   --namespace="${TRAEFIK_NAMESPACE}" \
-  --cert="${CERT_DIR}/traefik-wildcard.crt" \
-  --key="${CERT_DIR}/traefik-wildcard.key" \
+  --cert="${CERT_DIR}/fullchain.pem" \
+  --key="${CERT_DIR}/privkey.pem" \
   --dry-run=client -o yaml | kubectl apply -f -
-
-# CA untuk verifikasi backend HTTPS oleh Traefik (ServersTransport rootCAsSecrets)
-kubectl create secret generic rootca \
-  --namespace="${NAMESPACE}" \
-  --from-file=ca.crt="${ROOT_CA_CERT}" \
-  --dry-run=client -o yaml | kubectl apply -f -
-
-else
-  echo "TLS_MODE=external-pki: traefik-tls dan rootca disiapkan platform, dilewati."
-fi
 # Kredensial dashboard Traefik. Format file users: user:hash (bcrypt/apr1).
 : "${TRAEFIK_DASHBOARD_USER:?Set TRAEFIK_DASHBOARD_USER in .env.permata}"
 : "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in .env.permata}"
@@ -299,13 +271,13 @@ kubectl create secret generic traefik-dashboard-auth \
 kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
 kubectl create secret tls traefik-tls \
   --namespace="${NAMESPACE}" \
-  --cert="${CERT_DIR}/traefik-wildcard.crt" \
-  --key="${CERT_DIR}/traefik-wildcard.key" \
+  --cert="${CERT_DIR}/fullchain.pem" \
+  --key="${CERT_DIR}/privkey.pem" \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl create secret tls traefik-tls \
   --namespace="${JENKINS_NAMESPACE}" \
-  --cert="${CERT_DIR}/traefik-wildcard.crt" \
-  --key="${CERT_DIR}/traefik-wildcard.key" \
+  --cert="${CERT_DIR}/fullchain.pem" \
+  --key="${CERT_DIR}/privkey.pem" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 echo "Semua Kubernetes Secret berhasil dibuat di namespace ${NAMESPACE}, ${TRAEFIK_NAMESPACE}, dan ${JENKINS_NAMESPACE}."
