@@ -136,7 +136,7 @@ Referensi:
 4. Centang **This project is parameterized**.
 5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
 6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
-7. Klik **Add Parameter**, tambah **Choice Parameter** dengan **Name** sesuai kolom parameter di tabel, **Choices** sesuai kolom nilai satu per baris.
+7. Klik **Add Parameter**, tambah **Choice Parameter** untuk setiap nama di kolom parameter, **Choices** sesuai kolom nilai satu per baris.
 8. Klik **Save**.
 9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
 10. Pilih **SCM** = **Git**, isi **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
@@ -147,8 +147,7 @@ Referensi:
 
 | Job | Script Path | Parameter | Nilai |
 |---|---|---|---|
-| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM` | `PLAN`, `APPLY` |
-| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `K8S_MATRIX` | `STRICT`, `ALLOW-LAB` |
+| `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM`, `K8S_MATRIX` | `PLAN`/`APPLY`, `STRICT`/`ALLOW-LAB` |
 | `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -306,6 +305,8 @@ Referensi:
 
 ## 2.1 Jalankan job PLAN
 
+- PLAN sudah dijalankan di 0.6. Ulangi hanya bila env, image, atau template berubah.
+
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.
 3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
@@ -344,7 +345,7 @@ Referensi:
 
 1. Buka dashboard Jenkins.
 2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.4.
-3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter konfirmasi Choice.
+3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter Choice. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
 
 Ekspektasi:
 
