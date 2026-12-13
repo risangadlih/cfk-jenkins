@@ -122,7 +122,7 @@ class DevRegressionTests(unittest.TestCase):
                     "C3_CLIENT_PASS", "JENKINS_ADMIN_PASS", "TRAEFIK_DASHBOARD_PASS",
                     "GRAFANA_ADMIN_PASS"):
             self.assertIn(key, t, key)
-        self.assertIn("Kredensial rahasia pipeline environment dev", t)
+        self.assertIn("dev-secrets-env", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
         self.assertIn("memakai placeholder", t)
         self.assertIn("grep -c '^export' work/dev-secrets.env", t)
