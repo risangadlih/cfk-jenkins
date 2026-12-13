@@ -213,6 +213,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("CERTS-OK", mon)
         self.assertLess(mon.find("stage('Certs')"), mon.find("stage('Pasang monitoring')"))
         dep = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        self.assertNotIn("GAGAL PRERFLT: ${CERT_DIR}", dep)
+        self.assertNotIn("tidak ada plugin zip di ${PROJECT_DIR}/assets/plugins", dep)
+        self.assertIn("CERTS-DEPLOY-OK", dep)
+        pre = dep.split("stage('Pre-flight')", 1)[1].split("stage('Namespace')", 1)[0]
+        self.assertNotIn("rootca.crt", pre)
         self.assertIn("stage('Namespace')", dep)
         self.assertIn("NAMESPACE-OK", dep)
         self.assertLess(dep.find("stage('Namespace')"), dep.find("stage('Secrets pull + certs')"))

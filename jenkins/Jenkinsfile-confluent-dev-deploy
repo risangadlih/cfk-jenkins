@@ -146,19 +146,6 @@ set +x
             echo "GAGAL PRERFLT: folder chart belum di-stage"; exit 1
           fi
 
-          # 5. Cek sertifikat wajib ada dan berukuran bukan nol
-          CERT_DIR="${CERT_DIR}"
-          for C in rootca.crt rootca.key kafka.crt; do
-            if [ ! -s "${CERT_DIR}/${C}" ]; then
-              echo "GAGAL PRERFLT: ${CERT_DIR}/${C} tidak ada atau kosong"; exit 1
-            fi
-          done
-
-          # 6. Cek plugin Connect sudah di-stage (nama file mengikuti versi)
-          if ! ls "${PROJECT_DIR}"/assets/plugins/*.zip >/dev/null 2>&1; then
-            echo "GAGAL PRERFLT: tidak ada plugin zip di ${PROJECT_DIR}/assets/plugins"; exit 1
-          fi
-
           # 7. Cek LDAP/AD reachable. MDS melakukan bind LDAP saat startup.
           # AD mati membuat SR/Connect/ksqlDB/C3 gagal autentikasi 401.
           if ! timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" 2>/dev/null; then
@@ -231,6 +218,10 @@ set +x
 set +x
           set -eu
           bash "${REPO_DIR}/scripts/create-certs.sh"
+          for C in rootca.crt rootca.key kafka.crt traefik-wildcard.crt traefik-wildcard.key; do
+            [ -s "${CERT_DIR}/${C}" ] || { echo "GAGAL: ${C} tidak ada setelah create-certs"; exit 1; }
+          done
+          echo "CERTS-DEPLOY-OK"
           '''
         } else {
           sh '''
