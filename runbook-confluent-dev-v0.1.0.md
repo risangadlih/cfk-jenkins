@@ -485,7 +485,19 @@ Ekspektasi:
 - CR Confluent, PVC, dan PV di namespace dev tidak tersisa.
 - Status build `Success`.
 
-## 8.2 Teardown Traefik dev
+## 8.2 Teardown monitoring dev
+
+1. Buka job `confluent-dev-monitoring-teardown`.
+2. Klik **Build with Parameters**, isi `MONITORING_TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
+3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus.`
+4. Ulangi dengan `MONITORING_TEARDOWN_CONFIRM` = `DELETE`.
+5. Cek baris `VERIFIKASI TEARDOWN MONITORING DEV SELESAI.`
+
+Ekspektasi:
+
+- Namespace `monitoring-dev` hilang beserta Prometheus dan Grafana.
+- Namespace `confluent-dev` sudah hilang oleh job `confluent-dev-teardown`.
+## 8.3 Teardown Traefik dev
 
 1. Buka job `traefik-dev-teardown`.
 2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, biarkan `TEARDOWN_NS` kosong, klik **Build**.
@@ -511,16 +523,3 @@ kubectl delete namespace traefik-dev --ignore-not-found --timeout=600s
 # ekspektasi: namespace traefik-dev hilang, Traefik lab tetap ada
 ```
 
-## 8.3 Teardown monitoring dev
-
-1. Buka job `confluent-dev-monitoring-teardown`.
-2. Klik **Build with Parameters**, isi `MONITORING_TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
-3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus.`
-4. Ulangi dengan `MONITORING_TEARDOWN_CONFIRM` = `DELETE`.
-5. Cek baris `VERIFIKASI TEARDOWN MONITORING DEV SELESAI.`
-
-Ekspektasi:
-
-- Namespace `monitoring-dev` hilang beserta Prometheus dan Grafana.
-- Namespace `confluent-dev` sudah hilang oleh job `confluent-dev-teardown`.
-- Gate `DEV-BERSIH` dan `PV-DEV-BERSIH` tercetak di console job `traefik-dev-teardown` DELETE.
