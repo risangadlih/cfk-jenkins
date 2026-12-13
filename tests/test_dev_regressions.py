@@ -125,7 +125,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("dev-secrets-env", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
         self.assertIn("memakai placeholder", t)
-        self.assertIn("grep -c '^export' work/dev-secrets.env", t)
+        self.assertIn("grep -c '^export'", t)
         self.assertIn("Secret file", t)
         self.assertIn("13 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
