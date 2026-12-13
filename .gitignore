@@ -13,6 +13,10 @@ dev-secrets.env
 secrets/
 certs/rootca.key
 certs/*.srl
+# Tiga file PKI platform ikut repo; root CA private key tetap di-ignore
+!certs/fullchain.pem
+!certs/cacerts.pem
+!certs/privkey.pem
 
 # Scratch dan artefak uji
 work/
@@ -50,6 +54,10 @@ htmlcov/
 # Artefak dibuat di host, bukan disimpan di repo
 certs/*
 !certs/README.md
+# Tiga file PKI platform ikut repo; root CA private key tetap di-ignore
+!certs/fullchain.pem
+!certs/cacerts.pem
+!certs/privkey.pem
 assets/charts/*.tgz
 assets/plugins/*.zip
 assets/tools/

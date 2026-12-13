@@ -14,7 +14,7 @@ Referensi:
 Ekspektasi:
 - Cluster, Jenkins, Nexus, dan StorageClass tersedia.
 
-## 0.1 Sertifikat PKI
+ 
 
 - Ajukan CSR, terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
 - Satu sertifikat dipakai semua komponen. Delapan nama Secret komponen berbeda karena tiap CR merujuk nama berbeda.
@@ -25,6 +25,7 @@ Langkah:
 2. Jalankan `create-csr.sh`.
 3. Kirim `certs/<DOMAIN>.csr` ke PKI.
 4. Terima tiga file dan simpan di `certs/`.
+5. Commit tiga file itu ke branch `dev`; root CA private key tetap di-ignore dan tidak pernah masuk repo.
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
@@ -281,7 +282,7 @@ Ekspektasi:
 
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.
-3. Isi `TRAEFIK_CONFIRM` = `PLAN`.
+3. Isi `TRAEFIK_CONFIRM` = `PLAN` dan `K8S_MATRIX` = `ALLOW-LAB` untuk lab, `STRICT` untuk permata.
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`.

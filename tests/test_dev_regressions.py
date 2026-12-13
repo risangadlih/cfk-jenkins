@@ -37,6 +37,19 @@ class DevRegressionTests(unittest.TestCase):
         self.assertTrue(RUNBOOK.name.endswith("v0.2.0.md"), RUNBOOK.name)
         self.assertIn("# Runbook Confluent Dev: v0.2.0", t)
 
+    def test_pki_files_ikut_repo(self):
+        gi = (ROOT / ".gitignore").read_text()
+        self.assertIn("!certs/fullchain.pem", gi)
+        self.assertIn("!certs/cacerts.pem", gi)
+        self.assertIn("!certs/privkey.pem", gi)
+        # cek git agar tak hanya asumsi teks
+        import subprocess
+        tracked = subprocess.run(
+            ["git","ls-files","certs/"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+        for f in ("certs/fullchain.pem","certs/cacerts.pem","certs/privkey.pem"):
+            self.assertIn(f, tracked, f)
+        self.assertNotIn("certs/rootca.key", tracked, "root CA key harus tetap di-ignore")
+
     def test_traefik_tls_ownership(self):
         t = RUNBOOK.read_text()
         self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
