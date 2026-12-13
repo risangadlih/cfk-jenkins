@@ -125,6 +125,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("Kredensial rahasia pipeline environment dev", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
         self.assertIn("Baris rahasia tetap memakai placeholder", t)
+        self.assertIn("grep -c '^export' work/dev-secrets.env", t)
+        self.assertIn("field Secret text di UI menyimpan satu baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
@@ -196,14 +198,15 @@ class DevRegressionTests(unittest.TestCase):
         self.assertFalse((ROOT / "values/dev").exists(), "values/dev tidak boleh ada")
         self.assertFalse((ROOT / "values/permata-config.env").exists())
 
-    def test_jenkinsfile_env_template_dan_secret_text(self):
+    def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             t = f.read_text()
             self.assertIn("env/.env.dev.template", t, f.name)
-            self.assertIn("string(credentialsId:", t, f.name)
+            self.assertIn("file(credentialsId:", t, f.name)
+            self.assertNotIn("string(credentialsId:", t, f.name)
+            self.assertIn('cat "${DEV_SECRETS}"', t, f.name)
             self.assertNotIn("CONFIG_FILE", t, f.name)
             self.assertNotIn("permata-config.env", t, f.name)
-            self.assertNotIn("file(credentialsId:", t, f.name)
         dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertIn("PRE-FLIGHT OK", dep)
         self.assertIn("kubectl auth can-i create namespace", dep)
@@ -257,7 +260,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotRegex(t, r"(?m)^\s*ssh\s")
         self.assertNotIn(".env.permata.example", t)
         self.assertNotIn("runbook-confluent-v2", t)
-        self.assertIn("Secret text", t)
+        self.assertIn("Secret file", t)
         self.assertIn("pencil", t)
         # kubectl dan cd hanya di Section 1 (lab) dan alternatif lab di 8.2
         parts = t.split("\n# Section ")

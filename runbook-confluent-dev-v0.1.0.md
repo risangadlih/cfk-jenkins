@@ -96,19 +96,35 @@ Referensi:
 
 ## 0.3 Credential dev-secrets-env
 
-1. Buka Jenkins, klik **Manage Jenkins**.
-2. Klik **Credentials**.
-3. Klik **System**.
-4. Klik **Global**.
-5. Klik **Add Credentials**.
-6. Pada **Select a type of credential**, pilih **Secret text**, klik **Next**.
-7. Pada **Scope**, pilih **Global**.
-8. Isi **Secret** dengan 13 baris di bawah, satu baris per kunci, nilai diganti password nyata.
-9. Isi **ID** dengan `dev-secrets-env`.
-10. Isi **Description** `Kredensial rahasia pipeline environment dev untuk deployment Confluent Platform`.
-11. Klik **Create**.
+1. Buat berkas `dev-secrets.env` di komputer operator, isi 13 baris di bawah, ganti `<ISI-DI-SINI>` dengan nilai nyata.
+2. Buka Jenkins, klik **Manage Jenkins**.
+3. Klik **Credentials**.
+4. Klik **System**.
+5. Klik **Global**.
+6. Klik **Add Credentials**.
+7. Pada **Select a type of credential**, pilih **Secret file**, klik **Next**.
+8. Pada **Scope**, pilih **Global**.
+9. Pada **File**, klik **Choose File**, pilih `dev-secrets.env`.
+10. Isi **ID** dengan `dev-secrets-env`.
+11. Isi **Description** `Kredensial rahasia pipeline environment dev untuk deployment Confluent Platform`.
+12. Klik **Create**.
+13. Hapus `dev-secrets.env` dari komputer operator setelah unggah.
 
-- Nilai yang ditempel ke **Secret**, ganti `<ISI-DI-SINI>` dengan password nyata:
+- Secret file dipakai karena field Secret text di UI menyimpan satu baris, sehingga newline hilang.
+- Untuk lab, berkas itu bisa dibuat dari template dengan perintah di bawah; jangan commit berkas hasilnya.
+
+- Perintah lab untuk menyusun berkas dari template, lalu isi nilainya:
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+mkdir -p work
+grep -E "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" env/.env.dev.template > work/dev-secrets.env
+chmod 600 work/dev-secrets.env
+grep -c '^export' work/dev-secrets.env
+# ekspektasi: 13
+```
+
+- Nilai baris di berkas `work/dev-secrets.env`, ganti `<ISI-DI-SINI>` dengan password nyata:
 
 | Kunci | Baris |
 |---|---|
