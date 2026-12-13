@@ -163,12 +163,64 @@ Ekspektasi:
 - File repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
 - Aset biner (`assets/charts`, `assets/tools/helm3`, `assets/plugins`) dibaca dari `${PROJECT_DIR}/assets`. Pastikan direktori itu terisi di agent.
 
-## 0.5 Job pertama: preflight
+## 0.5 Image agent dan pod template
+
+- Tim platform, sekali per environment. Operator tidak membangun image.
+- Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev. Jangan menyalin image lab karena image lab memakai Helm 4, sedangkan CFK 3.3 membutuhkan Helm 3.
+- Container image disimpan di Nexus, bukan GitHub. GitHub hanya menyimpan Dockerfile dan README.
+
+Langkah:
+
+1. Siapkan build context.
+2. Build dan push ke Nexus.
+3. Verifikasi manifest di Nexus.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+mkdir -p work/agent-build
+cp assets/tools/helm3/helm work/agent-build/helm
+cp /usr/bin/kubectl /usr/bin/jq /usr/bin/envsubst /usr/bin/unzip work/agent-build/
+cp /usr/lib64/libjq.so.1 /usr/lib64/libonig.so.5 work/agent-build/
+work/agent-build/helm version --short
+# ekspektasi: versi Helm 3.x tercetak
+```
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev -f assets/images/jenkins-agent/Dockerfile work/agent-build
+sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev
+# ekspektasi: build dan push selesai tanpa error
+```
+
+```bash
+skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev | grep -E '"Name"|"Digest"'
+# ekspektasi: Name memuat cflt-tools-dev, Digest terisi
+```
+
+Langkah:
+
+1. Buka **Manage Jenkins > Clouds**.
+2. Pada cloud Kubernetes, klik **Pod Templates**.
+3. Buka template dengan label `cflt-agent`.
+4. Isi **Docker Image** dengan `lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev`.
+5. Pastikan **Service Account** `jenkins`, volume PVC `confluent-project` pada `/opt/confluent-permata`, dan nodeSelector `cp-k8s-05.playground.id` tidak berubah.
+6. Klik **Save**.
+7. Bila Jenkins baru belum punya template, klik **Add Pod Template**, isi nama dan label `cflt-agent`, lalu field yang sama seperti langkah 4 dan 5.
+
+Ekspektasi:
+
+- Label tetap `cflt-agent`, hanya image yang berubah.
+- Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-dev"`.
+- Job lab lain ikut memakai image ini. Pastikan image memuat semua tool yang mereka butuhkan.
+
+Referensi:
+- https://www.jenkins.io/doc/pipeline/steps/kubernetes/
+- https://plugins.jenkins.io/kubernetes/
+
+## 0.6 Job pertama: preflight
 
 - `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
-- Agent memakai label `cflt-agent` yang dikonfigurasi admin Jenkins. Image template itu wajib `jenkins/inbound-agent:cflt-tools-dev` dan memuat `kubectl`, `jq`, `envsubst`, `openssl`, `curl`, `git`, serta Helm 3.
-- Image di pod template Jenkins tidak dibaca dari repo. Bila log agent menampilkan image lain, admin Jenkins perlu mengubah template `cflt-agent` ke image dev.
-- Rujukan image dev ada di `assets/images.txt` dan `assets/images/jenkins-agent/README.md`.
+- Image agent dan pod template disiapkan pada 0.5. Pre-flight memverifikasi tool di dalam image.
 
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.

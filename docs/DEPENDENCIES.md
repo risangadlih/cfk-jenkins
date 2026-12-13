@@ -1,6 +1,6 @@
 # Dependency Aset Dev
 
-Berkas besar tidak disimpan di git. Tabel ini menentukan aset yang wajib ada di
+File besar tidak disimpan di git. Tabel ini menentukan aset yang wajib ada di
 worktree dev, dan aset yang sengaja tidak dipakai.
 
 | Aset | Dipakai oleh | Wajib |

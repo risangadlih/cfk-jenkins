@@ -113,7 +113,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("## 0.2 Nilai environment dev lewat GitHub", t)
         self.assertIn("## 0.3 Credential dev-secrets-env", t)
         self.assertIn("## 0.4 Buat 8 job dev", t)
-        self.assertIn("## 0.5 Job pertama: preflight", t)
+        self.assertIn("## 0.5 Image agent dan pod template", t)
+        self.assertIn("## 0.6 Job pertama: preflight", t)
         self.assertIn("git push -u origin dev", t)
         self.assertLess(t.find("## 0.0 Push branch dev"), t.find("## 0.1 Credential PAT GitHub"))
         for key in ("NEXUS_PASS", "REGISTRY_PASS", "REGISTRY_LEGACY_PASS",
@@ -129,6 +130,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("Secret file", t)
         self.assertIn("13 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
+        self.assertIn("cflt-tools-dev", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
                   "`K8S_MATRIX` | `STRICT`, `ALLOW-LAB`", "Envfile dirakit: 50 variabel",
