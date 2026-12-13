@@ -8,9 +8,8 @@ docker.io/confluentinc/cp-schema-registry:8.3.2
 docker.io/confluentinc/cp-ksqldb-server:8.3.2
 
 # Control Center 2.6.1
-docker.io/confluentinc/confluent-enterprise-control-center:2.6.1
-docker.io/confluentinc/cp-enterprise-alertmanager:2.6.1
 docker.io/confluentinc/cp-enterprise-control-center-next-gen:2.6.1
+docker.io/confluentinc/cp-enterprise-alertmanager:2.6.1
 docker.io/confluentinc/cp-enterprise-prometheus:2.6.1
 
 # Operator dan init container
