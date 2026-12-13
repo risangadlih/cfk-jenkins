@@ -31,15 +31,17 @@ while IFS= read -r IMG; do
   REF="${REF#library/}"
   TAG="${REF##*:}"
   REPO="${REF%:*}"
-  # Nexus kadang menutup koneksi saat manifest list besar. Ulangi sebelum
-  # menyatakan image hilang.
-  for attempt in 1 2 3; do
+  # Nexus kadang menutup koneksi atau memberi 429 saat manifest list besar.
+  # Ulangi sebelum menyatakan image hilang.
+  for attempt in 1 2 3 4; do
     CODE=$(curl -sk --max-time 60 -u "${USER}:${PASS}" \
       -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
       -o /dev/null -w '%{http_code}' \
       "${SCHEME}://${TARGET}/v2/${REPO}/manifests/${TAG}" || true)
-    [ "${CODE}" != "000" ] && break
-    sleep 5
+    case "${CODE}" in
+      000|429) sleep $((attempt * 5)) ;;
+      *) break ;;
+    esac
   done
   if [ "${CODE}" = "200" ]; then
     echo "OK      ${REF}"
