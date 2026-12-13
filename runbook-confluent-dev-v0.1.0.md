@@ -176,9 +176,9 @@ Langkah:
 3. Verifikasi manifest di Nexus.
 
 ```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
+cd /home/cflt_adm/projects/confluent-permata/dev/assets/images/jenkins-agent
 mkdir -p work/agent-build
-cp assets/tools/helm3/helm work/agent-build/helm
+cp /home/cflt_adm/projects/confluent-permata/assets/tools/helm3/helm work/agent-build/
 cp /usr/bin/kubectl /usr/bin/jq /usr/bin/envsubst /usr/bin/unzip work/agent-build/
 cp /usr/lib64/libjq.so.1 /usr/lib64/libonig.so.5 work/agent-build/
 work/agent-build/helm version --short
@@ -187,9 +187,17 @@ work/agent-build/helm version --short
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools -f assets/images/jenkins-agent/Dockerfile work/agent-build
+sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools \
+  -f assets/images/jenkins-agent/Dockerfile work/agent-build
+# ekspektasi: image cflt-tools terbentuk
+```
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+. ./.env.permata
+sudo podman login --tls-verify=false -u "${REGISTRY_USER:-admin}" -p "${REGISTRY_PASS}" lb-svr.playground.id:8082
 sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
-# ekspektasi: build dan push selesai tanpa error
+# ekspektasi: login sukses, push selesai tanpa error autentikasi
 ```
 
 ```bash

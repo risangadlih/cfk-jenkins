@@ -31,6 +31,7 @@ Build dan push:
 
 ```bash
 sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools -f assets/images/jenkins-agent/Dockerfile work/agent-build
+sudo podman login --tls-verify=false -u admin -p "${REGISTRY_PASS}" lb-svr.playground.id:8082
 sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
 ```
 
