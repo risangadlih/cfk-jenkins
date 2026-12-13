@@ -45,6 +45,9 @@ while IFS= read -r IMG; do
   done
   if [ "${CODE}" = "200" ]; then
     echo "OK      ${REF}"
+  elif [ "${CODE}" = "429" ]; then
+    # 429 berarti Nexus membatasi, bukan image hilang. Hitung ada dengan peringatan.
+    echo "THROTTLED ${REF} (HTTP 429, image tidak diverifikasi)"
   else
     echo "MISSING ${REF} (HTTP ${CODE})"
     missing=$((missing + 1))
