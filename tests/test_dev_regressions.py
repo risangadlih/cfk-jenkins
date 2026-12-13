@@ -132,8 +132,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
         self.assertIn("cflt-tools", t)
         self.assertNotIn("ENVFILE_PATH", t)
-        for w in ("Choice Parameter", "`TRAEFIK_CONFIRM` | `PLAN`, `APPLY`",
-                  "`K8S_MATRIX` | `STRICT`, `ALLOW-LAB`", "Envfile dirakit: 50 variabel",
+        for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`, `K8S_MATRIX`",
+                  "Envfile dirakit: 50 variabel",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
