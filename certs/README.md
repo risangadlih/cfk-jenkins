@@ -1,11 +1,17 @@
 # Sertifikat TLS
 
-Direktori ini hanya menyimpan README. Sertifikat dan private key tidak masuk git.
+Direktori ini untuk artefak lokal. Isi tidak di-commit.
 
-Isi direktori dibuat oleh `scripts/create-certs.sh` memakai `env/.env.dev`. Untuk dev, CA dan sertifikat dibuat lokal. Saat implementasi di permata, ganti dengan CA korporat sesuai kebutuhan.
+Mode `external-pki`: sertifikat diajukan ke PKI. Alur:
 
-Syarat sertifikat mengikuti dokumentasi Confluent:
-- https://docs.confluent.io/operator/3.3/co-security.html
-- https://docs.confluent.io/platform/8.3/security/security_tutorial.html
+1. `scripts/create-csr.sh` membuat `certs/<DOMAIN>.key`, `certs/<DOMAIN>.csr`, `certs/<DOMAIN>.cnf`.
+2. Kirim CSR ke PKI.
+3. Terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+4. Platform membuat Secret Kubernetes per komponen.
+5. `scripts/verify-pki.sh` memeriksa Secret dan rantai sertifikat.
 
-Jangan commit `*.crt`, `*.key`, atau `*.csr`.
+Root CA private key tidak boleh ada di repo, Jenkins, atau cluster. `cacerts.pem` hanya berisi sertifikat publik.
+
+Mode `lab-ca`: hanya untuk lab. `scripts/create-certs.sh` menandatangani leaf dengan root CA lab.
+
+Jangan commit `*.crt`, `*.key`, `*.csr`, atau `*.cnf`.

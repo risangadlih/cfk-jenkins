@@ -35,10 +35,14 @@ kubectl -n "${MON_NS}" create secret generic grafana-admin \
   --from-literal=admin-user="${GRAFANA_ADMIN_USER}" \
   --from-literal=admin-password="${GRAFANA_ADMIN_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n "${MON_NS}" create secret tls traefik-tls \
-  --cert="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.crt" \
-  --key="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.key" \
-  --dry-run=client -o yaml | kubectl apply -f -
+if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
+  kubectl -n "${MON_NS}" get secret traefik-tls >/dev/null || { echo "GAGAL: secret traefik-tls disiapkan platform di ${MON_NS}"; exit 1; }
+else
+  kubectl -n "${MON_NS}" create secret tls traefik-tls \
+    --cert="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.crt" \
+    --key="${CERT_DIR:-${PROJECT_DIR}/certs}/traefik-wildcard.key" \
+    --dry-run=client -o yaml | kubectl apply -f -
+fi
 
 sed -e "s|__STORAGE_CLASS__|${STORAGE_CLASS}|g" -e "s|__NAMESPACE__|${NAMESPACE}|g" \
   "${PROJECT_DIR}/values/monitoring/prometheus-values.yaml" > "${WORK}/prometheus-values.yaml"

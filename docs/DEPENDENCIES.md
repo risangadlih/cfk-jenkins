@@ -30,5 +30,7 @@ Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools`. Belum ada di
 
 Template Kubernetes cloud Jenkins dengan label `cflt-agent` juga wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
 
+Catatan TLS: mode `external-pki` memakai tiga file dari PKI per komponen, yaitu `fullchain.pem`, `cacerts.pem`, dan `privkey.pem`. Root CA private key tidak dipakai. CSR dibuat oleh `scripts/create-csr.sh`, verifikasi oleh `scripts/verify-pki.sh`. Prometheus dan Alertmanager tidak memakai mTLS sesuai batasan CFK 3.3.
+
 Catatan Helm: CFK 3.3 membutuhkan Helm 3. Versi yang direkomendasikan 3.22.1.
 Biner dev memakai `assets/tools/helm3/helm` dan tidak disimpan di git.

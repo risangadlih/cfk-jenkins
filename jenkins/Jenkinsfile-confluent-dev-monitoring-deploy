@@ -68,9 +68,14 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          ENVFILE="${ENVFILE}" CERT_DIR="${CERT_DIR}" bash "${REPO_DIR}/scripts/create-certs.sh"
-          test -f "${CERT_DIR}/traefik-wildcard.crt" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.crt tidak ada"; exit 1; }
-          test -f "${CERT_DIR}/traefik-wildcard.key" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.key tidak ada"; exit 1; }
+          . "${ENVFILE}"
+          if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
+            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh"
+          else
+            ENVFILE="${ENVFILE}" CERT_DIR="${CERT_DIR}" bash "${REPO_DIR}/scripts/create-certs.sh"
+            test -f "${CERT_DIR}/traefik-wildcard.crt" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.crt tidak ada"; exit 1; }
+            test -f "${CERT_DIR}/traefik-wildcard.key" || { echo "GAGAL: ${CERT_DIR}/traefik-wildcard.key tidak ada"; exit 1; }
+          fi
           echo "CERTS-OK: traefik-wildcard siap"
           '''
         } else {

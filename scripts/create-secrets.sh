@@ -208,6 +208,7 @@ create_user_secret "mds-client-connect" "${CONNECT_USER}" "${CONNECT_CLIENT_PASS
 create_user_secret "mds-client-ksql" "${KSQL_USER}" "${KSQL_CLIENT_PASS}"
 create_user_secret "mds-client-c3" "${C3_USER}" "${C3_CLIENT_PASS}"
 
+if [ "${TLS_MODE:-lab-ca}" != "external-pki" ]; then
 # 5. Component TLS Secrets
 # Dokumentasi CFK: gunakan Secret TLS unik per komponen (co-network-encryption).
 # Satu Secret besar = risiko: satu rotasi sertifikat memicu restart semua komponen.
@@ -248,6 +249,9 @@ create_client_tls_secret() {
 
 create_client_tls_secret "prometheus-client-tls" "prometheus-client"
 create_client_tls_secret "alertmanager-client-tls" "alertmanager-client"
+else
+  echo "TLS_MODE=external-pki: TLS Secret disiapkan platform, dilewati."
+fi
 
 # 7. Confluent License Secret (opsional; default trial)
 # Komponen memakai spec.license.globalLicense=true, lisensi di-inject operator CFK.
@@ -266,6 +270,7 @@ fi
 
 # Wildcard TLS untuk Traefik (namespace terpisah, terpisah dari Secret CFK)
 kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+if [ "${TLS_MODE:-lab-ca}" != "external-pki" ]; then
 kubectl create secret tls traefik-tls \
   --namespace="${TRAEFIK_NAMESPACE}" \
   --cert="${CERT_DIR}/traefik-wildcard.crt" \
@@ -278,6 +283,9 @@ kubectl create secret generic rootca \
   --from-file=ca.crt="${ROOT_CA_CERT}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
+else
+  echo "TLS_MODE=external-pki: traefik-tls dan rootca disiapkan platform, dilewati."
+fi
 # Kredensial dashboard Traefik. Format file users: user:hash (bcrypt/apr1).
 : "${TRAEFIK_DASHBOARD_USER:?Set TRAEFIK_DASHBOARD_USER in .env.permata}"
 : "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in .env.permata}"

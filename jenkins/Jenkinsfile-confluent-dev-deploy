@@ -217,10 +217,15 @@ set +x
 set +x
 set +x
           set -eu
-          bash "${REPO_DIR}/scripts/create-certs.sh"
-          for C in rootca.crt rootca.key kafka.crt traefik-wildcard.crt traefik-wildcard.key; do
-            [ -s "${CERT_DIR}/${C}" ] || { echo "GAGAL: ${C} tidak ada setelah create-certs"; exit 1; }
-          done
+          . "${ENVFILE}"
+          if [ "${TLS_MODE:-lab-ca}" = "external-pki" ]; then
+            ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/verify-pki.sh"
+          else
+            bash "${REPO_DIR}/scripts/create-certs.sh"
+            for C in rootca.crt rootca.key kafka.crt traefik-wildcard.crt traefik-wildcard.key; do
+              [ -s "${CERT_DIR}/${C}" ] || { echo "GAGAL: ${C} tidak ada setelah create-certs"; exit 1; }
+            done
+          fi
           echo "CERTS-DEPLOY-OK"
           '''
         } else {

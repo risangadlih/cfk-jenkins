@@ -108,11 +108,11 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn(job, t, job)
         self.assertIn("TRAEFIK_CONFIRM", t)
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
-        urut = ["## 0.0 Prasyarat platform", "## 0.1 Image agent", "## 0.2 Pod template",
-                "## 0.3 Branch dev (lab)", "## 0.4 Credential PAT GitHub",
-                "## 0.5 Nilai environment dev lewat GitHub", "## 0.6 Credential dev-secrets-env",
-                "## 0.7 Buat 8 job dev", "## 0.8 Verifikasi delapan job dev",
-                "## 0.9 Job pertama: preflight"]
+        urut = ["## 0.0 Prasyarat platform", "## 0.1 Sertifikat PKI", "## 0.2 Image agent",
+                "## 0.3 Pod template", "## 0.4 Branch dev (lab)", "## 0.5 Credential PAT GitHub",
+                "## 0.6 Nilai environment dev lewat GitHub", "## 0.7 Credential dev-secrets-env",
+                "## 0.8 Buat 8 job dev", "## 0.9 Verifikasi delapan job dev",
+                "## 0.10 Job pertama: preflight"]
         pos = [t.find(h) for h in urut]
         self.assertNotIn(-1, pos, [h for h, p2 in zip(urut, pos) if p2 == -1])
         self.assertEqual(pos, sorted(pos), "urutan Section 0 salah")
@@ -148,8 +148,20 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
         self.assertIn("CERT_DIR:-", (ROOT / "scripts/create-certs.sh").read_text())
-        self.assertIn("## 0.8 Verifikasi delapan job dev", t)
+        self.assertIn("## 0.9 Verifikasi delapan job dev", t)
         self.assertIn("## 2.1 Jalankan job APPLY", t)
+        self.assertIn("scripts/create-csr.sh", t)
+        self.assertIn("scripts/verify-pki.sh", t)
+        self.assertIn("TLS_MODE=external-pki", t)
+        self.assertIn("fullchain.pem", t)
+        self.assertNotIn("rootca.key", t.split("## 0.1 Sertifikat PKI",1)[1].split("## 0.2",1)[0])
+        for f in ("scripts/create-csr.sh","scripts/verify-pki.sh"):
+            self.assertTrue((ROOT / f).exists(), f)
+        cr = (ROOT / "crds/confluent-components.yaml.template").read_text()
+        self.assertNotIn("prometheus-client-tls", cr)
+        self.assertNotIn("alertmanager-client-tls", cr)
+        env = (ROOT / "env/.env.dev.template").read_text()
+        self.assertIn("TLS_MODE=external-pki", env)
         self.assertIn("PRE-FLIGHT OK", t)
         self.assertIn("stage('Checkout')", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
         self.assertIn("checkout scm", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())

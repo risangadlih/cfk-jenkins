@@ -14,7 +14,58 @@ Ekspektasi:
 - Cluster, Jenkins, Nexus, dan StorageClass tersedia.
 - Langkah 0.9 membuktikan semuanya lewat preflight. Bila gagal, hentikan di sini.
 
-## 0.1 Image agent
+## 0.1 Sertifikat PKI
+
+- Tim platform atau PKI, sekali per environment. Operator tidak memegang root CA key.
+- Ajukan CSR, terima tiga file: `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+- `cacerts.pem` adalah rantai CA publik. Root CA private key tetap di PKI.
+
+Langkah:
+
+1. Pastikan `TLS_MODE=external-pki` di `env/.env.dev`.
+2. Jalankan `create-csr.sh`.
+3. Kirim `certs/<DOMAIN>.csr` ke PKI.
+4. Terima tiga file dan simpan di `certs/`.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+ENVFILE=env/.env.dev bash scripts/create-csr.sh
+openssl req -in certs/confluent-dev.playground.id.csr -noout -subject -text | grep -A6 "Subject Alternative Name"
+# ekspektasi: CSR-SIAP, SAN memuat *.confluent-dev.playground.id dan *.kafka.confluent-dev.svc.cluster.local
+```
+
+Langkah:
+
+1. Validasi rantai dan kecocokan kunci.
+2. Serahkan ke platform untuk membuat Secret per komponen.
+3. Jalankan verifikasi.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+openssl verify -CAfile certs/cacerts.pem certs/fullchain.pem
+openssl x509 -in certs/fullchain.pem -noout -modulus | openssl sha256
+openssl rsa -in certs/privkey.pem -noout -modulus | openssl sha256
+# ekspektasi: verify OK dan dua modulus sama
+```
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata/dev
+ENVFILE=env/.env.dev bash scripts/verify-pki.sh
+# ekspektasi: PKI-OK untuk setiap komponen dan PKI-VERIFY-SELESAI
+```
+
+Ekspektasi:
+
+- Secret `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, dan `rootca` ada di namespace dev.
+- Secret `traefik-tls` ada di namespace ingress.
+- Masing-masing secret memuat `fullchain.pem`, `cacerts.pem`, `privkey.pem`.
+- Tidak ada root CA private key di repo, Jenkins, atau cluster.
+
+Referensi:
+- https://docs.confluent.io/operator/3.3/co-manage-certificates.html
+- https://github.com/confluentinc/confluent-kubernetes-examples/tree/master/security/production-secure-deploy
+
+## 0.2 Image agent
 
 - Tim platform, sekali per environment. Operator tidak membangun image.
 - Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev. 
@@ -55,7 +106,7 @@ skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-s
 # ekspektasi: Name memuat cflt-tools, Digest terisi
 ```
 
-## 0.2 Pod template
+## 0.3 Pod template
 
 Langkah:
 
@@ -74,7 +125,7 @@ Ekspektasi:
 Referensi:
 - https://plugins.jenkins.io/kubernetes/
 
-## 0.3 Branch dev (lab)
+## 0.4 Branch dev (lab)
 
 Langkah:
 
@@ -100,7 +151,7 @@ git ls-remote --heads origin | grep -c 'refs/heads/dev'
 # ekspektasi: 1, artinya branch dev ada di remote
 ```
 
-## 0.4 Credential PAT GitHub
+## 0.5 Credential PAT GitHub
 
 Langkah:
 
@@ -147,12 +198,12 @@ Referensi:
 - https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
 - https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens?apiVersion=2026-03-10
 
-## 0.5 Nilai environment dev lewat GitHub
+## 0.6 Nilai environment dev lewat GitHub
 
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
 3. Ganti nilai : `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, versi, dan nama node.
-4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.6.
+4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
 7. Di bawah field, pilih radio **Commit directly to the dev branch**.
@@ -166,7 +217,7 @@ Ekspektasi:
 Referensi:
 - https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files
 
-## 0.6 Credential dev-secrets-env
+## 0.7 Credential dev-secrets-env
 
 1. Buat file `dev-secrets.env`, isi 13 baris di bawah, ganti `<PASSWORD>` dengan nilai nyata.
 
@@ -195,7 +246,7 @@ Referensi:
 - https://www.jenkins.io/doc/book/security/credentials/
 - https://plugins.jenkins.io/credentials/
 
-## 0.7 Buat 8 job dev
+## 0.8 Buat 8 job dev
 
 1. Buka **Jenkins > New Item**.
 2. Isi **Enter an item name** sesuai tabel.
@@ -229,10 +280,10 @@ Ekspektasi:
 - File repo (`env`, `scripts`, `crds`, `values`, `tests`) dibaca dari checkout job, bukan dari PVC.
 - Aset biner (`assets/charts`, `assets/tools/helm3`, `assets/plugins`) dibaca dari `${PROJECT_DIR}/assets`. Pastikan direktori itu terisi di agent.
 
-## 0.8 Verifikasi delapan job dev
+## 0.9 Verifikasi delapan job dev
 
 1. Buka dashboard Jenkins.
-2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.7.
+2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.8.
 3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter Choice. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
 
 Ekspektasi:
@@ -240,10 +291,10 @@ Ekspektasi:
 - Delapan job dev tampil dan parameter sesuai.
 - Checkout job memakai HTTPS dan PAT, bukan SSH.
 
-## 0.9 Job pertama: preflight
+## 0.10 Job pertama: preflight
 
 - `env/.env.dev.template` adalah template nilai environment: non-rahasia terisi, baris placeholder. Pipeline menggabungkannya dengan credential `dev-secrets-env` menjadi envfile runtime.
-- Image agent dan pod template disiapkan pada 0.1 dan 0.2. Pre-flight memverifikasi tool di dalam image.
+- Image agent dan pod template disiapkan pada 0.2 dan 0.3. Pre-flight memverifikasi tool di dalam image.
 
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**.
@@ -251,7 +302,7 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`, artinya seluruh file repo tersalin ke workspace.
-7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.6.
+7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
 10. Pastikan baris itu memuat nilai namespace `confluent-dev`, bukan namespace lab.
