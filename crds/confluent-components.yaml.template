@@ -235,6 +235,10 @@ spec:
     alertmanager:
       image: ${REGISTRY}/confluentinc/cp-enterprise-alertmanager:2.6.1
   dependencies:
+    prometheusClient:
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+    alertManagerClient:
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9093
   podTemplate:
     securityContext:
       runAsNonRoot: true
