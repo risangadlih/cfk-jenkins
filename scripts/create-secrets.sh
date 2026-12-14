@@ -150,16 +150,25 @@ kubectl create secret generic rest-credential \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 3. MDS Token KeyPair
-if [ ! -f "${CERT_DIR}/mds-token.key" ]; then
+# Stabil antar build: bila secret cluster sudah ada, pakai itu. Key baru
+# memicu roll semua komponen yang memakai token MDS.
+if kubectl -n "${NAMESPACE}" get secret mds-token >/dev/null 2>&1; then
+  echo "mds-token sudah ada di cluster; dipakai apa adanya."
+elif [ -f "${CERT_DIR}/mds-token.key" ]; then
+  kubectl create secret generic mds-token \
+    --namespace="${NAMESPACE}" \
+    --from-file=mdsPublicKey.pem="${CERT_DIR}/mds-token.pub" \
+    --from-file=mdsTokenKeyPair.pem="${CERT_DIR}/mds-token.key" \
+    --dry-run=client -o yaml | kubectl apply -f -
+else
   openssl genrsa -out "${CERT_DIR}/mds-token.key" 2048
   openssl rsa -in "${CERT_DIR}/mds-token.key" -pubout -out "${CERT_DIR}/mds-token.pub"
+  kubectl create secret generic mds-token \
+    --namespace="${NAMESPACE}" \
+    --from-file=mdsPublicKey.pem="${CERT_DIR}/mds-token.pub" \
+    --from-file=mdsTokenKeyPair.pem="${CERT_DIR}/mds-token.key" \
+    --dry-run=client -o yaml | kubectl apply -f -
 fi
-
-kubectl create secret generic mds-token \
-  --namespace="${NAMESPACE}" \
-  --from-file=mdsPublicKey.pem="${CERT_DIR}/mds-token.pub" \
-  --from-file=mdsTokenKeyPair.pem="${CERT_DIR}/mds-token.key" \
-  --dry-run=client -o yaml | kubectl apply -f -
 
 # 4. Component Service Account Credentials
 # Setiap service account memakai password unik agar satu kebocoran
