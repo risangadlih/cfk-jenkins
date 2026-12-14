@@ -452,11 +452,11 @@ set +x
             # 4) Wait per-CR berurutan sesuai dependency.
             kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready schemaregistry/schemaregistry --timeout=600s
             echo "Schema Registry siap"
-            kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready connect/connect --timeout=600s
+            kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready connect/connect --timeout=2400s
             echo "Connect siap"
             kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready ksqldb/ksqldb --timeout=600s
             echo "ksqlDB siap"
-            kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=900s
+            kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=1800s
             echo "Control Center siap"
 
             # Verifikasi fase akhir keempat komponen Confluent.
@@ -499,9 +499,9 @@ set +x
           . "${ENVFILE}"
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready kafka/kafka --timeout=900s
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready schemaregistry/schemaregistry --timeout=600s
-          kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready connect/connect --timeout=600s
+          kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready connect/connect --timeout=2400s
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready ksqldb/ksqldb --timeout=600s
-          kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=900s
+          kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=1800s
           kubectl -n "${NAMESPACE}" get confluentrolebinding --no-headers -o custom-columns=NAME:.metadata.name,STATE:.status.state | tee "${WORKSPACE}/rbac-gate.txt"
           CNT=$(grep -c CREATED "${WORKSPACE}/rbac-gate.txt" || true)
           [ "${CNT}" -ge 4 ] || { echo "GAGAL: rolebinding CREATED ${CNT}, minimal 4"; exit 1; }
