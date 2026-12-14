@@ -19,6 +19,15 @@ spec:
       - User:${MDS_ADMIN_USER}
       - User:${KAFKA_USER}
   podTemplate:
+    mountedVolumes:
+      volumes:
+        - name: prometheus-client-tls
+          secret:
+            secretName: prometheus-client-tls
+      volumeMounts:
+        - name: prometheus-client-tls
+          mountPath: /mnt/sslcerts/prometheus-client-tls
+          readOnly: true
     securityContext:
       runAsNonRoot: true
       runAsUser: 1001
@@ -88,6 +97,15 @@ spec:
   storageClass:
     name: ${STORAGE_CLASS}
   podTemplate:
+    mountedVolumes:
+      volumes:
+        - name: prometheus-client-tls
+          secret:
+            secretName: prometheus-client-tls
+      volumeMounts:
+        - name: prometheus-client-tls
+          mountPath: /mnt/sslcerts/prometheus-client-tls
+          readOnly: true
     securityContext:
       runAsNonRoot: true
       runAsUser: 1001
