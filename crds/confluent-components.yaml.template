@@ -242,6 +242,21 @@ spec:
         type: mtls
       tls:
         secretRef: alertmanager-tls
+  dependencies:
+    prometheusClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: prometheus-client-tls
+    alertManagerClient:
+      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9093
+      authentication:
+        type: mtls
+      tls:
+        enabled: true
+        secretRef: alertmanager-client-tls
   podTemplate:
     probe:
       liveness:

@@ -66,8 +66,11 @@ spec:
         secretRef: kraftcontroller-tls
     metricsClient:
       url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
       tls:
         enabled: true
+        secretRef: prometheus-client-tls
 ---
 apiVersion: platform.confluent.io/v1beta1
 kind: Kafka
@@ -229,5 +232,8 @@ spec:
         name: kraftcontroller
     metricsClient:
       url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+      authentication:
+        type: mtls
       tls:
         enabled: true
+        secretRef: prometheus-client-tls

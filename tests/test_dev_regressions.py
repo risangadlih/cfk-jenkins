@@ -199,11 +199,13 @@ class DevRegressionTests(unittest.TestCase):
             self.assertTrue((ROOT / f).exists(), f)
         self.assertFalse((ROOT / "scripts/create-certs.sh").exists(), "create-certs harus dihapus")
         cr = (ROOT / "crds/confluent-components.yaml.template").read_text()
-        self.assertNotIn("prometheus-client-tls", cr)
-        self.assertNotIn("alertmanager-client-tls", cr)
         kk = (ROOT / "crds/kafka-kraft.yaml.template").read_text()
-        self.assertNotIn("prometheus-client-tls", kk)
-        self.assertNotIn("type: mtls", kk)
+        # Client mTLS Prometheus wajib ada (doc co-monitor-cp); tanpa secretRef C3 FAILED.
+        for c in ("prometheus-client-tls","alertmanager-client-tls"):
+            self.assertIn(c, cr, c)
+        self.assertIn("prometheus-client-tls", kk)
+        self.assertIn("secretRef: prometheus-client-tls", kk)
+        self.assertIn("secretRef: alertmanager-client-tls", cr)
         self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
         self.assertIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
