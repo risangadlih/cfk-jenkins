@@ -231,7 +231,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("plugins.jenkins.io/credentials", t)
         self.assertIn("keeping-your-account-and-data-secure/managing-your-personal-access-tokens", t)
         self.assertIn("working-with-files/managing-files/editing-files", t)
-        self.assertIn("semua pod READY `1/1`", t)
+        self.assertIn("semua pod READY dan Running", t)
         self.assertIn("tanpa perintah terminal", t)
         self.assertNotIn("CONFIG_FILE", t)
         self.assertNotIn("curl -sk -u \"admin:", t)
