@@ -228,50 +228,14 @@ spec:
   services:
     prometheus:
       image: ${REGISTRY}/confluentinc/cp-enterprise-prometheus:2.6.1
-      authentication:
-        type: mtls
-      tls:
-        secretRef: prometheus-tls
       pvc:
         dataVolumeCapacity: 10Gi
         storageClass:
           name: ${STORAGE_CLASS}
     alertmanager:
       image: ${REGISTRY}/confluentinc/cp-enterprise-alertmanager:2.6.1
-      authentication:
-        type: mtls
-      tls:
-        secretRef: alertmanager-tls
   dependencies:
-    prometheusClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
-      authentication:
-        type: mtls
-      tls:
-        enabled: true
-        secretRef: prometheus-client-tls
-    alertManagerClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9093
-      authentication:
-        type: mtls
-      tls:
-        enabled: true
-        secretRef: alertmanager-client-tls
   podTemplate:
-    mountedVolumes:
-      volumes:
-        - name: prometheus-client-tls
-          secret:
-            secretName: prometheus-client-tls
-      volumeMounts:
-        - name: prometheus-client-tls
-          mountPath: /mnt/sslcerts/prometheus-client-tls
-          readOnly: true
-    probe:
-      liveness:
-        periodSeconds: 10
-        failureThreshold: 5
-        timeoutSeconds: 500
     securityContext:
       runAsNonRoot: true
       runAsUser: 1000
@@ -344,13 +308,5 @@ spec:
         type: bearer
         bearer:
           secretRef: client-c3
-      tls:
-        enabled: true
-    prometheusClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
-      tls:
-        enabled: true
-    alertManagerClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9093
       tls:
         enabled: true

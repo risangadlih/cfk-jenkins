@@ -230,10 +230,6 @@ create_tls_secret "controlcenter"
 create_tls_secret "prometheus"
 create_tls_secret "alertmanager"
 
-# Secret client mTLS untuk dependencies Prometheus dan Alertmanager (doc co-monitor-cp).
-create_tls_secret "prometheus-client"
-create_tls_secret "alertmanager-client"
-
 # Secret rootca untuk verifikasi backend HTTPS Traefik (ServersTransport rootCAsSecrets).
 kubectl create secret generic rootca \
   --namespace="${NAMESPACE}" \

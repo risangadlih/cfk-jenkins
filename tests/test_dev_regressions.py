@@ -200,12 +200,14 @@ class DevRegressionTests(unittest.TestCase):
         self.assertFalse((ROOT / "scripts/create-certs.sh").exists(), "create-certs harus dihapus")
         cr = (ROOT / "crds/confluent-components.yaml.template").read_text()
         kk = (ROOT / "crds/kafka-kraft.yaml.template").read_text()
-        # Client mTLS Prometheus wajib ada (doc co-monitor-cp); tanpa secretRef C3 FAILED.
+        # CFK 3.3 tidak mendukung TLS client Prometheus/Alertmanager (CRD tanpa
+        # mountedVolumes; operator tidak memasang volume dependensi TLS).
         for c in ("prometheus-client-tls","alertmanager-client-tls"):
-            self.assertIn(c, cr, c)
-        self.assertIn("prometheus-client-tls", kk)
-        self.assertIn("secretRef: prometheus-client-tls", kk)
-        self.assertIn("secretRef: alertmanager-client-tls", cr)
+            self.assertNotIn(c, cr, c)
+        self.assertNotIn("prometheus-client-tls", kk)
+        self.assertNotIn("mountedVolumes", cr)
+        self.assertNotIn("mountedVolumes", kk)
+        self.assertIn("url: http://controlcenter", kk)
         self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
         self.assertIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()

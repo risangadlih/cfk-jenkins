@@ -19,15 +19,6 @@ spec:
       - User:${MDS_ADMIN_USER}
       - User:${KAFKA_USER}
   podTemplate:
-    mountedVolumes:
-      volumes:
-        - name: prometheus-client-tls
-          secret:
-            secretName: prometheus-client-tls
-      volumeMounts:
-        - name: prometheus-client-tls
-          mountPath: /mnt/sslcerts/prometheus-client-tls
-          readOnly: true
     securityContext:
       runAsNonRoot: true
       runAsUser: 1001
@@ -74,12 +65,7 @@ spec:
         enabled: true
         secretRef: kraftcontroller-tls
     metricsClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
-      authentication:
-        type: mtls
-      tls:
-        enabled: true
-        secretRef: prometheus-client-tls
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9090
 ---
 apiVersion: platform.confluent.io/v1beta1
 kind: Kafka
@@ -97,15 +83,6 @@ spec:
   storageClass:
     name: ${STORAGE_CLASS}
   podTemplate:
-    mountedVolumes:
-      volumes:
-        - name: prometheus-client-tls
-          secret:
-            secretName: prometheus-client-tls
-      volumeMounts:
-        - name: prometheus-client-tls
-          mountPath: /mnt/sslcerts/prometheus-client-tls
-          readOnly: true
     securityContext:
       runAsNonRoot: true
       runAsUser: 1001
@@ -249,9 +226,4 @@ spec:
       clusterRef:
         name: kraftcontroller
     metricsClient:
-      url: https://controlcenter.${NAMESPACE}.svc.cluster.local:9090
-      authentication:
-        type: mtls
-      tls:
-        enabled: true
-        secretRef: prometheus-client-tls
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9090

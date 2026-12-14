@@ -17,7 +17,7 @@ source "${ENV_FILE}"
 : "${TRAEFIK_NAMESPACE:?Set TRAEFIK_NAMESPACE}"
 
 MODE="${1:-full}"
-SERVER_SECRETS="kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls prometheus-client-tls alertmanager-client-tls"
+SERVER_SECRETS="kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls"
 TMP=$(mktemp -d)
 trap 'rm -rf "${TMP}"' EXIT
 
