@@ -61,6 +61,7 @@ set +x
         '''
       }
 
+
       stage('Generate CR') {
         sh 'set +x; bash "${REPO_DIR}/scripts/generate-crds.sh"'
       }
