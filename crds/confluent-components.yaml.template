@@ -289,6 +289,10 @@ spec:
         bindDn: ""
         bindPassword: ""
   dependencies:
+    prometheusClient:
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9090
+    alertManagerClient:
+      url: http://controlcenter.${NAMESPACE}.svc.cluster.local:9093
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
       authentication:
