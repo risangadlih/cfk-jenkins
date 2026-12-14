@@ -33,7 +33,7 @@ done
 kubectl create namespace "${MON_NS}" --dry-run=client -o yaml | kubectl apply -f -
 
 # Pull secret dan kredensial Grafana di namespace monitoring.
-kubectl -n "${MON_NS}" create secret docker-registry confluent-registry \
+kubectl -n "${MON_NS}" create secret docker-registry local-registry \
   --docker-server="${REGISTRY}" --docker-username="${REGISTRY_USER}" \
   --docker-password="${REGISTRY_PASS}" --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "${MON_NS}" create secret generic grafana-admin \

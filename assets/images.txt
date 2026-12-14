@@ -18,7 +18,7 @@ docker.io/confluentinc/confluent-init-container:3.3.1
 docker.io/confluentinc/confluent-observer-container:3.3.1
 
 # Jenkins agent dev: image khusus dev, belum ada di Nexus permata
-docker.io/jenkins/inbound-agent:cflt-tools
+docker.io/jenkins/inbound-agent:3385.vf1123fb_515da_-1
 
 # Ingress
 docker.io/library/traefik:v3.7.13

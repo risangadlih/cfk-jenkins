@@ -9,7 +9,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-server:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   dataVolumeCapacity: 10Gi
   storageClass:
     name: ${STORAGE_CLASS}
@@ -78,7 +78,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-server:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   dataVolumeCapacity: 20Gi
   storageClass:
     name: ${STORAGE_CLASS}

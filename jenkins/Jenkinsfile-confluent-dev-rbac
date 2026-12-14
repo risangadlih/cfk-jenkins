@@ -1,0 +1,101 @@
+#!/usr/bin/env jenkins
+// Jenkinsfile-confluent-dev-rbac
+// Job terpisah: terapkan KafkaRestClass + ConfluentRolebinding setelah Kafka Ready.
+// Prerequisite:
+//   - Agent image standar jenkins/inbound-agent + tool statis di PVC (Jalur B)
+//   - Job confluent-dev-deploy sudah SUCCESS sampai stage Kafka + KRaft
+// Parameter RBAC_CONFIRM: DRY-RUN (default) = dry-run server; APPLY = terapkan.
+
+node('cflt-agent') {
+  timeout(time: 30, unit: 'MINUTES') {
+  def CONFIRM = env.RBAC_CONFIRM ?: 'DRY-RUN'
+  if (!(CONFIRM in ['DRY-RUN', 'APPLY'])) { error("RBAC_CONFIRM harus DRY-RUN atau APPLY, dapat: ${CONFIRM}") }
+  def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
+  def ENVFILE = "${WORKSPACE}/.env.dev"
+  echo "RBAC_CONFIRM mode: ${CONFIRM}"
+  withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
+  withEnv(["RBAC_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  try {
+      stage('Checkout') {
+        deleteDir()
+        checkout scm
+      }
+
+      stage('Rakit envfile') {
+        sh '''
+set +x
+          set -eu
+          umask 077
+          TPL="${REPO_DIR}/env/.env.dev.template"
+          [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
+          [ -n "${DEV_SECRETS:-}" ] || { echo "GAGAL: credential dev-secrets-env kosong"; exit 1; }
+          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
+          chmod 600 "${ENVFILE}"
+          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
+          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13"; exit 1; }
+          echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
+        '''
+      }
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
+          BIN="${PROJECT_DIR}/assets/tools/bin"
+          LIB="${PROJECT_DIR}/assets/tools/lib"
+          mkdir -p "${BIN}" "${LIB}"
+          for F in kubectl jq envsubst; do
+            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+            chmod 0755 "${BIN}/${F}"
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
+          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+        '''
+      }
+
+      stage('Generate CR') {
+        sh 'set +x; bash "${REPO_DIR}/scripts/generate-crds.sh"'
+      }
+
+      stage('RBAC') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"
+          [ -n "${KAFKA_CLUSTER_ID}" ] || { echo "GAGAL: KAFKA_CLUSTER_ID kosong, Kafka belum Ready"; exit 1; }
+          echo "KAFKA_CLUSTER_ID=${KAFKA_CLUSTER_ID}"
+          RC="${REPO_DIR}/crds/kafka-restclass.yaml"
+          RB="${REPO_DIR}/crds/rbac-rolebindings.yaml"
+          for F in "${RC}" "${RB}"; do
+            [ -f "${F}" ] || { echo "GAGAL: ${F} belum dihasilkan"; exit 1; }
+          done
+          if [ "${RBAC_CONFIRM}" = "DRY-RUN" ]; then
+            for F in "${RC}" "${RB}"; do envsubst < "${F}" | kubectl apply -f - --dry-run=server; done
+            echo "MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server, tidak di-apply."
+            exit 0
+          fi
+          envsubst < "${RC}" | kubectl apply -f -
+          echo "KafkaRestClass applied"
+          bash "${REPO_DIR}/scripts/apply-rolebindings.sh"
+          echo "Rolebinding diterapkan"
+        '''
+      }
+  } catch (e) {
+      echo "GAGAL: ${e}"
+      throw e
+  } finally {
+      sh 'set +x; rm -f "${ENVFILE}" 2>/dev/null || true'
+  }
+  }
+  }
+  }
+}

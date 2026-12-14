@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.2.0.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.3.0.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.2.0.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.2.0", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.3.0.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.3.0", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -96,7 +96,7 @@ class DevRegressionTests(unittest.TestCase):
         wajib = ["cp-server:8.3.2", "cp-server-connect:8.3.2", "cp-schema-registry:8.3.2",
                  "cp-ksqldb-server:8.3.2", "cp-enterprise-control-center-next-gen:2.6.1",
                  "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
-                 "confluent-observer-container:3.3.1", "inbound-agent:cflt-tools",
+                 "confluent-observer-container:3.3.1", "inbound-agent:3385.vf1123fb_515da_-1",
                  "library/traefik:v3.7.13", "prometheus:v3.16.0", "grafana:12.3.1",
                  "curl:8.10.0"]
         for i in wajib:
@@ -116,7 +116,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.2.0.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.3.0.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -139,10 +139,10 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn(job, t, job)
         self.assertIn("TRAEFIK_CONFIRM", t)
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
-        urut = ["## 0.0 Prasyarat platform", "## 0.1 Sertifikat PKI", "## 0.2 Image agent",
+        urut = ["## 0.0 Prasyarat platform", "## 0.1 Sertifikat PKI", "## 0.2 Tool agent (Jalur B, tanpa image kustom)",
                 "## 0.3 Pod template", "## 0.4 Branch dev (lab)", "## 0.5 Credential PAT GitHub",
                 "## 0.6 Nilai environment dev lewat GitHub", "## 0.7 Credential dev-secrets-env",
-                "## 0.8 Buat 8 job dev", "## 0.9 Verifikasi delapan job dev",
+                "## 0.8 Buat 9 job dev", "## 0.9 Verifikasi sembilan job dev",
                 "## 0.10 Job pertama: preflight"]
         pos = [t.find(h) for h in urut]
         self.assertNotIn(-1, pos, [h for h, p2 in zip(urut, pos) if p2 == -1])
@@ -161,14 +161,14 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("Secret file", t)
         self.assertIn("13 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
-        self.assertIn("cflt-tools", t)
+        self.assertIn("JENKINS_NAMESPACE", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`, `K8S_MATRIX`",
                   "Envfile dirakit: 50 variabel",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
-        self.assertIn("aset biner dari `${PROJECT_DIR}/assets`", t)
+        self.assertIn("aset biner dan tool statis dari `${PROJECT_DIR}/assets`", t)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             j = f.read_text()
             self.assertIn("REPO_DIR", j, f.name)
@@ -179,7 +179,7 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
         self.assertIn("CERT_DIR:-", (ROOT / "scripts/deploy-monitoring.sh").read_text())
-        self.assertIn("## 0.9 Verifikasi delapan job dev", t)
+        self.assertIn("## 0.9 Verifikasi sembilan job dev", t)
         self.assertIn("## 2.1 Jalankan job APPLY", t)
         self.assertIn("scripts/create-csr.sh", t)
         self.assertIn("ENVFILE=env/.env.dev.template bash scripts/create-csr.sh", t)
@@ -262,7 +262,7 @@ class DevRegressionTests(unittest.TestCase):
                      "assets/charts/jenkins-5.9.66.tgz",
                      "assets/charts/cert-manager-v1.21.2.tgz"):
             self.assertFalse((ROOT / gone).exists(), gone)
-        self.assertIn("cflt-tools", doc)
+        self.assertIn("inbound-agent", doc)
 
     def test_values_dev_dihapus(self):
         self.assertFalse((ROOT / "values/dev").exists(), "values/dev tidak boleh ada")
@@ -295,13 +295,13 @@ class DevRegressionTests(unittest.TestCase):
             t = f.read_text()
             self.assertNotIn("cflt-tools-2", t, f.name)
         img = (ROOT / "assets/images.txt").read_text()
-        self.assertIn("inbound-agent:cflt-tools", img)
+        self.assertIn("inbound-agent:3385.vf1123fb_515da_-1", img)
         readme = (ROOT / "assets/images/jenkins-agent/README.md").read_text()
         self.assertIn("cflt-tools", readme)
         self.assertIn("helm3/helm", readme)
         t = RUNBOOK.read_text()
         self.assertIn("cflt-agent", t)
-        self.assertIn("cflt-tools", t)
+        self.assertIn("JENKINS_NAMESPACE", t)
         self.assertIn("bukan di repo", (ROOT / "docs/DEPENDENCIES.md").read_text())
 
     def test_jenkinsfile_env_template_dan_secret_file(self):
@@ -324,6 +324,11 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn("NSEC", f.read_text(), f.name)
         deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("Gate CR ready", deploy)
+        rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
+        self.assertIn("RBAC_CONFIRM", rb)
+        self.assertIn("apply-rolebindings.sh", rb)
+        self.assertNotIn("apply-rolebindings.sh", deploy)
+        self.assertIn("confluent-dev-rbac", RUNBOOK.read_text())
         self.assertIn("CR-READY-OK", deploy)
         self.assertIn("pod belum READY", deploy)
         self.assertIn("pod belum Running", deploy)

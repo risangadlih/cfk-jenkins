@@ -26,7 +26,7 @@ source "${ENV_FILE}"
 : "${REGISTRY:?Set REGISTRY in .env.permata}"
 : "${LDAP_SEARCH_USER:?Set LDAP_SEARCH_USER in .env.permata}"
 : "${TRAEFIK_NAMESPACE:?Set TRAEFIK_NAMESPACE in .env.permata}"
-: "${JENKINS_NAMESPACE:?Set JENKINS_NAMESPACE in .env.permata}"
+JENKINS_NAMESPACE="${JENKINS_NAMESPACE:-}"  # kosong = namespace Jenkins tidak disentuh
 : "${LOCAL_PATH_NAMESPACE:?Set LOCAL_PATH_NAMESPACE in .env.permata}"
 : "${CERT_MANAGER_NAMESPACE:?Set CERT_MANAGER_NAMESPACE in .env.permata}"
 
@@ -34,7 +34,7 @@ source "${ENV_FILE}"
 create_pull_secret() {
   local NS=$1
   kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
-  kubectl create secret docker-registry "confluent-registry" \
+  kubectl create secret docker-registry "local-registry" \
     --namespace="${NS}" \
     --docker-server="${REGISTRY}" \
     --docker-username="${REGISTRY_USER}" \
@@ -46,11 +46,11 @@ create_pull_secret() {
 if [ "${PULL_SECRETS_ONLY:-0}" = "1" ]; then
   : "${REGISTRY_USER:?Set REGISTRY_USER untuk mode PULL_SECRETS_ONLY}"
   : "${REGISTRY_PASS:?Set REGISTRY_PASS untuk mode PULL_SECRETS_ONLY}"
-  for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${JENKINS_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+  for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" ${JENKINS_NAMESPACE:+"${JENKINS_NAMESPACE}"} "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
   kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
     create_pull_secret "${NS_SECRET}"
   done
-  echo "Pull-secret confluent-registry siap di namespace infra dan ${NAMESPACE}."
+  echo "Pull-secret local-registry siap di namespace infra dan ${NAMESPACE}."
   exit 0
 fi
 
@@ -100,7 +100,7 @@ kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply
 # 1. Registry Secret
 # Workload di namespace lain (traefik, jenkins) juga menarik image dari registry
 # offline, jadi pull-secret yang sama dibuat di setiap namespace yang dipakai.
-for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${JENKINS_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" ${JENKINS_NAMESPACE:+"${JENKINS_NAMESPACE}"} "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
 kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
   create_pull_secret "${NS_SECRET}"
 done
@@ -267,17 +267,19 @@ kubectl create secret generic traefik-dashboard-auth \
   --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${DASH_HASH}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# TLS Traefik di namespace route: IngressRoute TLS ref ke secret di namespace sama
-kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+# TLS Traefik: salinan di namespace yang memakai route
 kubectl create secret tls traefik-tls \
   --namespace="${NAMESPACE}" \
   --cert="${CERT_DIR}/fullchain.pem" \
   --key="${CERT_DIR}/privkey.pem" \
   --dry-run=client -o yaml | kubectl apply -f -
-kubectl create secret tls traefik-tls \
-  --namespace="${JENKINS_NAMESPACE}" \
-  --cert="${CERT_DIR}/fullchain.pem" \
-  --key="${CERT_DIR}/privkey.pem" \
-  --dry-run=client -o yaml | kubectl apply -f -
+if [ -n "${JENKINS_NAMESPACE}" ]; then
+  kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+  kubectl create secret tls traefik-tls \
+    --namespace="${JENKINS_NAMESPACE}" \
+    --cert="${CERT_DIR}/fullchain.pem" \
+    --key="${CERT_DIR}/privkey.pem" \
+    --dry-run=client -o yaml | kubectl apply -f -
+fi
 
-echo "Semua Kubernetes Secret berhasil dibuat di namespace ${NAMESPACE}, ${TRAEFIK_NAMESPACE}, dan ${JENKINS_NAMESPACE}."
+echo "Secret TLS selesai dibuat di ${NAMESPACE} dan ${TRAEFIK_NAMESPACE}."

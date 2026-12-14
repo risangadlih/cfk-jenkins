@@ -2,7 +2,7 @@
 // Jenkinsfile-confluent-dev-deploy
 // Prerequisite:
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
-//   - Agent image cflt-tools: kubectl, helm 3, curl, openssl, envsubst terinstall
+//   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
 //     13 kunci rahasia di Jenkins Secret text credential dev-secrets-env.
 //     Pipeline merakit keduanya ke ${WORKSPACE}/.env.permata lalu menghapusnya.
@@ -29,12 +29,36 @@ node('cflt-agent') {
   // 12 kunci rahasia di Jenkins Secret file credential permata-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
         checkout scm
       }
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
+          BIN="${PROJECT_DIR}/assets/tools/bin"
+          LIB="${PROJECT_DIR}/assets/tools/lib"
+          mkdir -p "${BIN}" "${LIB}"
+          for F in kubectl jq envsubst; do
+            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+            chmod 0755 "${BIN}/${F}"
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
+          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+        '''
+      }
+
 
       stage('Rakit envfile') {
         sh '''
@@ -424,28 +448,17 @@ set +x
             CR="${REPO_DIR}/crds/confluent-components.yaml"
             RB="${REPO_DIR}/crds/rbac-rolebindings.yaml"
             RC="${REPO_DIR}/crds/kafka-restclass.yaml"
-            for F in "${CR}" "${RB}" "${RC}"; do
+            for F in "${RB}" "${RC}"; do
               [ -f "${F}" ] || { echo "GAGAL: ${F} belum dihasilkan"; exit 1; }
             done
 
-            # KAFKA_CLUSTER_ID untuk binding RBAC cluster-scope: hanya ada
-            # setelah Kafka Ready (stage sebelumnya sudah wait cluster-ready).
-            export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"
-            [ -n "${KAFKA_CLUSTER_ID}" ] || { echo "GAGAL: KAFKA_CLUSTER_ID kosong, Kafka belum Ready"; exit 1; }
-            echo "KAFKA_CLUSTER_ID=${KAFKA_CLUSTER_ID}"
-
             # 1) KafkaRestClass (Admin REST Class) -> embedded REST Proxy broker :8090.
             # Doc CFK 3.3: RBAC memakai endpoint MDS; KafkaRestProxy CR tidak wajib.
-            envsubst < "${RC}" | kubectl apply -f - --dry-run=server
             envsubst < "${RC}" | kubectl apply -f -
             echo "KafkaRestClass applied"
 
-            # 2) Rolebinding MDS untuk principal komponen.
-            bash "${REPO_DIR}/scripts/apply-rolebindings.sh"
-            echo "Rolebinding diterapkan"
-
-            # 3) Komponen (SR, Connect, ksqlDB, C3). Connect mengunduh plugin
-            # sendiri lewat init container CFK dari Nexus raw-hosted.
+            # 2) Komponen (SR, Connect, ksqlDB, C3). Rolebinding diterapkan job
+            # confluent-dev-rbac; Connect mengunduh plugin lewat init container CFK.
             envsubst < "${CR}" | kubectl apply -f - --dry-run=server
             envsubst < "${CR}" | kubectl apply -f -
 
@@ -502,35 +515,14 @@ set +x
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready connect/connect --timeout=2400s
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready ksqldb/ksqldb --timeout=600s
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=1800s
-          kubectl -n "${NAMESPACE}" get confluentrolebinding --no-headers -o custom-columns=NAME:.metadata.name,STATE:.status.state | tee "${WORKSPACE}/rbac-gate.txt"
-          CNT=$(grep -c CREATED "${WORKSPACE}/rbac-gate.txt" || true)
-          [ "${CNT}" -ge 4 ] || { echo "GAGAL: rolebinding CREATED ${CNT}, minimal 4"; exit 1; }
           NREADY=$(kubectl -n "${NAMESPACE}" get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2]) b++} END {print b+0}')
           [ "${NREADY}" -eq 0 ] || { echo "GAGAL: ${NREADY} pod belum READY"; kubectl -n "${NAMESPACE}" get pods; exit 1; }
           NRUN=$(kubectl -n "${NAMESPACE}" get pods --no-headers | awk '$3!="Running"' | wc -l)
           [ "${NRUN}" -eq 0 ] || { echo "GAGAL: ${NRUN} pod belum Running"; kubectl -n "${NAMESPACE}" get pods; exit 1; }
-          echo "CR-READY-OK: lima CR cluster-ready, ${CNT} rolebinding CREATED, semua pod READY dan Running"
+          echo "CR-READY-OK: lima CR cluster-ready, semua pod READY dan Running"
         '''
         } else {
           echo 'MODE PLAN: gate CR ready dilewati.'
-        }
-      }
-
-      stage('RBAC gate') {
-        if (env.DEPLOY_CONFIRM == 'APPLY') {
-          sh '''
-set +x
-set +x
-          # Jangan cetak kredensial envfile build ke console.
-          set +x
-            . "${ENVFILE}"
-            # Pass 2 (blocking): script menghapus binding ERROR akibat scope
-            # berubah, apply ulang, lalu menunggu semua CREATED.
-            bash "${REPO_DIR}/scripts/apply-rolebindings.sh"
-            echo "RBAC gate OK: semua rolebinding CREATED."
-          '''
-        } else {
-          echo 'MODE PLAN: RBAC gate dilewati.'
         }
       }
 

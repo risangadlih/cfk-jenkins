@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.2.0
+# Runbook Confluent Dev: v0.3.0
 
 # Section 0 Persiapan
 
@@ -56,51 +56,33 @@ ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 ```
 
 Ekspektasi:
-- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` di `confluent-dev`, `traefik-dev`, `jenkins` dibuat `create-secrets.sh` dari `certs/`; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
+- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` dibuat `create-secrets.sh` dari `certs/`; `traefik-tls` di `traefik-dev` dan `confluent-dev`, plus `jenkins` hanya bila `JENKINS_NAMESPACE` diisi; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-manage-certificates.html
 - https://github.com/confluentinc/confluent-kubernetes-examples/tree/master/security/production-secure-deploy
 
-## 0.2 Image agent
+## 0.2 Tool agent (Jalur B, tanpa image kustom)
 
-- Tim platform, sekali per environment. Operator tidak membangun image.
-- Image dibangun dari `assets/images/jenkins-agent/Dockerfile` di repo dev.
+- Image agent standar `jenkins/inbound-agent:3385.vf1123fb_515da_-1` dipakai langsung; tidak ada build image.
+- Tool statis (`kubectl`, `jq`, `envsubst`, `libjq.so.1`, `libonig.so.5`) disajikan Nexus raw-hosted `tools/` dan distage setiap job ke PVC `assets/tools/`.
+- Opsi lab alternatif: image cflt-tools dari `assets/images/jenkins-agent/Dockerfile` di repo dev.
 
 Langkah:
 
-1. Siapkan build context.
-2. Build dan push ke Nexus.
-3. Verifikasi manifest di Nexus.
+1. Pastikan base image `jenkins/inbound-agent:3385.vf1123fb_515da_-1` ada di Nexus docker-hosted.
+2. Pastikan lima berkas tool tersaji di raw-hosted `tools/`.
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-mkdir -p work/agent-build
-cp assets/tools/helm3/helm work/agent-build/
-cp /usr/bin/kubectl /usr/bin/jq /usr/bin/envsubst /usr/bin/unzip work/agent-build/
-cp /usr/lib64/libjq.so.1 /usr/lib64/libonig.so.5 work/agent-build/
-work/agent-build/helm version --short
-# ekspektasi: versi Helm 3.x tercetak
+curl -sk -o /dev/null -w "%{http_code}\n" "${NEXUS_URL:-http://lb-svr.playground.id:8081}/repository/raw-hosted/tools/kubectl"
+# ekspektasi: 200
 ```
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools \
-  -f assets/images/jenkins-agent/Dockerfile work/agent-build
-# ekspektasi: image cflt-tools terbentuk
-```
-
-```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
-. /home/cflt_adm/projects/confluent-permata/.env.permata
-printf %s "${REGISTRY_PASS}" | sudo podman login --tls-verify=false -u "${REGISTRY_USER:-admin}" --password-stdin lb-svr.playground.id:8082
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
-# ekspektasi: login sukses, push selesai tanpa error autentikasi
-```
-
-```bash
-sudo skopeo inspect --tls-verify=false docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools | grep -E '"Name"|"Digest"'
-# ekspektasi: Name memuat cflt-tools, Digest terisi
+skopeo inspect --tls-verify=false docker://lb-svr.playground.id:8082/jenkins/inbound-agent:3385.vf1123fb_515da_-1 | grep -E '"Name"|"Digest"'
+# ekspektasi: Name memuat inbound-agent, Digest terisi
 ```
 
 ## 0.3 Pod template
@@ -110,13 +92,13 @@ Langkah:
 1. Buka **Manage Jenkins > Clouds**.
 2. Pada cloud Kubernetes, klik **Pod Templates**.
 3. Buka template dengan label `cflt-agent`.
-4. Isi **Docker Image** dengan `lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools`.
+4. Isi **Docker Image** dengan `lb-svr.playground.id:8082/jenkins/inbound-agent:3385.vf1123fb_515da_-1`.
 5. Pastikan **Service Account** `jenkins`, volume PVC `confluent-project` pada `/opt/confluent-permata`, dan nodeSelector `cp-k8s-05.playground.id` tidak berubah.
 6. Klik **Save**.
 7. Bila Jenkins baru belum punya template, klik **Add Pod Template**, isi nama dan label `cflt-agent`, lalu field yang sama seperti langkah 4 dan 5.
 
 Ekspektasi:
-- Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools"`.
+- Log job berikutnya menampilkan `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:3385.vf1123fb_515da_-1"`.
 
 Referensi:
 - https://plugins.jenkins.io/kubernetes/
@@ -195,7 +177,7 @@ Referensi:
 
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
-3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, versi, dan nama node.
+3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, versi, dan nama node. `JENKINS_NAMESPACE` diisi nama namespace Jenkins permata; kosongkan bila namespace Jenkins tidak boleh disentuh pipeline.
 4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
@@ -238,7 +220,7 @@ Referensi:
 - https://www.jenkins.io/doc/book/security/credentials/
 - https://plugins.jenkins.io/credentials/
 
-## 0.8 Buat 8 job dev
+## 0.8 Buat 9 job dev
 
 1. Buka **Jenkins > New Item**.
 2. Isi **Enter an item name** sesuai tabel.
@@ -260,6 +242,7 @@ Referensi:
 | `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM`, `K8S_MATRIX` | `PLAN`/`APPLY`, `STRICT`/`ALLOW-LAB` |
 | `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
+| `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `RUN` |
 | `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
@@ -267,16 +250,16 @@ Referensi:
 | `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 
 Ekspektasi:
-- Checkout memakai HTTPS dan PAT; file repo dari checkout job; aset biner dari `${PROJECT_DIR}/assets`.
+- Checkout memakai HTTPS dan PAT; file repo dari checkout job; aset biner dan tool statis dari `${PROJECT_DIR}/assets`.
 
-## 0.9 Verifikasi delapan job dev
+## 0.9 Verifikasi sembilan job dev
 
 1. Buka dashboard Jenkins.
-2. Pastikan delapan job dev tampil dengan nama sesuai tabel 0.8.
+2. Pastikan sembilan job dev tampil dengan nama sesuai tabel 0.8.
 3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter Choice. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
 
 Ekspektasi:
-- Delapan job tampil dan parameter sesuai.
+- Sembilan job tampil dan parameter sesuai.
 
 ## 0.10 Job pertama: preflight
 
@@ -292,7 +275,7 @@ Ekspektasi:
 10. Pastikan baris itu memuat namespace `confluent-dev`.
 
 Ekspektasi:
-- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, StorageClass, Helm 3.x, image agent dev, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
+- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, StorageClass, Helm 3.x, image agent standar, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
 
 # Section 1 Bersihkan Lab
 
@@ -358,7 +341,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `confluent-registry` di `traefik-dev`, salinan `traefik-tls` di `jenkins`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; salinan `traefik-tls` di `jenkins` hanya bila `JENKINS_NAMESPACE` diisi; Deployment Traefik Ready dengan externalIPs `192.168.0.81`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform; stage `Tools` mencetak `TOOLS-OK`.
 
 # Section 3 Confluent for Kubernetes
 
@@ -398,15 +381,26 @@ Referensi:
 Ekspektasi:
 - Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; rolebinding SR, Connect, dan ksqlDB ke cluster id masing-masing; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; startup probe Connect 20 menit dan anti-affinity `preferred`; tanpa kredensial tercetak di console.
 
-## 4.2 Gate CR ready
+## 4.2 Jalankan job RBAC
+
+1. Buka job `confluent-dev-rbac`.
+2. Klik **Build with Parameters**, isi `RBAC_CONFIRM` = `DRY-RUN`, klik **Build**.
+3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
+4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
+5. Cek baris `RBAC OK: semua rolebinding CREATED`.
+
+Ekspektasi:
+- Job `Success`; `KAFKA_CLUSTER_ID` tercetak; semua rolebinding CREATED.
+
+## 4.3 Gate CR ready
 
 1. Buka build terakhir job `confluent-dev-deploy`.
 2. Buka **Console Output**, cek baris `CR-READY-OK`.
 
 Ekspektasi:
-- Baris `CR-READY-OK: lima CR cluster-ready` dengan rolebinding CREATED minimal 4; semua pod READY `1/1` dan STATUS Running.
+- Baris `CR-READY-OK: lima CR cluster-ready, semua pod READY dan Running`.
 
-## 4.3 Routing
+## 4.4 Routing
 
 1. Buka **Console Output** build terakhir, cari baris apply `traefik-routes.yaml` dan `bootstrap-service.yaml`.
 
@@ -427,7 +421,7 @@ Referensi:
 4. Buka **Console Output**, cek baris `CERTS-OK`, `prometheus-server`, dan `grafana` Ready.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `confluent-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
+- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
 
 # Section 6 Validasi
 

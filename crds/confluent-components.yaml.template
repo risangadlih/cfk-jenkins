@@ -11,7 +11,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-server-connect:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   build:
     type: onDemand
     onDemand:
@@ -107,7 +107,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-schema-registry:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   tls:
     secretRef: schemaregistry-tls
   podTemplate:
@@ -163,7 +163,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-ksqldb-server:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   dataVolumeCapacity: 10Gi
   storageClass:
     name: ${STORAGE_CLASS}
@@ -224,7 +224,7 @@ spec:
     application: ${REGISTRY}/confluentinc/cp-enterprise-control-center-next-gen:2.6.1
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
-      - confluent-registry
+      - local-registry
   dataVolumeCapacity: 10Gi
   storageClass:
     name: ${STORAGE_CLASS}

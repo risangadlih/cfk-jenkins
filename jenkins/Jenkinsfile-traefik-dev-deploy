@@ -1,6 +1,6 @@
 // Jenkinsfile-traefik-dev-deploy
 // Prerequisite:
-//   - Agent image cflt-tools: kubectl, helm3, curl, openssl, envsubst
+//   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
 //   - Aset dev di PROJECT_DIR (PVC), branch dev
 //   - SECRETS_ID: dev-secrets-env (Secret file)
 // Parameter TRAEFIK_CONFIRM: PLAN (default) = validasi tanpa apply; APPLY = pasang.
@@ -18,12 +18,36 @@ node('cflt-agent') {
   echo "TRAEFIK_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "K8S_MATRIX=${MATRIX}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "K8S_MATRIX=${MATRIX}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
         checkout scm
       }
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
+          BIN="${PROJECT_DIR}/assets/tools/bin"
+          LIB="${PROJECT_DIR}/assets/tools/lib"
+          mkdir -p "${BIN}" "${LIB}"
+          for F in kubectl jq envsubst; do
+            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+            chmod 0755 "${BIN}/${F}"
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
+          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+        '''
+      }
+
 
       stage('Rakit envfile') {
         sh '''
@@ -66,7 +90,7 @@ set +x
           for T in kubectl jq envsubst openssl curl git; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di image agent"; exit 1; }
           done
-          grep -q 'inbound-agent:cflt-tools' "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent dev tidak ada di images.txt"; exit 1; }
+          grep -q "inbound-agent" "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent tidak ada di images.txt"; exit 1; }
           kubectl auth can-i create namespace >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh create namespace"; exit 1; }
           timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" || { echo "GAGAL: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1; }
           echo "PRE-FLIGHT OK: kubernetes ${KVER}, namespace ${NAMESPACE}, storage ${STORAGE_CLASS}, ${HELM_V}, LDAP ok, RBAC ok"
@@ -99,17 +123,21 @@ set +x
           set -eu
           . "${ENVFILE}"
           kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n "${TRAEFIK_NAMESPACE}" create secret docker-registry confluent-registry \\
+          kubectl -n "${TRAEFIK_NAMESPACE}" create secret docker-registry local-registry \\
             --docker-server="${REGISTRY}" --docker-username="${REGISTRY_USER:-admin}" \\
             --docker-password="${REGISTRY_PASS}" --dry-run=client -o yaml | kubectl apply -f -
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret tls traefik-tls \\
             --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
             --dry-run=client -o yaml | kubectl apply -f -
-          kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n "${JENKINS_NAMESPACE}" create secret tls traefik-tls \\
-            --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
-            --dry-run=client -o yaml | kubectl apply -f -
-          echo "traefik-tls tersedia di ${TRAEFIK_NAMESPACE} dan ${JENKINS_NAMESPACE}."
+          if [ -n "${JENKINS_NAMESPACE:-}" ]; then
+            kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+            kubectl -n "${JENKINS_NAMESPACE}" create secret tls traefik-tls \\
+              --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
+              --dry-run=client -o yaml | kubectl apply -f -
+            echo "traefik-tls tersedia di ${TRAEFIK_NAMESPACE} dan ${JENKINS_NAMESPACE}."
+          else
+            echo "JENKINS_NAMESPACE kosong: namespace Jenkins tidak disentuh."
+          fi
           HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
             --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml | kubectl apply -f -
@@ -173,7 +201,7 @@ set +x
           . "${ENVFILE}"
           kubectl -n "${TRAEFIK_NAMESPACE}" get svc traefik \
             -o jsonpath='{.spec.externalIPs}{"\\n"}' | grep -q "${INGRESS_VIP}"
-          SEC=$(kubectl -n "${TRAEFIK_NAMESPACE}" get secret | grep -cE 'traefik-tls|traefik-dashboard-auth|confluent-registry' || true)
+          SEC=$(kubectl -n "${TRAEFIK_NAMESPACE}" get secret | grep -cE 'traefik-tls|traefik-dashboard-auth|local-registry' || true)
           [ "${SEC}" -eq 3 ] || { echo "GAGAL: secret traefik-dev ${SEC}, harus 3"; exit 1; }
           echo "SECRET-TRAEFIK-OK: 3"
           CODE=$(curl -sk -o /dev/null -w '%{http_code}' "https://${INGRESS_VIP}")

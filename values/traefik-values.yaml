@@ -2,7 +2,7 @@ deployment:
   kind: Deployment
   replicas: 2
   imagePullSecrets:
-    - name: confluent-registry
+    - name: local-registry
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname

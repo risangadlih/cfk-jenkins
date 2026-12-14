@@ -54,7 +54,6 @@ case "${MODE}" in
     check_traefik_tls "${MONITORING_NAMESPACE:?Set MONITORING_NAMESPACE}" ;;
   *)
     check_traefik_tls "${NAMESPACE}"
-    check_traefik_tls "${JENKINS_NAMESPACE:?Set JENKINS_NAMESPACE}"
     if ! kubectl -n "${NAMESPACE}" get secret rootca -o jsonpath='{.data.ca\.crt}' 2>/dev/null | grep -q .; then
       echo "GAGAL PKI: secret ${NAMESPACE}/rootca tidak memuat ca.crt"; exit 1
     fi ;;

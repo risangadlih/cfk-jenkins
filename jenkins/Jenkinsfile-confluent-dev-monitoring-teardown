@@ -12,12 +12,36 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "MONITORING_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
         checkout scm
       }
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
+          BIN="${PROJECT_DIR}/assets/tools/bin"
+          LIB="${PROJECT_DIR}/assets/tools/lib"
+          mkdir -p "${BIN}" "${LIB}"
+          for F in kubectl jq envsubst; do
+            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+            chmod 0755 "${BIN}/${F}"
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
+          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+        '''
+      }
+
 
       stage('Rakit envfile') {
         sh '''
