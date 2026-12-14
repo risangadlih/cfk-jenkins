@@ -80,7 +80,9 @@ spec:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
       authentication:
-        type: mtls
+        type: plain
+        jaasConfig:
+          secretRef: plain-connect
       tls:
         enabled: true
     mds:
@@ -136,7 +138,9 @@ spec:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
       authentication:
-        type: mtls
+        type: plain
+        jaasConfig:
+          secretRef: plain-sr
       tls:
         enabled: true
     mds:
@@ -195,7 +199,9 @@ spec:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
       authentication:
-        type: mtls
+        type: plain
+        jaasConfig:
+          secretRef: plain-ksql
       tls:
         enabled: true
     mds:
@@ -296,7 +302,11 @@ spec:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
       authentication:
-        type: mtls
+        type: plain
+        jaasConfig:
+          secretRef: plain-c3
+      tls:
+        enabled: true
       tls:
         enabled: true
     schemaRegistry:
