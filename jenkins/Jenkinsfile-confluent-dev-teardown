@@ -56,7 +56,7 @@ set +x
           BIN="${PROJECT_DIR}/assets/tools/bin"
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst; do
+          for F in kubectl jq envsubst unzip; do
             test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
             chmod 0755 "${BIN}/${F}"

@@ -20,7 +20,7 @@ node('cflt-agent') {
   echo "CHECK_MODE: ${CHECK_MODE}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -56,7 +56,7 @@ set +x
           BIN="${PROJECT_DIR}/assets/tools/bin"
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst; do
+          for F in kubectl jq envsubst unzip; do
             test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
             chmod 0755 "${BIN}/${F}"
