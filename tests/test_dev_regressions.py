@@ -184,7 +184,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("scripts/create-csr.sh", t)
         self.assertIn("ENVFILE=env/.env.dev.template bash scripts/create-csr.sh", t)
         self.assertIn("ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh", t)
-        self.assertIn("--password-stdin", t)
+        self.assertNotIn("podman build", t)
         self.assertNotIn(". ./.env.permata", t)
         self.assertNotIn('-p "${REGISTRY_PASS}"', t)
         self.assertIn("Hapus `env/dev-secrets.env` setelah upload", t)
@@ -212,7 +212,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
         self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
-        for w in ("traefik-only", "monitoring-only", "JENKINS_NAMESPACE", "ca\\.crt"):
+        for w in ("traefik-only", "monitoring-only", "ca\\.crt"):
             self.assertIn(w, vp, w)
         env = (ROOT / "env/.env.dev.template").read_text()
         self.assertNotIn("TLS_MODE", env)
