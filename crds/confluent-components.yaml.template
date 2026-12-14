@@ -45,8 +45,7 @@ spec:
   podTemplate:
     probe:
       startup:
-        tcpSocket:
-          port: 8083
+        port: 8083
         initialDelaySeconds: 120
         periodSeconds: 30
         failureThreshold: 80
