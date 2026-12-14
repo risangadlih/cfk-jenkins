@@ -44,10 +44,16 @@ spec:
     secretRef: connect-tls
   podTemplate:
     probe:
+      startup:
+        tcpSocket:
+          port: 8083
+        initialDelaySeconds: 120
+        periodSeconds: 30
+        failureThreshold: 80
       liveness:
         initialDelaySeconds: 300
         periodSeconds: 10
-        failureThreshold: 120
+        failureThreshold: 240
         timeoutSeconds: 30
     securityContext:
       runAsNonRoot: true
