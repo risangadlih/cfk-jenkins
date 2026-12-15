@@ -153,19 +153,14 @@ set +x
       stage('Telemetri') {
         sh '''
 set +x
-set +x
           set -eu
           . "${ENVFILE}"
           kubectl -n "${NAMESPACE}" port-forward pod/controlcenter-0 19090:9090 >/tmp/pf-c3.log 2>&1 &
           PF_PID=$!
           trap 'kill ${PF_PID} 2>/dev/null || true' EXIT
           sleep 5
-          H="controlcenter.${NAMESPACE}.svc.cluster.local"
-          VAL=$(curl -s --resolve "${H}:19090:127.0.0.1" \
-            --cert "${CERT_DIR}/prometheus-client.crt" \
-            --key "${CERT_DIR}/prometheus-client.key" \
-            --cacert "${CERT_DIR}/rootca.crt" \
-            "https://${H}:19090/api/v1/query?query=io_confluent_telemetry_http_exporter_items_succeeded" \
+          VAL=$(curl -s \
+            "http://127.0.0.1:19090/api/v1/query?query=io_confluent_telemetry_http_exporter_items_succeeded" \
             | grep -o '"value":[^]]*]' | head -n 1 | awk -F'"' '{print $4}')
           echo "items_succeeded=${VAL}"
           [ -n "${VAL}" ] && [ "${VAL}" -gt 0 ]
