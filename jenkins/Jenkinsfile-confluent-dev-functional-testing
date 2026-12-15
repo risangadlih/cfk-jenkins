@@ -41,6 +41,7 @@ set +x
         '''
       }
 
+
       stage('Tools') {
         sh '''
 set +x
@@ -63,7 +64,6 @@ set +x
           echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
         '''
       }
-
 
       stage('Pre-flight') {
         sh '''
