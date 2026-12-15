@@ -14,7 +14,7 @@ node('cflt-agent') {
   echo "FUNCTIONAL_CONFIRM: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "PROJECT_DIR=${PROJECT_DIR}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
