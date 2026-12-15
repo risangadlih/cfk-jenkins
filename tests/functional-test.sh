@@ -91,10 +91,6 @@ ${CURL} -o /dev/null -w "%{http_code}" "${C3}/" | grep -q 200 && ok "C3 UI HTTP 
 ${CURL} -H "Authorization: Bearer $T_C3" "${C3}/2.0/clusters/connect" | grep -q clusterId \
   && ok "C3 melihat cluster Connect" || bad "C3 cluster Connect"
 
-echo "================ TEST RBAC: rolebinding ================"
-RBN=$(kubectl -n "${NS}" get confluentrolebinding --no-headers -o custom-columns=ST:.status.state 2>/dev/null | grep -c CREATED || true)
-[ "${RBN}" -ge 4 ] && ok "RBAC rolebinding CREATED (${RBN})" || bad "RBAC rolebinding tervalidasi: ${RBN}"
-
 echo "================ RINGKASAN ================"
 echo "PASS=${PASS} FAIL=${FAIL}"
 [ "${FAIL}" -eq 0 ] || exit 1

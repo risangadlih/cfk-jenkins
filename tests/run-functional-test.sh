@@ -44,6 +44,16 @@ PASS=$(echo "${SUITE_OUT}" | sed -n 's/^PASS=\([0-9]*\) FAIL=.*/\1/p')
 FAIL=$(echo "${SUITE_OUT}" | sed -n 's/^PASS=[0-9]* FAIL=\([0-9]*\)/\1/p')
 PASS=${PASS:-0}; FAIL=${FAIL:-0}
 
+echo "### 2b/3 RBAC rolebinding (dari host, pakai kubectl)"
+RBN=$(kubectl -n "${NS}" get confluentrolebinding --no-headers -o custom-columns=ST:.status.state 2>/dev/null | grep -c CREATED || true)
+if [ "${RBN}" -ge 4 ]; then
+  echo "PASS: RBAC rolebinding CREATED (${RBN})"
+  PASS=$((PASS+1))
+else
+  echo "FAIL: RBAC rolebinding tervalidasi: ${RBN}"
+  FAIL=$((FAIL+1))
+fi
+
 echo "### 3/3 ksqlDB SELECT via WebSocket (ksql CLI di ${KSQ_POD})"
 WS_RC=0
 WS_OUT=$(kubectl -n "${NS}" exec "${KSQ_POD}" -c ksqldb -- env \
