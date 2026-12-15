@@ -16,8 +16,8 @@ else
   exit 1
 fi
 
-# Variabel yang wajib terisi sebelum render.
-for V in NAMESPACE TRAEFIK_NAMESPACE JENKINS_NAMESPACE DOMAIN INGRESS_VIP REGISTRY NEXUS_URL STORAGE_CLASS \
+# Variabel yang wajib terisi sebelum render. JENKINS_NAMESPACE opsional.
+for V in NAMESPACE TRAEFIK_NAMESPACE DOMAIN INGRESS_VIP REGISTRY NEXUS_URL STORAGE_CLASS \
          LDAP_HOST LDAP_PORT LDAP_USER_BASE LDAP_GROUP_BASE MDS_ADMIN_USER KAFKA_USER CONNECT_NODE; do
   [ -n "${!V:-}" ] || { echo "KOSONG: ${V} belum diisi di ${ENV_FILE}" >&2; exit 1; }
 done
