@@ -111,6 +111,26 @@ spec:
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
+  name: sr-ftest-devmanage-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
   name: connect-securityadmin-cluster
   namespace: ${NAMESPACE}
 spec:

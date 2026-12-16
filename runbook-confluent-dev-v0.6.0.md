@@ -389,13 +389,13 @@ Ekspektasi:
 3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
 4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
 5. Cek baris `RBAC OK: semua rolebinding CREATED`.
-6. Untuk menghapus hanya 9 binding uji fungsional (`-ftest-`), ulangi dengan `RBAC_CONFIRM` = `DELETE`; cek baris `RBAC DELETE OK: 9 ftest dihapus, internal tetap`.
+6. Untuk menghapus hanya 10 binding uji fungsional (`-ftest-`), ulangi dengan `RBAC_CONFIRM` = `DELETE`; cek baris `RBAC DELETE OK: 10 ftest dihapus, internal tetap`.
 7. Setelah `DELETE`, functional suite `RUN` gagal sampai `APPLY` dijalankan lagi. Urutan: `APPLY` -> functional `RUN` -> `DELETE` bila ingin binding ftest bersih.
 
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
 - Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; semua rolebinding CREATED.
-- Mode `DELETE`: 9 binding `ftest` dihapus; binding internal/operator (16 template + 9 `internal-*`) dan `KafkaRestClass default` tidak tersentuh.
+- Mode `DELETE`: 10 binding `ftest` dihapus; binding internal/operator (16 template + 9 `internal-*`) dan `KafkaRestClass default` tidak tersentuh.
 
 ## 4.3 Gate CR ready
 
@@ -444,7 +444,7 @@ Referensi:
 7. Cek baris `RBAC rolebinding CREATED`.
 8. Cek baris `STATUS-RESOURCE-OK`.
 9. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL DELETE OK: connector, stream/topik, subject, dan pod test-client bersih.`
-10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
+10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` (10 binding, termasuk `sr-ftest-devmanage-subject` untuk hapus subject SR) tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
 11. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE` -> `RBAC DELETE` (bila ingin bersih total). functional `DELETE` butuh rolebinding `ftest` masih ada; bila sudah `RBAC DELETE`, jalankan `RBAC APPLY` dulu.
 
 Ekspektasi:

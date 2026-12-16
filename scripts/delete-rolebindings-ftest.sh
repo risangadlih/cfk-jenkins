@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# delete-rolebindings-ftest.sh - Hapus 9 ConfluentRoleBinding uji fungsional (ftest).
+# delete-rolebindings-ftest.sh - Hapus 10 ConfluentRoleBinding uji fungsional (ftest).
 # Binding internal/operator dan KafkaRestClass tidak disentuh.
 set -euo pipefail
 
@@ -11,6 +11,7 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 FTEST=(
   sr-ftest-devwrite-subject
   sr-ftest-devread-subject
+  sr-ftest-devmanage-subject
   connect-ftest-resourceowner
   connect-ftest-devmanage
   connect-ftest-devwrite
@@ -19,7 +20,7 @@ FTEST=(
   ksql-ftest-devwrite
   ksql-ftest-devread
 )
-[ "${#FTEST[@]}" -eq 9 ] || { echo "GAGAL: daftar ftest harus 9 nama"; exit 1; }
+[ "${#FTEST[@]}" -eq 10 ] || { echo "GAGAL: daftar ftest harus 10 nama"; exit 1; }
 
 non_ftest_count() {
   kubectl -n "${NAMESPACE}" get confluentrolebinding \
@@ -48,4 +49,4 @@ NON_FTEST_AFTER=$(non_ftest_count)
 kubectl -n "${NAMESPACE}" get kafkarestclass default >/dev/null \
   || { echo "GAGAL: KafkaRestClass default tidak ada"; exit 1; }
 
-echo "RBAC DELETE OK: 9 ftest dihapus, internal tetap (${NON_FTEST_AFTER} binding non-ftest)."
+echo "RBAC DELETE OK: 10 ftest dihapus, internal tetap (${NON_FTEST_AFTER} binding non-ftest)."
