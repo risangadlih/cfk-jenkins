@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.0
+# Runbook Confluent Dev: v0.4.1
 
 # Section 0 Persiapan
 
@@ -240,7 +240,7 @@ Referensi:
 | Job | Script Path | Parameter | Nilai |
 |---|---|---|---|
 | `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM`, `K8S_MATRIX` | `PLAN`/`APPLY`, `STRICT`/`ALLOW-LAB` |
-| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
+| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM`, `TEARDOWN_NS` | `DRY-RUN`/`DELETE`, `<namespace Traefik dev>` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -256,7 +256,7 @@ Ekspektasi:
 
 1. Buka dashboard Jenkins.
 2. Pastikan sembilan job dev tampil dengan nama sesuai tabel 0.8.
-3. Buka tiap job, pastikan dua parameter String (`SECRETS_ID`, `PROJECT_DIR`) dan satu parameter Choice. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
+3. Buka tiap job, pastikan parameter String `SECRETS_ID` dan `PROJECT_DIR`, parameter Choice sesuai tabel; `traefik-dev-deploy` punya dua Choice (`TRAEFIK_CONFIRM`, `K8S_MATRIX`) dan `traefik-dev-teardown` punya tambahan String `TEARDOWN_NS`.
 
 Ekspektasi:
 - Sembilan job tampil dan parameter sesuai.
@@ -475,13 +475,14 @@ Ekspektasi:
 ## 7.3 Teardown Traefik dev
 
 1. Buka job `traefik-dev-teardown`.
-2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, biarkan `TEARDOWN_NS` kosong, klik **Build**.
+2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN` dan `TEARDOWN_NS` = `traefik-dev` (sesuai `TRAEFIK_NAMESPACE` di `env/.env.dev.template`), klik **Build**.
 3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus. Target namespace traefik-dev.`
-4. Ulangi dengan `TRAEFIK_TEARDOWN_CONFIRM` = `DELETE`, biarkan `TEARDOWN_NS` kosong.
-5. Cek baris `VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI.`
+4. Ulangi dengan `TRAEFIK_TEARDOWN_CONFIRM` = `DELETE` dan `TEARDOWN_NS` = `traefik-dev`.
+5. Cek baris `VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI: namespace traefik-dev hilang` dan `PV-DEV-BERSIH`.
 
 Ekspektasi:
-- Namespace `traefik-dev` hilang; Traefik lab tetap ada.
+- Namespace target hilang; Traefik platform di `traefik` tetap ada.
+- `TEARDOWN_NS` kosong atau tidak sama dengan `TRAEFIK_NAMESPACE` membuat job gagal; target tidak memakai default dari env.
 
 Langkah:
 

@@ -1,6 +1,9 @@
 // Jenkinsfile-traefik-dev-teardown
 // Parameter TRAEFIK_TEARDOWN_CONFIRM: DRY-RUN (default) | DELETE.
-// DELETE: helm uninstall + hapus namespace traefik-dev. Gate memastikan bersih.
+// Parameter TEARDOWN_NS: wajib diisi operator dengan namespace Traefik dev target.
+// Target tidak memakai default TRAEFIK_NAMESPACE; nilai harus sama dengan
+// TRAEFIK_NAMESPACE di env dev agar pindah environment tetap seamless.
+// DELETE: helm uninstall release di TEARDOWN_NS, hapus namespace, gate kubectl.
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -12,13 +15,12 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "TRAEFIK_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "TEARDOWN_NS=${env.TEARDOWN_NS ?: ''}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
         checkout scm
       }
-
 
       stage('Rakit envfile') {
         sh '''
@@ -30,11 +32,11 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
           { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
           NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
           [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
+          echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
 
@@ -61,26 +63,101 @@ set +x
         '''
       }
 
-
       stage('Teardown Traefik dev') {
         sh '''
 set +x
-          set -eu
+          set -euo pipefail
           . "${ENVFILE}"
-          NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"
+          NS="${TEARDOWN_NS:-}"
+          [ -n "${NS}" ] || {
+            echo "GAGAL: parameter TEARDOWN_NS wajib diisi dengan namespace Traefik dev target."
+            echo "Isi sesuai TRAEFIK_NAMESPACE di env/.env.dev.template; tidak ada default dari env."
+            exit 1
+          }
+          if [ "${NS}" != "${TRAEFIK_NAMESPACE:-}" ]; then
+            echo "GAGAL: TEARDOWN_NS=${NS} tidak sama dengan TRAEFIK_NAMESPACE=${TRAEFIK_NAMESPACE:-kosong} di env dev."
+            exit 1
+          fi
+          for T in kubectl helm; do
+            command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di PATH"; exit 1; }
+          done
+          echo "Target teardown: ${NS}"
+
           if [ "${TRAEFIK_TEARDOWN_CONFIRM}" = "DRY-RUN" ]; then
             echo "MODE DRY-RUN: tidak ada resource dihapus. Target namespace ${NS}."
-            ${PROJECT_DIR}/assets/tools/helm3/helm list -n "${NS}" 2>/dev/null || true
-            kubectl get namespace "${NS}" 2>/dev/null || echo "namespace tidak ada"
-          else
-            for R in $(${PROJECT_DIR}/assets/tools/helm3/helm list -n "${NS}" -q 2>/dev/null); do
-              ${PROJECT_DIR}/assets/tools/helm3/helm uninstall "$R" -n "${NS}"
-            done
-            kubectl delete namespace "${NS}" --ignore-not-found --timeout=600s
-            kubectl get namespace "${NS}" 2>/dev/null && { echo "GAGAL: namespace masih ada"; exit 1; } || echo "VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI."
-            kubectl get namespace | grep -E 'confluent-dev|monitoring-dev|traefik-dev' && echo "SISA-NS-DEV" || echo "DEV-BERSIH"
-            kubectl get pv --no-headers 2>/dev/null | grep -E 'confluent-dev|monitoring-dev|traefik-dev' && echo "SISA-PV-DEV" || echo "PV-DEV-BERSIH"
+            helm list -n "${NS}" || true
+            set +e
+            OUT=$(kubectl get namespace "${NS}" -o name 2>&1)
+            RC=$?
+            set -e
+            if [ "${RC}" -eq 0 ]; then
+              echo "  ${OUT}"
+            elif printf '%s' "${OUT}" | grep -q "NotFound"; then
+              echo "  namespace tidak ada"
+            else
+              echo "GAGAL: kubectl gagal memeriksa namespace: ${OUT}"
+              exit 1
+            fi
+            exit 0
           fi
+
+          echo "[DELETE] Uninstall release Helm di ${NS}..."
+          RELS=$(helm list -n "${NS}" -q 2>/dev/null || true)
+          if [ -n "${RELS}" ]; then
+            for R in ${RELS}; do
+              echo "  helm uninstall ${R} -n ${NS}"
+              helm uninstall "${R}" -n "${NS}"
+            done
+          else
+            echo "  (tidak ada release Helm)"
+          fi
+          LEFTREL=$(helm list -n "${NS}" -q 2>/dev/null || true)
+          [ -z "${LEFTREL}" ] || { echo "GAGAL: release Helm masih ada: ${LEFTREL}"; exit 1; }
+
+          echo "[DELETE] Hapus namespace ${NS}..."
+          kubectl delete namespace "${NS}" --ignore-not-found --timeout=600s
+
+          set +e
+          OUT=$(kubectl get namespace "${NS}" -o name 2>&1)
+          RC=$?
+          set -e
+          if [ "${RC}" -eq 0 ]; then
+            echo "GAGAL: namespace ${NS} masih ada."
+            kubectl get namespace "${NS}" -o wide || true
+            exit 1
+          fi
+          if ! printf '%s' "${OUT}" | grep -q "NotFound"; then
+            echo "GAGAL: kubectl gagal memverifikasi namespace: ${OUT}"
+            exit 1
+          fi
+          echo "VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI: namespace ${NS} hilang"
+
+          set +e
+          OUT=$(kubectl get namespace -o name 2>&1)
+          RC=$?
+          set -e
+          [ "${RC}" -eq 0 ] || { echo "GAGAL: kubectl gagal memeriksa namespace tersisa: ${OUT}"; exit 1; }
+          SISA=$(printf '%s\n' "${OUT}" | grep -E 'confluent-dev|monitoring-dev|traefik-dev' || true)
+          if [ -n "${SISA}" ]; then
+            echo "SISA-NS-DEV:"
+            printf '%s\n' "${SISA}"
+          else
+            echo "DEV-BERSIH"
+          fi
+
+          set +e
+          OUT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' 2>&1)
+          RC=$?
+          set -e
+          [ "${RC}" -eq 0 ] || { echo "GAGAL: kubectl gagal memeriksa PV: ${OUT}"; exit 1; }
+          PVS=$(printf '%s\n' "${OUT}" | awk -v ns="${NS}" '$2==ns {print $1}')
+          if [ -n "${PVS}" ]; then
+            echo "Menghapus PV Released milik ${NS}: ${PVS}"
+            for PV in ${PVS}; do kubectl delete pv "${PV}" --ignore-not-found; done
+          fi
+          LEFT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NS}" '$2==ns' | wc -l)
+          [ "${LEFT}" -eq 0 ] || { echo "GAGAL: ${LEFT} PV milik ${NS} masih Released"; kubectl get pv; exit 1; }
+          echo "PV-DEV-BERSIH"
         '''
       }
   } finally {
