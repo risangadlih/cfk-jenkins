@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.4
+# Runbook Confluent Dev: v0.4.5
 
 # Section 0 Persiapan
 
@@ -269,7 +269,7 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`.
-7. Cek baris `Envfile dirakit: 50 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
+7. Cek baris `Envfile dirakit: 49 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
 10. Pastikan baris itu memuat namespace `confluent-dev`.
@@ -376,10 +376,11 @@ Referensi:
 3. Pastikan `SECRETS_ID` = `dev-secrets-env`.
 4. Klik **Build**, tunggu status `Success`.
 
+- Pastikan job `traefik-dev-deploy` sudah `Success` (APPLY); `Pre-flight` job deploy gagal bila deployment `traefik` tidak ada di `TRAEFIK_NAMESPACE`.
 - Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
 
 Ekspektasi:
-- Console memuat apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; rolebinding SR, Connect, dan ksqlDB ke cluster id masing-masing; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; startup probe Connect 20 menit dan anti-affinity `preferred`; tanpa kredensial tercetak di console.
+- Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 8 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; rolebinding SR, Connect, dan ksqlDB ke cluster id masing-masing; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; startup probe Connect 20 menit dan anti-affinity `preferred`; tanpa kredensial tercetak di console.
 
 ## 4.2 Jalankan job RBAC
 

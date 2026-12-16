@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.4.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.5.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.4.4.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.4.4", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.4.5.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.4.5", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.4.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.5.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -209,7 +209,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("JENKINS_NAMESPACE", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`, `K8S_MATRIX`",
-                  "Envfile dirakit: 50 variabel",
+                  "Envfile dirakit: 49 variabel",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
@@ -349,6 +349,26 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("cflt-agent", t)
         self.assertNotIn("JENKINS_NAMESPACE", t)
         self.assertIn("bukan di repo", (ROOT / "docs/DEPENDENCIES.md").read_text())
+
+    def test_deploy_urutan_pki_assets_traefik(self):
+        d = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        lines = d.splitlines()
+        # Assets sebelum Pre-flight (PVC kosong tidak gagal cek chart)
+        i_stage = lambda name: next(i for i,l in enumerate(lines) if f"stage('{name}')" in l)
+        self.assertLess(i_stage('Assets'), i_stage('Pre-flight'))
+        # verify-pki setelah create-secrets.sh penuh, bukan setelah PULL_SECRETS_ONLY
+        i_verify = next(i for i,l in enumerate(lines) if 'scripts/verify-pki.sh' in l)
+        full = [i for i,l in enumerate(lines) if 'bash "${REPO_DIR}/scripts/create-secrets.sh"' in l and 'PULL_SECRETS_ONLY' not in l]
+        self.assertTrue(full, "create-secrets penuh tidak ada")
+        self.assertGreater(i_verify, full[0])
+        pull = [i for i,l in enumerate(lines) if 'PULL_SECRETS_ONLY=1' in l]
+        self.assertTrue(pull)
+        self.assertFalse(any(pull[0] < i < i_verify and 'verify-pki.sh' in lines[i] for i in range(len(lines))))
+        # cek Traefik di Pre-flight, tidak ada stage Traefik-guard terpisah
+        self.assertIn("deployment traefik tidak ada", d)
+        self.assertNotIn("stage('Traefik-guard')", d)
+        # runbook 49 variabel
+        self.assertIn("Envfile dirakit: 49 variabel", RUNBOOK.read_text())
 
     def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):

@@ -100,6 +100,38 @@ set +x
         '''
       }
 
+      stage('Assets') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
+          CHARTS="${PROJECT_DIR}/assets/charts"
+          WS_CHARTS="${REPO_DIR}/assets/charts"
+          mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins" "${WS_CHARTS}"
+          for C in confluent-for-kubernetes-0.1718.99 grafana-10.5.15 prometheus-31.0.2 traefik-41.7.1; do
+            test -s "${CHARTS}/${C}.tgz" || \
+              curl -sk -u "${NEXUS_USER}:${NEXUS_PASS}" -o "${CHARTS}/${C}.tgz" \
+                "${NEXUS_URL}/repository/helm-hosted/${C}.tgz"
+            cp -n "${CHARTS}/${C}.tgz" "${WS_CHARTS}/${C}.tgz"
+            ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/${C}.tgz" >/dev/null
+          done
+          ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/confluent-for-kubernetes-0.1718.99.tgz" | grep -q "^name: confluent-for-kubernetes"
+          while read -r SHA ZIP; do
+            [ -n "${ZIP}" ] || continue
+            test -s "${PROJECT_DIR}/assets/plugins/${ZIP}" || \
+              curl -s --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
+                "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"
+            cp -n "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}" 2>/dev/null || \
+              cp "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}"
+          done < "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
+          cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
+          ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
+          cp -rn "${PROJECT_DIR}/assets/tools" "${REPO_DIR}/assets/" 2>/dev/null || true
+          echo "ASSETS-OK: 4 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
+        '''
+      }
+
       stage('Pre-flight') {
         sh '''
 set +x
@@ -174,6 +206,12 @@ set +x
             echo "GAGAL PRERFLT: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1
           fi
 
+          # 8. Traefik dev harus sudah terpasang (traefik-dev-deploy APPLY).
+          if ! kubectl -n "${TRAEFIK_NAMESPACE}" get deployment traefik >/dev/null 2>&1; then
+            echo "GAGAL PRERFLT: deployment traefik tidak ada di ${TRAEFIK_NAMESPACE}; jalankan traefik-dev-deploy APPLY lebih dulu"
+            exit 1
+          fi
+
           echo "Pre-flight OK. REGISTRY=${REGISTRY}"
         '''
       }
@@ -187,38 +225,6 @@ set +x
         kubectl label namespace "${NAMESPACE}" pod-security.kubernetes.io/enforce=baseline --overwrite
         kubectl get namespace "${NAMESPACE}" >/dev/null
         echo "NAMESPACE-OK: ${NAMESPACE}"
-        '''
-      }
-
-      stage('Assets') {
-        sh '''
-set +x
-          set -eu
-          . "${ENVFILE}"
-          # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
-          CHARTS="${PROJECT_DIR}/assets/charts"
-          WS_CHARTS="${REPO_DIR}/assets/charts"
-          mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins" "${WS_CHARTS}"
-          for C in confluent-for-kubernetes-0.1718.99 grafana-10.5.15 prometheus-31.0.2 traefik-41.7.1; do
-            test -s "${CHARTS}/${C}.tgz" || \
-              curl -sk -u "${NEXUS_USER}:${NEXUS_PASS}" -o "${CHARTS}/${C}.tgz" \
-                "${NEXUS_URL}/repository/helm-hosted/${C}.tgz"
-            cp -n "${CHARTS}/${C}.tgz" "${WS_CHARTS}/${C}.tgz"
-            ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/${C}.tgz" >/dev/null
-          done
-          ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/confluent-for-kubernetes-0.1718.99.tgz" | grep -q "^name: confluent-for-kubernetes"
-          while read -r SHA ZIP; do
-            [ -n "${ZIP}" ] || continue
-            test -s "${PROJECT_DIR}/assets/plugins/${ZIP}" || \
-              curl -s --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
-                "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"
-            cp -n "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}" 2>/dev/null || \
-              cp "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}"
-          done < "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
-          cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
-          ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
-          cp -rn "${PROJECT_DIR}/assets/tools" "${REPO_DIR}/assets/" 2>/dev/null || true
-          echo "ASSETS-OK: 4 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
         '''
       }
 
@@ -259,14 +265,6 @@ set +x
               echo "traefik-tls dibuat dari sertifikat platform di ${NAMESPACE}."
             fi
           '''
-          sh '''
-set +x
-set +x
-          set -eu
-          . "${ENVFILE}"
-          bash "${REPO_DIR}/scripts/verify-pki.sh"
-          echo "CERTS-DEPLOY-OK"
-          '''
         } else {
           sh '''
 set +x
@@ -280,17 +278,6 @@ set +x
         }
       }
 
-      stage('Traefik-guard') {
-        sh '''
-set +x
-set +x
-          # Jangan cetak kredensial envfile build ke console.
-          set +x
-          . "${ENVFILE}"
-          kubectl -n "${TRAEFIK_NAMESPACE}" get deployment traefik -o name
-        '''
-      }
-
 
       stage('Secrets lengkap') {
         if (env.DEPLOY_CONFIRM == 'APPLY') {
@@ -299,6 +286,14 @@ set +x
 set +x
           set -eu
           bash "${REPO_DIR}/scripts/create-secrets.sh"
+          '''
+          sh '''
+set +x
+set +x
+          set -eu
+          . "${ENVFILE}"
+          bash "${REPO_DIR}/scripts/verify-pki.sh"
+          echo "CERTS-DEPLOY-OK"
           '''
         } else {
           sh '''
