@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.5
+# Runbook Confluent Dev: v0.4.6
 
 # Section 0 Persiapan
 
@@ -380,7 +380,7 @@ Referensi:
 - Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
 
 Ekspektasi:
-- Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 8 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; rolebinding SR, Connect, dan ksqlDB ke cluster id masing-masing; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; startup probe Connect 20 menit dan anti-affinity `preferred`; tanpa kredensial tercetak di console.
+- Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 8 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center, lalu `CR-READY-OK`; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; tanpa kredensial tercetak di console. Rolebinding dan uji C3/functional dijalankan job `confluent-dev-rbac` dan `confluent-dev-functional-testing`, bukan di job ini.
 
 ## 4.2 Jalankan job RBAC
 

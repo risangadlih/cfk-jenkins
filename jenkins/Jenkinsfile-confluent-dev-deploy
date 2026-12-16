@@ -544,53 +544,6 @@ set +x
         }
       }
 
-      stage('C3 gate') {
-        if (env.DEPLOY_CONFIRM == 'APPLY') {
-          sh '''
-set +x
-set +x
-          set -eu
-          . "${ENVFILE}"
-          kubectl -n "${NAMESPACE}" get controlcenter controlcenter \
-            -o jsonpath='{.spec.authorization.kafkaRestClassRef.name}' | grep -qx default
-          for B in c3-connect-clusteradmin c3-connect-connector c3-ksql-resourceowner c3-sr-resourceowner; do
-            kubectl -n "${NAMESPACE}" get confluentrolebinding "${B}" \
-              -o jsonpath='{.status.state}' | grep -qx CREATED
-          done
-          NS="${NAMESPACE}"
-          MDS="https://kafka.${NS}.svc.cluster.local:8090"
-          C3="https://controlcenter.${NS}.svc.cluster.local:9021"
-          sleep 30
-          TOK=$(kubectl -n "${NAMESPACE}" exec test-client -- env \
-            U="${C3_CLIENT_USER}" P="${C3_CLIENT_PASS}" M="${MDS}" sh -c \
-            'curl -sk -u "$U:$P" "$M/security/1.0/authenticate"' \
-            | grep -o '"auth_token":"[^"]*"' | cut -d'"' -f4)
-          [ -n "${TOK}" ] || { echo "GAGAL: token MDS kosong"; exit 1; }
-          for P in connect ksql schema-registry; do
-            OUT=$(kubectl -n "${NAMESPACE}" exec test-client -- env \
-              T="${TOK}" C="${C3}" P="${P}" sh -c \
-              'curl -sk -H "Authorization: Bearer $T" "$C/2.0/clusters/$P"')
-            printf '%s' "${OUT}" | grep -q clusterId || { echo "GAGAL: C3 tidak menampilkan ${P}"; exit 1; }
-            echo "C3 ${P}: OK"
-          done
-          # Pola 1: RBAC memakai bearer. Tanpa bearer harus 401/403.
-          for SVC in schemaregistry:8081 connect:8083 ksqldb:8088; do
-            NAME="${SVC%%:*}"
-            PORT="${SVC##*:}"
-            CODE=$(kubectl -n "${NAMESPACE}" exec test-client -- \
-              curl -sk -o /dev/null -w '%{http_code}' \
-              "https://${NAME}.${NAMESPACE}.svc.cluster.local:${PORT}/" 2>/dev/null || true)
-            case "${CODE}" in
-              401|403) echo "Auth ${NAME}: bearer wajib (HTTP ${CODE})" ;;
-              *) echo "GAGAL: ${NAME} tidak menolak tanpa bearer (HTTP ${CODE})"; exit 1 ;;
-            esac
-          done
-          echo "C3 dan auth bearer OK."
-          '''
-        } else {
-          echo 'MODE PLAN: C3 gate dilewati.'
-        }
-      }
 
       stage('Validasi') {
         sh '''
@@ -628,13 +581,6 @@ set +x
         }
       }
 
-      stage('Functional test') {
-        if (env.DEPLOY_CONFIRM == 'APPLY') {
-          sh 'set +x; bash "${REPO_DIR}/tests/run-functional-test.sh"'
-        } else {
-          echo 'MODE PLAN: functional test dilewati.'
-        }
-      }
     } catch (err) {
       echo "===== Gagal: kumpulkan log ====="
       sh '''

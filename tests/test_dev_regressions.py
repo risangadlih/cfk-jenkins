@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.5.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.6.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.4.5.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.4.5", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.4.6.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.4.6", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.5.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.6.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -394,6 +394,9 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("Pre-deployment checklist", deploy)
         self.assertNotIn("pre-deployment-checklist.sh", deploy)
         self.assertIn("pre-deployment-checklist.sh", (ROOT / "jenkins/Jenkinsfile-confluent-pre-deployment-checklist").read_text())
+        self.assertNotIn("stage('C3 gate')", deploy)
+        self.assertNotIn("stage('Functional test')", deploy)
+        self.assertNotIn("run-functional-test.sh", deploy)
         rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
         self.assertIn("RBAC_CONFIRM", rb)
         self.assertIn("apply-rolebindings.sh", rb)
