@@ -451,6 +451,7 @@ Ekspektasi:
 - `DRY-RUN`: hanya cek read-only (`URL UI`, `RBAC dan C3`, `Status resource`) dan validasi server manifest `test-client`; tidak membuat pod, tidak port-forward, tidak exec, tidak menjalankan `run-functional-test.sh`.
 - `RUN`: `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
 - `DELETE`: hanya cleanup artifak suite fungsional. Script membuat `test-client` sementara bila pod belum ada, menjalankan `tests/delete-functional-test.sh` in-pod, menghapus `/tmp/cli.properties` di `ksqldb-0`, lalu menghapus pod `test-client`. Stage URL/C3/status dilewati. Build `Success` hanya bila connector, stream/topik, dan subject terverifikasi hilang.
+- Hapus subject SR `ftest-value` wajib dua langkah: soft delete (`DELETE /subjects/ftest-value`) lalu permanent (`?permanent=true`); butuh role `ResourceOwner` pada Subject `ftest` (`sr-ftest-resourceowner-subject`), karena `DeveloperManage` tidak punya izin Delete.
 
 # Section 7 Teardown Dev
 
