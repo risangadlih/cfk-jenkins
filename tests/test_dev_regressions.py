@@ -436,7 +436,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("delete-rolebindings-ftest.sh", rb)
         self.assertIn('[ "${RBAC_CONFIRM}" = "DELETE" ]', rb)
         script = (ROOT / "scripts/delete-rolebindings-ftest.sh").read_text()
-        for n in ("sr-ftest-devwrite-subject", "sr-ftest-devread-subject", "sr-ftest-devmanage-subject",
+        for n in ("sr-ftest-devwrite-subject", "sr-ftest-devread-subject", "sr-ftest-resourceowner-subject",
                   "connect-ftest-resourceowner", "connect-ftest-devmanage",
                   "connect-ftest-devwrite", "connect-ftest-devread",
                   "ksql-ftest-devmanage", "ksql-ftest-devwrite", "ksql-ftest-devread"):
@@ -444,7 +444,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("kafkarestclass default \"", script.replace("get kafkarestclass default", ""))
         self.assertNotIn("delete confluentrolebinding \"${N}\"", script.split("for N in \"${FTEST[@]}\"")[0])
         self.assertIn("RBAC DELETE OK", script)
-        self.assertIn("sr-ftest-devmanage-subject", (ROOT / "crds/rbac-rolebindings.yaml.template").read_text())
+        self.assertIn("sr-ftest-resourceowner-subject", (ROOT / "crds/rbac-rolebindings.yaml.template").read_text())
         rb_runbook = RUNBOOK.read_text()
         self.assertIn("`DRY-RUN`, `APPLY`, `DELETE`", rb_runbook)
         self.assertIn("`DRY-RUN`, `RUN`, `DELETE`", rb_runbook)

@@ -444,7 +444,7 @@ Referensi:
 7. Cek baris `RBAC rolebinding CREATED`.
 8. Cek baris `STATUS-RESOURCE-OK`.
 9. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL DELETE OK: connector, stream/topik, subject, dan pod test-client bersih.`
-10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` (10 binding, termasuk `sr-ftest-devmanage-subject` untuk hapus subject SR) tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
+10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` (10 binding, termasuk `sr-ftest-resourceowner-subject` untuk hapus subject SR) tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
 11. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE` -> `RBAC DELETE` (bila ingin bersih total). functional `DELETE` butuh rolebinding `ftest` masih ada; bila sudah `RBAC DELETE`, jalankan `RBAC APPLY` dulu.
 
 Ekspektasi:

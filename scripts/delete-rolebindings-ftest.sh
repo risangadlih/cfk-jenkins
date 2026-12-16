@@ -11,7 +11,7 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 FTEST=(
   sr-ftest-devwrite-subject
   sr-ftest-devread-subject
-  sr-ftest-devmanage-subject
+  sr-ftest-resourceowner-subject
   connect-ftest-resourceowner
   connect-ftest-devmanage
   connect-ftest-devwrite

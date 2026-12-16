@@ -111,7 +111,7 @@ spec:
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
-  name: sr-ftest-devmanage-subject
+  name: sr-ftest-resourceowner-subject
   namespace: ${NAMESPACE}
 spec:
   principal:
@@ -120,7 +120,7 @@ spec:
   clustersScopeByIds:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperManage
+  role: ResourceOwner
   resourcePatterns:
   - resourceType: Subject
     patternType: PREFIXED
