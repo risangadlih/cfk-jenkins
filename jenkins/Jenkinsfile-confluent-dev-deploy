@@ -222,22 +222,6 @@ set +x
         '''
       }
 
-      stage('Pre-deployment checklist') {
-        sh '''
-set +x
-set +x
-          set -eu
-          # Gate doc Confluent: APPLY wajib lolos, PLAN hanya melaporkan.
-          # Temuan berikut sudah diputuskan diterima (sizing host dan DNS eksternal);
-          # gate tetap memblok temuan CRITICAL atau MAJOR lain.
-          ACCEPTED="${CHECK_ACCEPTED:-S1-k8s S3-disk S6-total S6-broker-disk S4-dns S2-sa}"
-          MODE_FLAG="--strict"
-          [ "${DEPLOY_CONFIRM}" = "APPLY" ] || MODE_FLAG=""
-          CHECK_CERT_DIR="${REPO_DIR}/certs" \
-          bash "${REPO_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${ACCEPTED}" \
-            --out "${WORKSPACE}/work/precheck-${DEPLOY_CONFIRM}"
-        '''
-      }
 
       stage('Registry gate') {
         sh '''

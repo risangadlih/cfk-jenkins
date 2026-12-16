@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.3.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.4.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.4.3.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.4.3", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.4.4.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.4.4", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.3.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.4.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -370,6 +370,10 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn("NSEC", f.read_text(), f.name)
         deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("Gate CR ready", deploy)
+        # S0-S8 milik job checklist; job deploy hanya deploy CFK.
+        self.assertNotIn("Pre-deployment checklist", deploy)
+        self.assertNotIn("pre-deployment-checklist.sh", deploy)
+        self.assertIn("pre-deployment-checklist.sh", (ROOT / "jenkins/Jenkinsfile-confluent-pre-deployment-checklist").read_text())
         rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
         self.assertIn("RBAC_CONFIRM", rb)
         self.assertIn("apply-rolebindings.sh", rb)

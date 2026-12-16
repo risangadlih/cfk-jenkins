@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.3
+# Runbook Confluent Dev: v0.4.4
 
 # Section 0 Persiapan
 
@@ -360,7 +360,7 @@ Referensi:
 6. Klik **Console Output**.
 
 Ekspektasi:
-- Job `Success`; console memuat REPORT, verifikasi Secret TLS, render CRD, dan status CRD operator; PLAN tidak membuat secret dan tidak install operator.
+- Job `Success`; console memuat verifikasi Secret TLS, render CRD, dan status CRD operator; PLAN tidak membuat secret dan tidak install operator. Pemeriksaan S0 sampai S8 dijalankan lewat job `confluent-pre-deployment-checklist`, bukan di job ini.
 
 # Section 4 Deploy Confluent
 
