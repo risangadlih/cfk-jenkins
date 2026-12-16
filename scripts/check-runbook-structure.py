@@ -92,7 +92,7 @@ def check(path):
 
 
 def main():
-    default = "runbook-confluent-dev-v0.4.1.md"
+    default = "runbook-confluent-dev-v0.4.2.md"
     path = sys.argv[1] if len(sys.argv) > 1 else default
     errors = check(path)
     for e in errors:

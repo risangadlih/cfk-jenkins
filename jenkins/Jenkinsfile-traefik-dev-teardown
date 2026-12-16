@@ -1,9 +1,8 @@
 // Jenkinsfile-traefik-dev-teardown
 // Parameter TRAEFIK_TEARDOWN_CONFIRM: DRY-RUN (default) | DELETE.
-// Parameter TEARDOWN_NS: wajib diisi operator dengan namespace Traefik dev target.
-// Target tidak memakai default TRAEFIK_NAMESPACE; nilai harus sama dengan
-// TRAEFIK_NAMESPACE di env dev agar pindah environment tetap seamless.
-// DELETE: helm uninstall release di TEARDOWN_NS, hapus namespace, gate kubectl.
+// Parameter TEARDOWN_NS: opsional; bila kosong fallback ke TRAEFIK_NAMESPACE
+// di env dev. Isi hanya untuk override target namespace.
+// DELETE: helm uninstall release di TEARDOWN_NS target, hapus namespace, gate kubectl.
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -68,16 +67,8 @@ set +x
 set +x
           set -euo pipefail
           . "${ENVFILE}"
-          NS="${TEARDOWN_NS:-}"
-          [ -n "${NS}" ] || {
-            echo "GAGAL: parameter TEARDOWN_NS wajib diisi dengan namespace Traefik dev target."
-            echo "Isi sesuai TRAEFIK_NAMESPACE di env/.env.dev.template; tidak ada default dari env."
-            exit 1
-          }
-          if [ "${NS}" != "${TRAEFIK_NAMESPACE:-}" ]; then
-            echo "GAGAL: TEARDOWN_NS=${NS} tidak sama dengan TRAEFIK_NAMESPACE=${TRAEFIK_NAMESPACE:-kosong} di env dev."
-            exit 1
-          fi
+          NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"
+          [ -n "${NS}" ] || { echo "GAGAL: TEARDOWN_NS kosong dan TRAEFIK_NAMESPACE kosong di env dev."; exit 1; }
           for T in kubectl helm; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di PATH"; exit 1; }
           done
