@@ -80,12 +80,12 @@ set +x
             STATE=$(kubectl -n "${NAMESPACE}" get pod test-client -o jsonpath='{.status.phase}' 2>/dev/null || true)
             if [ "${STATE}" != "Running" ]; then
               kubectl -n "${NAMESPACE}" delete pod test-client --ignore-not-found
-              envsubst < "${REPO_DIR}/crds/test-client.yaml" | kubectl apply -f -
+              envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply -f -
             fi
             kubectl -n "${NAMESPACE}" wait --for=condition=Ready pod/test-client --timeout=180s
             echo "Pre-flight akses testing OK."
           else
-            envsubst < "${REPO_DIR}/crds/test-client.yaml" | kubectl apply --dry-run=server -f -
+            envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply --dry-run=server -f -
             STATE=$(kubectl -n "${NAMESPACE}" get pod test-client -o jsonpath='{.status.phase}' 2>/dev/null || true)
             echo "Pre-flight DRY-RUN OK: manifest test-client valid; pod test-client ${STATE:-belum ada}."
           fi

@@ -420,6 +420,9 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("MODE DRY-RUN: functional suite dilewati", func)
         self.assertIn("if (CONFIRM == 'RUN')", func)
         self.assertIn("if [ \"${FUNCTIONAL_CONFIRM}\" = \"RUN\" ]", func)
+        # Manifest dari template tracked, bukan crds/test-client.yaml yang gitignored.
+        self.assertIn("crds/test-client.yaml.template", func)
+        self.assertNotIn('"${REPO_DIR}/crds/test-client.yaml"', func)
         rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
         self.assertIn("CONFIRM in ['DRY-RUN', 'APPLY', 'DELETE']", rb)
         self.assertIn("delete-rolebindings-ftest.sh", rb)
