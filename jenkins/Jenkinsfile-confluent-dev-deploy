@@ -125,8 +125,6 @@ set +x
 
               TRAEFIK_NAMESPACE) VAL="${TRAEFIK_NAMESPACE}" ;;
 
-              JENKINS_NAMESPACE) VAL="${JENKINS_NAMESPACE}" ;;
-
               DOMAIN) VAL="${DOMAIN}" ;;
 
               INGRESS_VIP) VAL="${INGRESS_VIP}" ;;
@@ -309,9 +307,6 @@ set +x
         '''
       }
 
-      stage('Jenkins self-check') {
-        sh 'set +x; . "${ENVFILE}" && kubectl -n "${JENKINS_NAMESPACE}" get pods -o wide'
-      }
 
       stage('Secrets lengkap') {
         if (env.DEPLOY_CONFIRM == 'APPLY') {

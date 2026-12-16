@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.3.1
+# Runbook Confluent Dev: v0.4.0
 
 # Section 0 Persiapan
 
@@ -8,11 +8,11 @@ Referensi:
 
 ## 0.0 Prasyarat platform
 
-- Disediakan tim platform sebelum operator mulai: Kubernetes, Jenkins, Nexus, StorageClass.
+- Disediakan tim platform sebelum operator mulai: Kubernetes, Jenkins, Nexus, StorageClass, dan Traefik platform di namespace `traefik` yang melayani Jenkins. Traefik platform bukan milik pipeline dev.
 - Container image disimpan di Nexus. GitHub hanya menyimpan Dockerfile dan README.
 
 Ekspektasi:
-- Cluster, Jenkins, Nexus, dan StorageClass tersedia.
+- Cluster, Jenkins, Nexus, dan StorageClass tersedia; Traefik platform di `traefik` melayani Jenkins.
 
 ## 0.1 Sertifikat PKI
 
@@ -56,7 +56,7 @@ ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 ```
 
 Ekspektasi:
-- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` dibuat `create-secrets.sh` dari `certs/`; `traefik-tls` di `traefik-dev` dan `confluent-dev`, plus `jenkins` hanya bila `JENKINS_NAMESPACE` diisi; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
+- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` dibuat `create-secrets.sh` dari `certs/`; `traefik-tls` di `traefik-dev` dan `confluent-dev`; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-manage-certificates.html
@@ -177,7 +177,7 @@ Referensi:
 
 1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
-3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, versi, dan nama node. `JENKINS_NAMESPACE` diisi nama namespace Jenkins permata; kosongkan bila namespace Jenkins tidak boleh disentuh pipeline.
+3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `MONITORING_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, versi, dan nama node.
 4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
@@ -341,7 +341,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; salinan `traefik-tls` di `jenkins` hanya bila `JENKINS_NAMESPACE` diisi; Deployment Traefik Ready dengan externalIPs `192.168.0.81`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform; stage `Tools` mencetak `TOOLS-OK`.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `traefik-dev`, `confluent-dev`, `monitoring-dev`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
 
 # Section 3 Confluent for Kubernetes
 
@@ -421,7 +421,7 @@ Referensi:
 4. Buka **Console Output**, cek baris `CERTS-OK`, `prometheus-server`, dan `grafana` Ready.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` memakai `grafana.confluent-dev.playground.id`.
+- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` di `monitoring-dev` memakai `grafana.confluent-dev.playground.id` dan dilayani Traefik di `traefik-dev` karena providernya memantau `monitoring-dev`.
 
 # Section 6 Validasi
 

@@ -71,8 +71,12 @@ providers:
   kubernetesCRD:
     enabled: true
     allowCrossNamespace: true
+    namespaces:
+      - ${TRAEFIK_NAMESPACE}
+      - ${NAMESPACE}
+      - ${MONITORING_NAMESPACE}
   kubernetesIngress:
-    enabled: true
+    enabled: false
 
 ingressClass:
   enabled: false

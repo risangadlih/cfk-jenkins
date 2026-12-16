@@ -92,7 +92,7 @@ set +x
           . "${ENVFILE}"
           FAIL=0
           # schemaregistry/connect/ksqldb tidak punya route HTTP (mTLS wajib).
-          for H in controlcenter traefik jenkins; do
+          for H in controlcenter traefik; do
             CODE=$(curl -sk -o /dev/null -w '%{http_code}' "https://${H}.${DOMAIN}/" || true)
             echo "${H}: ${CODE}"
             case "${CODE}" in 200|302|401|403) : ;; *) FAIL=1 ;; esac

@@ -10,7 +10,6 @@ File `.yaml.template` adalah sumber. File `.yaml` adalah hasil render `scripts/g
 | `confluent-components.yaml.template` | `confluent-components.yaml` | Connect, Schema Registry, ksqlDB, Control Center | 5 |
 | `bootstrap-service.yaml.template` | `bootstrap-service.yaml` | Service kafka-bootstrap | 6 |
 | `traefik-routes.yaml.template` | `traefik-routes.yaml` | ServersTransport, IngressRoute, IngressRouteTCP | 6 |
-| `jenkins-project-pvc.yaml.template` | `jenkins-project-pvc.yaml` | PVC aset Jenkins | 0 |
 | `test-client.yaml` | tidak ada | Pod curl untuk functional test | 7 |
 
 Kafka/KRaft dan komponen dipisah karena gate Ready harus lulus sebelum tahap berikutnya. KafkaRestClass menunjuk REST MDS di broker (port 8090).

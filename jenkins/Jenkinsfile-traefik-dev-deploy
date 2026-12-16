@@ -130,15 +130,6 @@ set +x
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret tls traefik-tls \\
             --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
             --dry-run=client -o yaml | kubectl apply -f -
-          if [ -n "${JENKINS_NAMESPACE:-}" ]; then
-            kubectl create namespace "${JENKINS_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-            kubectl -n "${JENKINS_NAMESPACE}" create secret tls traefik-tls \\
-              --cert="${CERT_DIR}/traefik-wildcard.crt" --key="${CERT_DIR}/traefik-wildcard.key" \\
-              --dry-run=client -o yaml | kubectl apply -f -
-            echo "traefik-tls tersedia di ${TRAEFIK_NAMESPACE} dan ${JENKINS_NAMESPACE}."
-          else
-            echo "JENKINS_NAMESPACE kosong: namespace Jenkins tidak disentuh."
-          fi
           HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
             --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml | kubectl apply -f -
@@ -159,10 +150,13 @@ set +x
           set -eu
           . "${ENVFILE}"
           mkdir -p "${WORKSPACE}/work/values"
-          envsubst '${INGRESS_VIP} ${DOMAIN} ${TRAEFIK_NAMESPACE}' \
+          envsubst '${INGRESS_VIP} ${DOMAIN} ${TRAEFIK_NAMESPACE} ${NAMESPACE} ${MONITORING_NAMESPACE}' \
             < "${REPO_DIR}/values/traefik-values.yaml" \
             > "${WORKSPACE}/work/values/traefik-dev.yaml"
           grep -q "${INGRESS_VIP}" "${WORKSPACE}/work/values/traefik-dev.yaml"
+          for NSW in "${TRAEFIK_NAMESPACE}" "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
+            grep -q "      - ${NSW}" "${WORKSPACE}/work/values/traefik-dev.yaml" || { echo "GAGAL: watch namespace ${NSW} tidak ada di values"; exit 1; }
+          done
           '''
       }
 
