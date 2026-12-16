@@ -3,7 +3,8 @@
 // sudah selesai. Pod test-client dibuat ulang bila tidak ada.
 // Gate: URL UI, C3 cluster visibility, RBAC, telemetri, mTLS, dan functional suite tanpa FAIL.
 // Parameter FUNCTIONAL_CONFIRM: DRY-RUN (default) = cek read-only + validasi server;
-// RUN = buat test-client, telemetri, dan jalankan functional suite.
+// RUN = buat test-client, telemetri, dan jalankan functional suite;
+// DELETE = bersihkan artifak suite (connector, stream/topik, subject, pod test-client).
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -12,7 +13,7 @@ node('cflt-agent') {
   def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   def CONFIRM = env.FUNCTIONAL_CONFIRM ?: 'DRY-RUN'
-  if (!(CONFIRM in ['DRY-RUN', 'RUN'])) { error("FUNCTIONAL_CONFIRM harus DRY-RUN atau RUN, dapat: ${CONFIRM}") }
+  if (!(CONFIRM in ['DRY-RUN', 'RUN', 'DELETE'])) { error("FUNCTIONAL_CONFIRM harus DRY-RUN, RUN, atau DELETE, dapat: ${CONFIRM}") }
   echo "FUNCTIONAL_CONFIRM: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
@@ -84,6 +85,8 @@ set +x
             fi
             kubectl -n "${NAMESPACE}" wait --for=condition=Ready pod/test-client --timeout=180s
             echo "Pre-flight akses testing OK."
+          elif [ "${FUNCTIONAL_CONFIRM}" = "DELETE" ]; then
+            echo "Pre-flight DELETE OK: cleanup artifak lewat scripts/delete-functional-artifacts.sh."
           else
             envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply --dry-run=server -f -
             STATE=$(kubectl -n "${NAMESPACE}" get pod test-client -o jsonpath='{.status.phase}' 2>/dev/null || true)
@@ -92,7 +95,21 @@ set +x
         '''
       }
 
+      stage('DELETE artifak fungsional') {
+        if (CONFIRM == 'DELETE') {
+        sh '''
+set +x
+set +x
+          set -eu
+          bash "${REPO_DIR}/scripts/delete-functional-artifacts.sh"
+        '''
+        } else {
+          echo "MODE ${CONFIRM}: DELETE artifak fungsional dilewati."
+        }
+      }
+
       stage('URL UI') {
+        if (CONFIRM != 'DELETE') {
         sh '''
 set +x
 set +x
@@ -107,9 +124,13 @@ set +x
           done
           [ "${FAIL}" -eq 0 ] || { echo "GAGAL: ada URL UI tidak merespons"; exit 1; }
         '''
+        } else {
+          echo "MODE DELETE: URL UI dilewati."
+        }
       }
 
       stage('RBAC dan C3') {
+        if (CONFIRM != 'DELETE') {
         sh '''
 set +x
 set +x
@@ -132,6 +153,9 @@ set +x
           done
           echo "RBAC dan binding C3 OK."
         '''
+        } else {
+          echo "MODE DELETE: RBAC dan C3 dilewati."
+        }
       }
 
       stage('C3 visibility') {
@@ -158,7 +182,7 @@ set +x
           done
         '''
         } else {
-          echo "MODE DRY-RUN: C3 visibility dilewati; tidak ada exec ke test-client."
+          echo "MODE ${CONFIRM}: C3 visibility dilewati; tidak ada exec ke test-client."
         }
       }
 
@@ -179,7 +203,7 @@ set +x
           [ -n "${VAL}" ] && [ "${VAL}" -gt 0 ]
         '''
         } else {
-          echo "MODE DRY-RUN: telemetri dilewati; tidak ada port-forward."
+          echo "MODE ${CONFIRM}: telemetri dilewati; tidak ada port-forward."
         }
       }
 
@@ -204,10 +228,11 @@ set +x
           bash "${REPO_DIR}/tests/run-functional-test.sh"
         '''
         } else {
-          echo "MODE DRY-RUN: functional suite dilewati; tidak ada resource dibuat/diubah."
+          echo "MODE ${CONFIRM}: functional suite dilewati; tidak ada resource dibuat/diubah."
         }
       }
       stage('Status resource') {
+        if (CONFIRM != 'DELETE') {
         sh '''
 set +x
           set -eu
@@ -221,6 +246,9 @@ set +x
           [ "${CODE}" != "000" ] || { echo "GAGAL: Control Center tidak menjawab"; exit 1; }
           echo "STATUS-RESOURCE-OK: semua CR cluster-ready, PVC Bound, C3 HTTP ${CODE}"
         '''
+        } else {
+          echo "MODE DELETE: status resource dilewati."
+        }
       }
 
     } catch (err) {

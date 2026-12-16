@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.5.0
+# Runbook Confluent Dev: v0.6.0
 
 # Section 0 Persiapan
 
@@ -244,7 +244,7 @@ Referensi:
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY`, `DELETE` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
-| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `DRY-RUN`, `RUN` |
+| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `DRY-RUN`, `RUN`, `DELETE` |
 | `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
 | `confluent-dev-monitoring-deploy` | `jenkins/Jenkinsfile-confluent-dev-monitoring-deploy` | `MONITORING_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -443,10 +443,14 @@ Referensi:
 6. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
 7. Cek baris `RBAC rolebinding CREATED`.
 8. Cek baris `STATUS-RESOURCE-OK`.
+9. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL DELETE OK: connector, stream/topik, subject, dan pod test-client bersih.`
+10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
+11. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE` -> `RBAC DELETE` (bila ingin bersih total). functional `DELETE` butuh rolebinding `ftest` masih ada; bila sudah `RBAC DELETE`, jalankan `RBAC APPLY` dulu.
 
 Ekspektasi:
 - `DRY-RUN`: hanya cek read-only (`URL UI`, `RBAC dan C3`, `Status resource`) dan validasi server manifest `test-client`; tidak membuat pod, tidak port-forward, tidak exec, tidak menjalankan `run-functional-test.sh`.
 - `RUN`: `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
+- `DELETE`: hanya cleanup artifak suite fungsional. Script membuat `test-client` sementara bila pod belum ada, menjalankan `tests/delete-functional-test.sh` in-pod, menghapus `/tmp/cli.properties` di `ksqldb-0`, lalu menghapus pod `test-client`. Stage URL/C3/status dilewati. Build `Success` hanya bila connector, stream/topik, dan subject terverifikasi hilang.
 
 # Section 7 Teardown Dev
 
