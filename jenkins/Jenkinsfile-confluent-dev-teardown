@@ -1,14 +1,16 @@
 // Jenkinsfile-confluent-dev-teardown
 // Pipeline teardown hanya Confluent layer: CR, secret, TLS, PVC, namespace.
 // TIDAK menyentuh Traefik, Jenkins controller, PVC infra, atau data di node.
-// Urutan hapus mengikuti runbook Section 9.5:
-//   ConfluentRolebinding + KafkaRestClass dulu, baru komponen CR,
-//   lalu tunggu namespace bersih, baru uninstall operator (controller finalizer).
-// Parameter TEARDOWN_CONFIRM (StringParameterDefinition di config job):
-//   DRY-RUN (default) = hanya snapshot, DELETE = eksekusi teardown.
-// Parameter dikelola via config job (bukan properties()), karena
-// ChoiceParameterDefinition di Jenkins 2.580.1 gagal deserialisasi (JEP-200).
-// PROJECT_DIR dibaca dari env job/agent; default /opt/confluent-permata (env-agnostic).
+// Urutan hapus mengikuti doc co-delete-deployment:
+//   1. Application resources (ClusterLink, ConfluentRolebinding, Connector,
+//      KafkaTopic, SchemaExporter, Schema, KafkaRestClass, USMAgent)
+//   2. Component CRs (Connect, ControlCenter, KafkaRestProxy, KsqlDB, SchemaRegistry)
+//   3. Kafka, lalu KRaftController
+//   4. Tunggu resource Confluent clean
+//   5. Secret, operator CFK (helm uninstall), PVC
+//   6. Namespace, PV Released
+// Parameter TEARDOWN_CONFIRM: DRY-RUN (default) = snapshot; DELETE = eksekusi.
+// PROJECT_DIR dibaca dari env job/agent; default /opt/confluent-permata.
 
 node('cflt-agent') {
   def CONFIRM = env.TEARDOWN_CONFIRM ?: 'DRY-RUN'
@@ -20,13 +22,12 @@ node('cflt-agent') {
   echo "CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
         checkout scm
       }
-
 
       stage('Rakit envfile') {
         sh '''
@@ -38,12 +39,11 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
           { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
           NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
-          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
-          echo "Envfile build dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
+          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13."; exit 1; }
+          echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
 
@@ -70,306 +70,336 @@ set +x
         '''
       }
 
-
       stage('Pre-flight') {
-          sh '''
+        sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-              set -e
-              . "${ENVFILE}"
-              case "${NAMESPACE}" in confluent-*) : ;; *)
-                  echo "GAGAL: NAMESPACE=${NAMESPACE} tidak diawali confluent-"; exit 1 ;; esac
-              echo "NAMESPACE=${NAMESPACE}"
-              echo "CFK_NAMESPACE=${CFK_NAMESPACE}"
-              echo "DOMAIN=${DOMAIN}"
-              if [ "${TEARDOWN_CONFIRM}" != "DRY-RUN" ] && [ "${TEARDOWN_CONFIRM}" != "DELETE" ]; then
-                  echo "GAGAL: CONFIRM harus DRY-RUN atau DELETE, dapat ${TEARDOWN_CONFIRM}"
-                  exit 1
-              fi
-              echo "CONFIRM=${TEARDOWN_CONFIRM}"
-          '''
+          set -euo pipefail
+          . "${ENVFILE}"
+          for T in kubectl helm jq curl openssl; do
+            command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL PREFLIGHT: tool ${T} tidak ada di PATH"; exit 1; }
+          done
+          echo "NAMESPACE=${NAMESPACE}"
+          echo "CFK_NAMESPACE=${CFK_NAMESPACE}"
+          echo "DOMAIN=${DOMAIN}"
+          case "${TEARDOWN_CONFIRM}" in
+            DRY-RUN|DELETE) ;;
+            *) echo "GAGAL: CONFIRM harus DRY-RUN atau DELETE, dapat ${TEARDOWN_CONFIRM}"; exit 1 ;;
+          esac
+          echo "CONFIRM=${TEARDOWN_CONFIRM}"
+        '''
       }
 
       stage('Snapshot awal (Section 0)') {
-          sh '''
+        sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-              . "${ENVFILE}"
-              echo "===== POD ====="
-              kubectl -n "${NAMESPACE}" get pods -o wide || true
-              echo "===== PVC ====="
-              kubectl -n "${NAMESPACE}" get pvc -o wide || true
-              echo "===== SECRET ====="
-              kubectl -n "${NAMESPACE}" get secret || true
-              echo "===== CR Confluent ====="
-              kubectl -n "${NAMESPACE}" get kafka,kraftcontroller,schemaregistry,connect,ksqldb,controlcenter,kafkarestclass,confluentrolebinding || true
-              echo "===== Helm release ====="
-              helm list -n "${NAMESPACE}" || true
-          '''
+          set -euo pipefail
+          . "${ENVFILE}"
+          echo "===== POD ====="
+          kubectl -n "${NAMESPACE}" get pods -o wide || true
+          echo "===== PVC ====="
+          kubectl -n "${NAMESPACE}" get pvc -o wide || true
+          echo "===== SECRET ====="
+          kubectl -n "${NAMESPACE}" get secret || true
+          echo "===== CR Confluent ====="
+          kubectl -n "${NAMESPACE}" get clusterlink,confluentrolebinding,connector,kafkatopic,schemaexporter,schema,kafkarestclass,usmagent,connect,controlcenter,kafkarestproxy,ksqldb,schemaregistry,kafka,kraftcontroller || true
+          echo "===== Helm release ====="
+          helm list -n "${CFK_NAMESPACE}" || true
+        '''
       }
 
       stage('Snapshot BEFORE (Section 1)') {
-          sh '''
+        sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-              . "${ENVFILE}"
-              echo "===== KAFKA + KRAFT ====="
-              kubectl -n "${NAMESPACE}" get kafka,kraftcontroller -o wide || true
-              echo "===== SVC ====="
-              kubectl -n "${NAMESPACE}" get svc || true
-          '''
+          set -euo pipefail
+          . "${ENVFILE}"
+          echo "===== KAFKA + KRAFT ====="
+          kubectl -n "${NAMESPACE}" get kafka,kraftcontroller -o wide || true
+          echo "===== SVC ====="
+          kubectl -n "${NAMESPACE}" get svc || true
+        '''
       }
 
       if (TEARDOWN_CONFIRM == 'DELETE') {
-          stage('Hapus RBAC aux (Section 2)') {
-              sh '''
+          stage('Hapus application resources (Section 2a)') {
+            sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  # Hapus objek ber-finalizer selagi controller (operator) masih hidup.
-                  # ConfluentRolebinding + KafkaRestClass dulu,
-                  # supaya tidak tertinggal Terminating setelah operator dilepas.
-                  echo "[DELETE] Menghapus ConfluentRoleBinding..."
-                  kubectl -n "${NAMESPACE}" delete confluentrolebinding --all --wait=true --timeout=120s || true
-                  echo "[DELETE] Menghapus KafkaRestClass..."
-                  kubectl -n "${NAMESPACE}" delete kafkarestclass --all --wait=true --timeout=120s || true
-                  echo "RBAC aux Confluent dihapus"
-              '''
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] Application resources Confluent (doc co-delete-deployment)..."
+              API=$(kubectl api-resources --api-group=platform.confluent.io --namespaced -o name 2>/dev/null || true)
+              [ -n "${API}" ] || { echo "GAGAL: CRD platform.confluent.io tidak terbaca dari cluster"; exit 1; }
+              for KIND in clusterlinks confluentrolebindings connectors kafkatopics schemaexporters schemas kafkarestclasses usmagents; do
+                if printf '%s\n' "${API}" | grep -qx "${KIND}.platform.confluent.io"; then
+                  kubectl -n "${NAMESPACE}" delete "${KIND}" --all --ignore-not-found --wait=true --timeout=180s
+                else
+                  echo "  (CRD ${KIND} tidak ada, skip)"
+                fi
+              done
+              echo "Application resources Confluent dihapus"
+            '''
           }
 
-          stage('Hapus komponen Confluent (Section 3)') {
-              sh '''
+          stage('Hapus komponen Confluent (Section 2b)') {
+            sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  echo "[DELETE] Menghapus Control Center..."
-                  kubectl -n "${NAMESPACE}" delete controlcenter/controlcenter --wait=true --timeout=180s || true
-                  echo "[DELETE] Menghapus ksqlDB..."
-                  kubectl -n "${NAMESPACE}" delete ksqldb/ksqldb --wait=true --timeout=180s || true
-                  echo "[DELETE] Menghapus Connect..."
-                  kubectl -n "${NAMESPACE}" delete connect/connect --wait=true --timeout=180s || true
-                  echo "[DELETE] Menghapus Schema Registry..."
-                  kubectl -n "${NAMESPACE}" delete schemaregistry/schemaregistry --wait=true --timeout=180s || true
-                  echo "[DELETE] Menghapus Kafka..."
-                  kubectl -n "${NAMESPACE}" delete kafka/kafka --wait=true --timeout=180s || true
-                  echo "[DELETE] Menghapus KRaft Controller..."
-                  kubectl -n "${NAMESPACE}" delete kraftcontroller/kraftcontroller --wait=true --timeout=180s || true
-                  echo "Semua CR Confluent dihapus"
-              '''
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] Komponen Confluent (Connect, ControlCenter, KafkaRestProxy, KsqlDB, SchemaRegistry)..."
+              for KIND in connect controlcenter kafkarestproxy ksqldb schemaregistry; do
+                kubectl -n "${NAMESPACE}" delete "${KIND}" --all --ignore-not-found --wait=true --timeout=240s
+              done
+              echo "[DELETE] Kafka..."
+              kubectl -n "${NAMESPACE}" delete kafka --all --ignore-not-found --wait=true --timeout=300s
+              echo "[DELETE] KRaft Controller..."
+              kubectl -n "${NAMESPACE}" delete kraftcontroller --all --ignore-not-found --wait=true --timeout=240s
+              echo "Komponen Confluent dihapus"
+            '''
           }
 
-          stage('Wait namespace clean (Section 4)') {
-              sh '''
+          stage('Wait namespace clean (Section 3)') {
+            sh '''
 set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              # Tunggu resource Confluent benar-benar hilang sebelum melepas operator.
+              # Tidak ada patch finalizer manual (Opsi A): kalau macet, build gagal.
+              MAX_WAIT=600
+              WAITED=0
+              LEFT=""
+              while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
+                RC=0
+                OUT=$(kubectl -n "${NAMESPACE}" get clusterlink,confluentrolebinding,connector,kafkatopic,schemaexporter,schema,kafkarestclass,usmagent,connect,controlcenter,kafkarestproxy,ksqldb,schemaregistry,kafka,kraftcontroller -o name 2>&1) || RC=$?
+                RC=${RC:-0}
+                if [ "${RC}" -ne 0 ] && ! printf '%s' "${OUT}" | grep -qE "No resources found|the server doesn't have a resource type|NotFound"; then
+                  echo "GAGAL: kubectl gagal memeriksa resource Confluent (rc=${RC}): ${OUT}"
+                  exit 1
+                fi
+                LEFT=$(printf '%s\n' "${OUT}" | grep -cE "platform\\.confluent\\.io/" || true)
+                if [ "${LEFT}" -eq 0 ]; then
+                  echo "Namespace clean: tidak ada resource Confluent tersisa"
+                  break
+                fi
+                echo "  sisa ${LEFT} resource, tunggu 10s..."
+                sleep 10
+                WAITED=$((WAITED + 10))
+              done
+              if [ "${LEFT}" -ne 0 ]; then
+                echo "GAGAL: ${LEFT} resource Confluent masih ada setelah ${MAX_WAIT}s."
+                echo "Daftar resource yang masih ada:"
+                kubectl -n "${NAMESPACE}" get clusterlink,confluentrolebinding,connector,kafkatopic,schemaexporter,schema,kafkarestclass,usmagent,connect,controlcenter,kafkarestproxy,ksqldb,schemaregistry,kafka,kraftcontroller -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp --ignore-not-found || true
+                echo "Finalizer macet: patch manual finalizer sesuai doc co-troubleshoot-known-issues, lalu ulang job."
+                exit 1
+              fi
+            '''
+          }
+
+          stage('Hapus secret Confluent (Section 4)') {
+            sh '''
 set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  # Tunggu resource Confluent benar-benar hilang sebelum melepas operator.
-                  # Tidak ada patch finalizer manual: kalau macet, build gagal dan perlu dicek.
-                  MAX_WAIT=300
-                  WAITED=0
-                  while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
-                      LEFT=$(kubectl -n "${NAMESPACE}" get kafka,kraftcontroller,schemaregistry,connect,ksqldb,controlcenter,kafkarestclass,confluentrolebinding -o name 2>/dev/null | wc -l)
-                      if [ "${LEFT}" -eq 0 ]; then
-                          echo "Namespace clean: tidak ada resource Confluent tersisa"
-                          break
-                      fi
-                      echo "  sisa ${LEFT} resource, tunggu 10s..."
-                      sleep 10
-                      WAITED=$((WAITED + 10))
-                  done
-                  kubectl -n "${NAMESPACE}" get kafka,kraftcontroller,schemaregistry,connect,ksqldb,controlcenter,kafkarestclass,confluentrolebinding 2>/dev/null || echo "  (bersih)"
-                  LEFT=$(kubectl -n "${NAMESPACE}" get kafka,kraftcontroller,schemaregistry,connect,ksqldb,controlcenter,kafkarestclass,confluentrolebinding -o name 2>/dev/null | wc -l)
-                  if [ "${LEFT}" -ne 0 ]; then
-                      echo "GAGAL: ${LEFT} resource Confluent masih ada setelah ${MAX_WAIT}s. Finalizer macet; periksa operator sebelum ulang."
-                      exit 1
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] Menghapus secret kredensial..."
+              kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
+                  credential c3-ldap mds-token local-registry confluent-license \
+                  credential-plain mds-client rest-credential rootca \
+                  plain-sr plain-connect plain-ksql plain-c3 \
+                  client-kafka client-sr client-connect client-ksql client-c3 \
+                  mds-client-kafka mds-client-sr mds-client-connect mds-client-ksql mds-client-c3
+              echo "[DELETE] Menghapus secret TLS..."
+              kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
+                  kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls \
+                  ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls \
+                  prometheus-client-tls alertmanager-client-tls traefik-tls
+              echo "Secret Confluent dihapus"
+            '''
+          }
+
+          stage('Hapus operator CFK (Section 5)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              if helm list -n "${CFK_NAMESPACE}" -q 2>/dev/null | grep -qx cfk-operator; then
+                echo "[DELETE] Menguninstall operator CFK dari namespace ${CFK_NAMESPACE}..."
+                helm uninstall cfk-operator -n "${CFK_NAMESPACE}" --wait --timeout 300s
+              else
+                echo "[DELETE] Release cfk-operator tidak ada di ${CFK_NAMESPACE}, skip"
+              fi
+              if helm list -n "${CFK_NAMESPACE}" -q 2>/dev/null | grep -qx cfk-operator; then
+                echo "GAGAL: release cfk-operator masih ada"; exit 1
+              fi
+              echo "Operator CFK dihapus"
+            '''
+          }
+
+          stage('Hapus PVC Confluent (Section 6)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] PVC sebelum dihapus:"
+              kubectl -n "${NAMESPACE}" get pvc -o wide --ignore-not-found || true
+              echo "[DELETE] Menghapus PVC Confluent..."
+              for P in $(kubectl -n "${NAMESPACE}" get pvc -o name 2>/dev/null || true); do
+                echo "  Hapus ${P}..."
+                kubectl -n "${NAMESPACE}" delete "${P}" --wait=false
+              done
+              echo "PVC Confluent dihapus"
+            '''
+          }
+
+          stage('Hapus namespace Confluent (Section 7)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] Menghapus namespace ${NAMESPACE}..."
+              kubectl delete ns "${NAMESPACE}" --wait=false
+              MAX_WAIT=600
+              WAITED=0
+              GONE=0
+              while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
+                set +e
+                OUT=$(kubectl get ns "${NAMESPACE}" -o name 2>&1)
+                RC=$?
+                set -e
+                if [ "${RC}" -ne 0 ]; then
+                  if printf '%s' "${OUT}" | grep -q "NotFound"; then
+                    echo "Namespace ${NAMESPACE} sudah hilang"
+                    GONE=1
+                    break
                   fi
-              '''
+                  echo "GAGAL: kubectl gagal memeriksa namespace (rc=${RC}): ${OUT}"
+                  exit 1
+                fi
+                echo "  namespace ${NAMESPACE} masih Terminating, tunggu 10s..."
+                sleep 10
+                WAITED=$((WAITED + 10))
+              done
+              if [ "${GONE}" -ne 1 ]; then
+                echo "GAGAL: namespace ${NAMESPACE} masih ada setelah ${MAX_WAIT}s."
+                kubectl get namespace "${NAMESPACE}" -o jsonpath='{.status.conditions}{"\\n"}' || true
+                echo "Cek finalizer resource yang tersisa di namespace sebelum menunggu lebih lama."
+                exit 1
+              fi
+              # Bila operator dipasang di namespace terpisah, bersihkan juga.
+              if [ -n "${CFK_NAMESPACE}" ] && [ "${CFK_NAMESPACE}" != "${NAMESPACE}" ]; then
+                echo "[DELETE] Namespace operator ${CFK_NAMESPACE} terpisah: hapus..."
+                if helm list -n "${CFK_NAMESPACE}" -q 2>/dev/null | grep -qx cfk-operator; then
+                  helm uninstall cfk-operator -n "${CFK_NAMESPACE}" --wait --timeout 300s
+                fi
+                if kubectl get ns "${CFK_NAMESPACE}" -o name >/dev/null 2>&1; then
+                  kubectl delete ns "${CFK_NAMESPACE}" --wait=true --timeout=300s
+                else
+                  echo "  namespace ${CFK_NAMESPACE} sudah tidak ada"
+                fi
+              fi
+              echo "Namespace Confluent dihapus"
+            '''
           }
 
-          stage('Hapus secret Confluent (Section 5)') {
-              sh '''
+          stage('Hapus PV Released (Section 8)') {
+            sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  echo "[DELETE] Menghapus secret kredensial..."
-                  kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
-                      credential c3-ldap mds-token local-registry confluent-license \
-                      credential-plain mds-client rest-credential rootca \
-                      plain-sr plain-connect plain-ksql plain-c3 \
-                      client-kafka client-sr client-connect client-ksql client-c3 \
-                      mds-client-kafka mds-client-sr mds-client-connect mds-client-ksql mds-client-c3 || true
-                  echo "[DELETE] Menghapus secret TLS..."
-                  kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
-                      kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls \
-                      ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls \
-                      prometheus-client-tls alertmanager-client-tls traefik-tls || true
-                  echo "Secret Confluent dihapus"
-              '''
-          }
-
-          stage('Hapus operator CFK (Section 6)') {
-              sh '''
-set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  echo "[DELETE] Menguninstall operator CFK dari namespace ${CFK_NAMESPACE}..."
-                  helm uninstall cfk-operator -n "${CFK_NAMESPACE}" || true
-                  echo "Operator CFK dihapus"
-              '''
-          }
-
-          stage('Hapus PVC Confluent (Section 7)') {
-              sh '''
-set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  echo "[DELETE] PVC sebelum dihapus:"
-                  kubectl -n "${NAMESPACE}" get pvc -o wide || true
-                  echo "[DELETE] Menghapus PVC Confluent..."
-                  for p in $(kubectl -n "${NAMESPACE}" get pvc -o name 2>/dev/null); do
-                      echo "  Hapus ${p}..."
-                      kubectl -n "${NAMESPACE}" delete "${p}" --wait=false || true
-                  done
-                  echo "[DELETE] PV setelah PVC dihapus:"
-                  kubectl get pv -o wide | grep "${NAMESPACE}" || echo "  (tidak ada PV masih terkait)"
-                  echo "PVC Confluent dihapus"
-              '''
-          }
-
-          stage('Hapus namespace Confluent (Section 8)') {
-              sh '''
-set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  echo "[DELETE] Menghapus namespace ${NAMESPACE}..."
-                  kubectl delete ns "${NAMESPACE}" --wait=false || true
-                  MAX_WAIT=600
-                  WAITED=0
-                  while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
-                      if ! kubectl get ns "${NAMESPACE}" >/dev/null 2>&1; then
-                          echo "Namespace ${NAMESPACE} sudah hilang"
-                          break
-                      fi
-                      echo "  namespace ${NAMESPACE} masih Terminating, tunggu 10s..."
-                      sleep 10
-                      WAITED=$((WAITED + 10))
-                  done
-                  if kubectl get ns "${NAMESPACE}" >/dev/null 2>&1; then
-                      echo "GAGAL: namespace ${NAMESPACE} masih Terminating setelah ${MAX_WAIT}s."
-                      kubectl get namespace "${NAMESPACE}" -o jsonpath='{.status.conditions}{"\\n"}' || true
-                      exit 1
-                  fi
-                  # Bila operator dipasang di namespace terpisah, bersihkan juga.
-                  if [ -n "${CFK_NAMESPACE}" ] && [ "${CFK_NAMESPACE}" != "${NAMESPACE}" ]; then
-                      echo "[DELETE] Namespace operator ${CFK_NAMESPACE} terpisah: hapus..."
-                      helm uninstall cfk-operator -n "${CFK_NAMESPACE}" 2>/dev/null || true
-                      kubectl delete ns "${CFK_NAMESPACE}" --wait=true --timeout=300s || true
-                  fi
-                  echo "Namespace Confluent dihapus"
-              '''
-          }
-
-          stage('Hapus PV Released (Section 8b)') {
-              sh '''
-set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-                  . "${ENVFILE}"
-                  PVS=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NAMESPACE}" '$2==ns {print $1}')
-                  if [ -z "${PVS}" ]; then
-                      echo "Tidak ada PV Released milik ${NAMESPACE}"
-                  else
-                      for PV in ${PVS}; do
-                          kubectl delete pv "${PV}" --wait=false
-                      done
-                      echo "PV Released dihapus: ${PVS}"
-                  fi
-                  kubectl get pv -o custom-columns=NAME:.metadata.name,PHASE:.status.phase,NS:.spec.claimRef.namespace | grep -E "Released|${NAMESPACE}" || echo "PV bersih"
-              '''
+              set -euo pipefail
+              . "${ENVFILE}"
+              PVS=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NAMESPACE}" '$2==ns {print $1}')
+              if [ -z "${PVS}" ]; then
+                echo "Tidak ada PV Released milik ${NAMESPACE}"
+              else
+                echo "Menghapus PV Released: ${PVS}"
+                for PV in ${PVS}; do kubectl delete pv "${PV}" --ignore-not-found; done
+              fi
+              MAX_WAIT=300
+              WAITED=0
+              while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
+                N=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NAMESPACE}" '$2==ns' | wc -l)
+                [ "${N}" -eq 0 ] && break
+                sleep 10
+                WAITED=$((WAITED + 10))
+              done
+              N=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NAMESPACE}" '$2==ns' | wc -l)
+              [ "${N}" -eq 0 ] || { echo "GAGAL: ${N} PV milik ${NAMESPACE} masih Released"; kubectl get pv; exit 1; }
+              echo "PV bersih"
+            '''
           }
       } else {
-          echo "Mode DRY-RUN: tidak ada penghapusan resource. Hanya snapshot yang dicatat."
+          echo "MODE DRY-RUN: tidak ada resource dihapus."
       }
 
       stage('Snapshot AFTER (Section 9)') {
-          sh '''
+        sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-              . "${ENVFILE}" 2>/dev/null || true
-              NS="${NAMESPACE:-confluent-permata}"
-              echo "===== Namespace target ====="
-              kubectl get ns | grep -E "${NS}|traefik|jenkins|local-path-storage" || echo "  (kosong)"
-              echo "===== PVC target ====="
-              kubectl get pvc -A -o wide | grep -E "${NS}|jenkins" || echo "  (kosong)"
-              echo "===== Helm release target ====="
-              helm list -n "${NS}" 2>/dev/null || echo "  (namespace tidak ada atau kosong)"
-              echo "===== Verifikasi selesai ====="
-          '''
+          set -euo pipefail
+          . "${ENVFILE}"
+          echo "===== Namespace target ====="
+          set +e
+          OUT=$(kubectl get ns "${NAMESPACE}" -o name 2>&1)
+          RC=$?
+          set -e
+          if [ "${RC}" -eq 0 ]; then
+            echo "  ${OUT} (masih ada)"
+          elif printf '%s' "${OUT}" | grep -q "NotFound"; then
+            echo "  (namespace tidak ada)"
+          else
+            echo "GAGAL: kubectl gagal memeriksa namespace: ${OUT}"
+            exit 1
+          fi
+          echo "===== PVC target ====="
+          kubectl get pvc -A 2>/dev/null | grep "${NAMESPACE}" || echo "  (kosong)"
+          echo "===== Helm release target ====="
+          helm list -n "${CFK_NAMESPACE}" 2>/dev/null || echo "  (namespace tidak ada atau kosong)"
+          echo "===== Verifikasi selesai ====="
+        '''
       }
 
       stage('Ringkasan akhir (Section 10)') {
-          sh '''
+        sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
-              . "${ENVFILE}" 2>/dev/null || true
-              NS="${NAMESPACE:-confluent-permata}"
-              echo "===== Ringkasan ====="
-              echo "CONFIRM=${TEARDOWN_CONFIRM}"
-              echo "Namespace ${NS} masih ada: $(kubectl get ns ${NS} 2>/dev/null && echo YA || echo TIDAK)"
-              echo "PVC Confluent tersisa:"
-              kubectl -n "${NS}" get pvc 2>/dev/null || echo "  (namespace tidak ditemukan)"
-              if [ "${TEARDOWN_CONFIRM}" = "DELETE" ]; then
-                  if kubectl get ns "${NS}" >/dev/null 2>&1; then
-                      echo "GAGAL: teardown belum bersih, namespace ${NS} masih ada."
-                      exit 1
-                  fi
-                  RELEASED=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NS}" '$2==ns' | wc -l)
-                  if [ "${RELEASED}" -ne 0 ]; then
-                      echo "GAGAL: ${RELEASED} PV milik ${NS} masih Released."
-                      kubectl get pv | grep Released || true
-                      exit 1
-                  fi
-                  echo "VERIFIKASI BERSIH: namespace, PVC, dan PV tidak tersisa."
-              else
-                  echo "MODE DRY-RUN: gate kebersihan dilewati."
-              fi
-          '''
+          set -euo pipefail
+          . "${ENVFILE}"
+          NS="${NAMESPACE}"
+          echo "===== Ringkasan ====="
+          echo "CONFIRM=${TEARDOWN_CONFIRM}"
+          if [ "${TEARDOWN_CONFIRM}" = "DELETE" ]; then
+            # Gate: kubectl wajib berfungsi. Error selain NotFound = build gagal.
+            set +e
+            OUT=$(kubectl get ns "${NS}" -o name 2>&1)
+            RC=$?
+            set -e
+            if [ "${RC}" -eq 0 ]; then
+              echo "Namespace ${NS} masih ada: YA"
+              echo "GAGAL: teardown belum bersih, namespace ${NS} masih ada."
+              exit 1
+            fi
+            if ! printf '%s' "${OUT}" | grep -q "NotFound"; then
+              echo "GAGAL: kubectl gagal memverifikasi namespace: ${OUT}"
+              exit 1
+            fi
+            echo "Namespace ${NS} masih ada: TIDAK"
+            RELEASED=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NS}" '$2==ns' | wc -l)
+            if [ "${RELEASED}" -ne 0 ]; then
+              echo "GAGAL: ${RELEASED} PV milik ${NS} masih Released."
+              kubectl get pv | grep Released || true
+              exit 1
+            fi
+            if helm list -n "${CFK_NAMESPACE}" -q 2>/dev/null | grep -qx cfk-operator; then
+              echo "GAGAL: release cfk-operator masih terpasang di ${CFK_NAMESPACE}."
+              exit 1
+            fi
+            echo "VERIFIKASI BERSIH: namespace, PVC, dan PV tidak tersisa."
+          else
+            echo "MODE DRY-RUN: gate kebersihan dilewati."
+          fi
+        '''
       }
   } catch (err) {
       echo "===== Gagal: kumpulkan log ====="
       sh '''
 set +x
-set +x
-          # Jangan cetak kredensial dari .env.permata ke console.
-          set +x
           . "${ENVFILE}" 2>/dev/null || true
           NS="${NAMESPACE:-confluent-permata}"
-          kubectl -n "${NS}" get events --sort-by=.lastTimestamp | tail -n 20 || true
+          kubectl -n "${NS}" get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 20 || true
       '''
       throw err
   } finally {

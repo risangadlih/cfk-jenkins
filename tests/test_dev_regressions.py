@@ -128,6 +128,28 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("helm uninstall", mt)
         self.assertIn("VERIFIKASI TEARDOWN MONITORING DEV SELESAI.", mt)
 
+    def test_teardown_confluent_tidak_palsu_sukses(self):
+        tea = (ROOT / "jenkins/Jenkinsfile-confluent-dev-teardown").read_text()
+        self.assertIn("PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", tea)
+        self.assertIn("LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", tea)
+        self.assertIn("set -euo pipefail", tea)
+        self.assertIn("command -v \"${T}\"", tea)
+        # Delete tidak boleh ditelan || true
+        for line in tea.splitlines():
+            if "delete " in line and "|| true" in line:
+                self.fail(f"delete ditelan: {line.strip()}")
+        # Verifikasi namespace tidak boleh menganggap kubectl gagal sebagai hilang
+        self.assertIn("NotFound", tea)
+        # Cakupan application resources doc co-delete-deployment
+        for kind in ("clusterlinks", "confluentrolebindings", "connectors", "kafkatopics",
+                     "schemaexporters", "schemas", "kafkarestclasses", "usmagents"):
+            self.assertIn(kind, tea, kind)
+        self.assertIn("patch manual finalizer", tea)
+        # Teardown lain juga wajib PATH tool
+        for name in ("Jenkinsfile-traefik-dev-teardown", "Jenkinsfile-confluent-dev-monitoring-teardown"):
+            t = (ROOT / "jenkins" / name).read_text()
+            self.assertIn("assets/tools/bin", t, name)
+
     def test_runbook_job_table(self):
         t = RUNBOOK.read_text()
         for job in ("traefik-dev-deploy", "traefik-dev-teardown",
@@ -243,7 +265,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("infra-permata", sync)
         self.assertIn("FUNCTIONAL_CONFIRM", t)
         self.assertIn("MONITORING_TEARDOWN_CONFIRM", t)
-        self.assertIn("confluentrolebinding", (ROOT / "tests/functional-test.sh").read_text())
+        self.assertNotIn("confluentrolebinding", (ROOT / "tests/functional-test.sh").read_text())
+        self.assertIn("get confluentrolebinding", (ROOT / "tests/run-functional-test.sh").read_text())
         self.assertNotIn("confluent-permata.svc", (ROOT / "tests/functional-test.sh").read_text())
         self.assertNotRegex(t, r"(?m)^\s*ssh\s")
         self.assertIn("Langkah:", t)

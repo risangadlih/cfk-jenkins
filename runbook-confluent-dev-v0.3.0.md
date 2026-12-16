@@ -449,12 +449,17 @@ Referensi:
 ## 7.1 Teardown Confluent
 
 1. Buka job `confluent-dev-teardown`.
-2. Klik **Build with Parameters**, isi `TEARDOWN_CONFIRM` = `DELETE`.
-3. Klik **Build**, tunggu status `Success`.
-4. Buka **Console Output**, cek baris `VERIFIKASI BERSIH`.
+2. Klik **Build with Parameters**, isi `TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
+3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus.`
+4. Ulangi dengan `TEARDOWN_CONFIRM` = `DELETE`, klik **Build**, tunggu status `Success`.
+5. Buka **Console Output**, cek urutan Section 2a sampai 10.
 
 Ekspektasi:
-- CR Confluent, PVC, dan PV di namespace dev tidak tersisa; status build `Success`.
+- Section 2a menghapus application resources sesuai doc `co-delete-deployment` (ClusterLink, ConfluentRolebinding, Connector, KafkaTopic, SchemaExporter, Schema, KafkaRestClass, USMAgent), lalu Section 2b komponen, Kafka, dan KRaftController.
+- Section 3 mencetak `Namespace clean: tidak ada resource Confluent tersisa`; bila ada sisa, build gagal dan mencetak daftar resource untuk patch finalizer manual (Opsi A).
+- Section 5 mencetak `Operator CFK dihapus`; Section 7 mencetak `Namespace <ns> sudah hilang`.
+- Section 10 mencetak `VERIFIKASI BERSIH: namespace, PVC, dan PV tidak tersisa` dan `Namespace <ns> masih ada: TIDAK`.
+- Gate Section 10 gagal bila kubectl tidak berfungsi; tidak pernah mencetak `VERIFIKASI BERSIH` tanpa bukti `NotFound`.
 
 ## 7.2 Teardown monitoring dev
 
