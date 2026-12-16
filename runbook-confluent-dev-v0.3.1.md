@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.3.0
+# Runbook Confluent Dev: v0.3.1
 
 # Section 0 Persiapan
 
