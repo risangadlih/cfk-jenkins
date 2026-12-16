@@ -425,7 +425,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("delete-functional-test.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
         self.assertIn("DROP STREAM IF EXISTS FTEST_ORDERS DELETE TOPIC", (ROOT / "tests/delete-functional-test.sh").read_text())
         self.assertIn("ftest-datagen", (ROOT / "tests/delete-functional-test.sh").read_text())
-        self.assertIn("ftest-value?permanent=true", (ROOT / "tests/delete-functional-test.sh").read_text())
+        dt = (ROOT / "tests/delete-functional-test.sh").read_text()
+        self.assertIn("ftest-value?permanent=true", dt)
+        self.assertIn('DELETE "${SR}/subjects/ftest-value"', dt)
+        self.assertNotIn('"${SR}/subjects/ftest-value" || true', dt.replace('"${SR}/subjects/ftest-value/versions" || true', ''))
+        self.assertIn("ftest-value/versions", dt)
         self.assertIn("if (CONFIRM == 'RUN')", func)
         self.assertIn("if [ \"${FUNCTIONAL_CONFIRM}\" = \"RUN\" ]", func)
         # Manifest dari template tracked, bukan crds/test-client.yaml yang gitignored.

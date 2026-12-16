@@ -82,6 +82,13 @@ done
 [ "${GONE}" -eq 1 ] && ok "topik ftest-orders hilang" || bad "topik ftest-orders masih ada"
 
 echo "================ DELETE SR: subject ftest-value ================"
+# SR mewajibkan soft delete dulu sebelum permanent delete.
+CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
+  -X DELETE "${SR}/subjects/ftest-value" || true)
+case "${CODE}" in
+  200|404) ok "SR DELETE subject ftest-value soft (HTTP ${CODE})" ;;
+  *) bad "SR DELETE subject ftest-value soft (HTTP ${CODE})" ;;
+esac
 CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
   -X DELETE "${SR}/subjects/ftest-value?permanent=true" || true)
 case "${CODE}" in
@@ -89,7 +96,7 @@ case "${CODE}" in
   *) bad "SR DELETE subject ftest-value permanent (HTTP ${CODE})" ;;
 esac
 CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
-  "${SR}/subjects/ftest-value" || true)
+  "${SR}/subjects/ftest-value/versions" || true)
 [ "${CODE}" = "404" ] && ok "subject ftest-value hilang" || bad "subject ftest-value masih ada (HTTP ${CODE})"
 LIST=$(${CURL} -H "Authorization: Bearer $T_SR" "${SR}/subjects?deleted=true" || true)
 echo "$LIST" | grep -q '"ftest-value"' && bad "daftar subject (deleted=true) masih memuat ftest-value" \
