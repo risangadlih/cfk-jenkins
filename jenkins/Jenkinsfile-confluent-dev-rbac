@@ -4,12 +4,13 @@
 // Prerequisite:
 //   - Agent image standar jenkins/inbound-agent + tool statis di PVC (Jalur B)
 //   - Job confluent-dev-deploy sudah SUCCESS sampai stage Kafka + KRaft
-// Parameter RBAC_CONFIRM: DRY-RUN (default) = dry-run server; APPLY = terapkan.
+// Parameter RBAC_CONFIRM: DRY-RUN (default) = dry-run server; APPLY = terapkan;
+// DELETE = hapus 9 rolebinding ftest saja (internal dan KafkaRestClass tetap).
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
   def CONFIRM = env.RBAC_CONFIRM ?: 'DRY-RUN'
-  if (!(CONFIRM in ['DRY-RUN', 'APPLY'])) { error("RBAC_CONFIRM harus DRY-RUN atau APPLY, dapat: ${CONFIRM}") }
+  if (!(CONFIRM in ['DRY-RUN', 'APPLY', 'DELETE'])) { error("RBAC_CONFIRM harus DRY-RUN, APPLY, atau DELETE, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
   def CERT_DIR = "${WORKSPACE}/certs"
@@ -72,6 +73,10 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
+          if [ "${RBAC_CONFIRM}" = "DELETE" ]; then
+            bash "${REPO_DIR}/scripts/delete-rolebindings-ftest.sh"
+            exit 0
+          fi
           export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"
           [ -n "${KAFKA_CLUSTER_ID}" ] || { echo "GAGAL: KAFKA_CLUSTER_ID kosong, Kafka belum Ready"; exit 1; }
           echo "KAFKA_CLUSTER_ID=${KAFKA_CLUSTER_ID}"

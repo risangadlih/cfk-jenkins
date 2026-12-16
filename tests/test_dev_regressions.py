@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.6.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.5.0.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.4.6.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.4.6", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.5.0.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.5.0", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.6.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.5.0.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -410,6 +410,34 @@ class DevRegressionTests(unittest.TestCase):
         tea = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
         self.assertIn("DEV-BERSIH", tea)
         self.assertIn("PV-DEV-BERSIH", tea)
+
+    def test_functional_dry_run_dan_rbac_delete(self):
+        func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
+        self.assertIn("def CONFIRM = env.FUNCTIONAL_CONFIRM ?: 'DRY-RUN'", func)
+        self.assertIn("CONFIRM in ['DRY-RUN', 'RUN']", func)
+        self.assertIn('"FUNCTIONAL_CONFIRM=${CONFIRM}"', func)
+        self.assertIn("Pre-flight DRY-RUN OK", func)
+        self.assertIn("MODE DRY-RUN: functional suite dilewati", func)
+        self.assertIn("if (CONFIRM == 'RUN')", func)
+        self.assertIn("if [ \"${FUNCTIONAL_CONFIRM}\" = \"RUN\" ]", func)
+        rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
+        self.assertIn("CONFIRM in ['DRY-RUN', 'APPLY', 'DELETE']", rb)
+        self.assertIn("delete-rolebindings-ftest.sh", rb)
+        self.assertIn('[ "${RBAC_CONFIRM}" = "DELETE" ]', rb)
+        script = (ROOT / "scripts/delete-rolebindings-ftest.sh").read_text()
+        for n in ("sr-ftest-devwrite-subject", "sr-ftest-devread-subject",
+                  "connect-ftest-resourceowner", "connect-ftest-devmanage",
+                  "connect-ftest-devwrite", "connect-ftest-devread",
+                  "ksql-ftest-devmanage", "ksql-ftest-devwrite", "ksql-ftest-devread"):
+            self.assertIn(n, script)
+        self.assertNotIn("kafkarestclass default \"", script.replace("get kafkarestclass default", ""))
+        self.assertNotIn("delete confluentrolebinding \"${N}\"", script.split("for N in \"${FTEST[@]}\"")[0])
+        self.assertIn("RBAC DELETE OK", script)
+        rb_runbook = RUNBOOK.read_text()
+        self.assertIn("`DRY-RUN`, `APPLY`, `DELETE`", rb_runbook)
+        self.assertIn("`DRY-RUN`, `RUN`", rb_runbook)
+        self.assertIn("RBAC DELETE OK", rb_runbook)
+        self.assertIn("Pre-flight DRY-RUN OK", rb_runbook)
 
     def test_template_sesuai_definisi(self):
         # Definisi template: kerangka dengan variabel, tanpa komentar, tanpa nilai lab.

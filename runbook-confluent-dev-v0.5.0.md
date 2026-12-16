@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.6
+# Runbook Confluent Dev: v0.5.0
 
 # Section 0 Persiapan
 
@@ -242,9 +242,9 @@ Referensi:
 | `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM`, `K8S_MATRIX` | `PLAN`/`APPLY`, `STRICT`/`ALLOW-LAB` |
 | `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
-| `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY` |
+| `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY`, `DELETE` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
-| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `RUN` |
+| `confluent-dev-functional-testing` | `jenkins/Jenkinsfile-confluent-dev-functional-testing` | `FUNCTIONAL_CONFIRM` | `DRY-RUN`, `RUN` |
 | `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
 | `confluent-dev-monitoring-deploy` | `jenkins/Jenkinsfile-confluent-dev-monitoring-deploy` | `MONITORING_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-monitoring-teardown` | `jenkins/Jenkinsfile-confluent-dev-monitoring-teardown` | `MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -389,9 +389,13 @@ Ekspektasi:
 3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
 4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
 5. Cek baris `RBAC OK: semua rolebinding CREATED`.
+6. Untuk menghapus hanya 9 binding uji fungsional (`-ftest-`), ulangi dengan `RBAC_CONFIRM` = `DELETE`; cek baris `RBAC DELETE OK: 9 ftest dihapus, internal tetap`.
+7. Setelah `DELETE`, functional suite `RUN` gagal sampai `APPLY` dijalankan lagi. Urutan: `APPLY` -> functional `RUN` -> `DELETE` bila ingin binding ftest bersih.
 
 Ekspektasi:
-- Job `Success`; `KAFKA_CLUSTER_ID` tercetak; semua rolebinding CREATED.
+- Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
+- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; semua rolebinding CREATED.
+- Mode `DELETE`: 9 binding `ftest` dihapus; binding internal/operator (16 template + 9 `internal-*`) dan `KafkaRestClass default` tidak tersentuh.
 
 ## 4.3 Gate CR ready
 
@@ -432,14 +436,17 @@ Referensi:
 ## 6.1 Jalankan functional testing
 
 1. Buka job `confluent-dev-functional-testing`.
-2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `RUN`.
-3. Klik **Build**, buka **Console Output**.
-4. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
-5. Cek baris `RBAC rolebinding CREATED`.
-6. Cek baris `STATUS-RESOURCE-OK`.
+2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `DRY-RUN` (default), klik **Build**.
+3. Cek baris `Pre-flight DRY-RUN OK`, `MODE DRY-RUN: functional suite dilewati`, dan `STATUS-RESOURCE-OK`; pod `test-client` tidak dibuat dan suite tidak dijalankan.
+4. Ulangi dengan `FUNCTIONAL_CONFIRM` = `RUN`.
+5. Klik **Build**, buka **Console Output**.
+6. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
+7. Cek baris `RBAC rolebinding CREATED`.
+8. Cek baris `STATUS-RESOURCE-OK`.
 
 Ekspektasi:
-- `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
+- `DRY-RUN`: hanya cek read-only (`URL UI`, `RBAC dan C3`, `Status resource`) dan validasi server manifest `test-client`; tidak membuat pod, tidak port-forward, tidak exec, tidak menjalankan `run-functional-test.sh`.
+- `RUN`: `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
 
 # Section 7 Teardown Dev
 
