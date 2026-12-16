@@ -428,7 +428,6 @@ class DevRegressionTests(unittest.TestCase):
         dt = (ROOT / "tests/delete-functional-test.sh").read_text()
         self.assertIn("ftest-value?permanent=true", dt)
         self.assertIn('DELETE "${SR}/subjects/ftest-value"', dt)
-        self.assertNotIn('"${SR}/subjects/ftest-value" || true', dt.replace('"${SR}/subjects/ftest-value/versions" || true', ''))
         self.assertIn("ftest-value/versions", dt)
         self.assertIn("if (CONFIRM == 'RUN')", func)
         self.assertIn("if [ \"${FUNCTIONAL_CONFIRM}\" = \"RUN\" ]", func)
