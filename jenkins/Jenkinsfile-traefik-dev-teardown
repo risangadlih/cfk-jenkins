@@ -1,8 +1,8 @@
 // Jenkinsfile-traefik-dev-teardown
 // Parameter TRAEFIK_TEARDOWN_CONFIRM: DRY-RUN (default) | DELETE.
-// Parameter TEARDOWN_NS: opsional; bila kosong fallback ke TRAEFIK_NAMESPACE
-// di env dev. Isi hanya untuk override target namespace.
-// DELETE: helm uninstall release di TEARDOWN_NS target, hapus namespace, gate kubectl.
+// Target namespace TEARDOWN_NS opsional; kosong fallback ke TRAEFIK_NAMESPACE
+// di env dev. Tidak ada parameter job TEARDOWN_NS.
+// DELETE: helm uninstall release di namespace target, hapus namespace, gate kubectl.
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -14,7 +14,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "TRAEFIK_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "TEARDOWN_NS=${env.TEARDOWN_NS ?: ''}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()

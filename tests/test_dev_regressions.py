@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.2.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.4.3.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,8 +34,8 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.4.2.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.4.2", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.4.3.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.4.3", t)
 
     def test_pki_files_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.2.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.4.3.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -143,9 +143,8 @@ class DevRegressionTests(unittest.TestCase):
 
     def test_traefik_teardown_target_fallback(self):
         t = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
-        self.assertIn("TEARDOWN_NS", t)
         self.assertIn("set -euo pipefail", t)
-        self.assertIn("TEARDOWN_NS=${env.TEARDOWN_NS ?: ''}", t)
+        self.assertNotIn("TEARDOWN_NS=${env.TEARDOWN_NS", t)
         self.assertIn('NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"', t)
         self.assertIn("TEARDOWN_NS kosong dan TRAEFIK_NAMESPACE kosong", t)
         self.assertIn("biarkan `TEARDOWN_NS` kosong", RUNBOOK.read_text())

@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.4.2
+# Runbook Confluent Dev: v0.4.3
 
 # Section 0 Persiapan
 
@@ -240,7 +240,7 @@ Referensi:
 | Job | Script Path | Parameter | Nilai |
 |---|---|---|---|
 | `traefik-dev-deploy` | `jenkins/Jenkinsfile-traefik-dev-deploy` | `TRAEFIK_CONFIRM`, `K8S_MATRIX` | `PLAN`/`APPLY`, `STRICT`/`ALLOW-LAB` |
-| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM`, `TEARDOWN_NS` (opsional) | `DRY-RUN`/`DELETE`, kosong = `TRAEFIK_NAMESPACE` |
+| `traefik-dev-teardown` | `jenkins/Jenkinsfile-traefik-dev-teardown` | `TRAEFIK_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
 | `confluent-dev-deploy` | `jenkins/Jenkinsfile-confluent-dev-deploy` | `DEPLOY_CONFIRM` | `PLAN`, `APPLY` |
 | `confluent-dev-rbac` | `jenkins/Jenkinsfile-confluent-dev-rbac` | `RBAC_CONFIRM` | `DRY-RUN`, `APPLY` |
 | `confluent-dev-teardown` | `jenkins/Jenkinsfile-confluent-dev-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE` |
@@ -256,7 +256,7 @@ Ekspektasi:
 
 1. Buka dashboard Jenkins.
 2. Pastikan sembilan job dev tampil dengan nama sesuai tabel 0.8.
-3. Buka tiap job, pastikan parameter String `SECRETS_ID` dan `PROJECT_DIR`, parameter Choice sesuai tabel; `traefik-dev-deploy` punya dua Choice (`TRAEFIK_CONFIRM`, `K8S_MATRIX`). `traefik-dev-teardown` punya String opsional `TEARDOWN_NS`; kosong berarti memakai `TRAEFIK_NAMESPACE` di env dev.
+3. Buka tiap job, pastikan parameter String `SECRETS_ID` dan `PROJECT_DIR`, parameter Choice sesuai tabel. `traefik-dev-deploy` punya dua Choice: `TRAEFIK_CONFIRM` dan `K8S_MATRIX`.
 
 Ekspektasi:
 - Sembilan job tampil dan parameter sesuai.
@@ -482,7 +482,7 @@ Ekspektasi:
 
 Ekspektasi:
 - Namespace target hilang; Traefik platform di `traefik` tetap ada.
-- Target memakai `${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}`; `TEARDOWN_NS` kosong otomatis memakai `TRAEFIK_NAMESPACE` di `env/.env.dev.template`; isi `TEARDOWN_NS` hanya untuk override namespace target.
+- Target memakai `TRAEFIK_NAMESPACE` di `env/.env.dev.template` (`NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"`); tidak ada parameter job `TEARDOWN_NS`.
 
 Langkah:
 
