@@ -5,7 +5,7 @@
 //   - Agent image standar jenkins/inbound-agent + tool statis di PVC (Jalur B)
 //   - Job confluent-dev-deploy sudah SUCCESS sampai stage Kafka + KRaft
 // Parameter RBAC_CONFIRM: DRY-RUN (default) = dry-run server; APPLY = terapkan;
-// DELETE = hapus semua rolebinding non internal-* (binding internal-* tetap).
+// DELETE = hapus 15 rolebinding terkelola; binding internal-* dan uji fungsional tetap.
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -13,11 +13,10 @@ node('cflt-agent') {
   if (!(CONFIRM in ['DRY-RUN', 'APPLY', 'DELETE'])) { error("RBAC_CONFIRM harus DRY-RUN, APPLY, atau DELETE, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
-  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "RBAC_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["RBAC_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["RBAC_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()

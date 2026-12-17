@@ -7,6 +7,7 @@ metadata:
     app: test-client
 spec:
   restartPolicy: Never
+  automountServiceAccountToken: false
   imagePullSecrets:
     - name: local-registry
   securityContext:
@@ -30,10 +31,13 @@ spec:
         capabilities:
           drop: ["ALL"]
       volumeMounts:
-        - name: client-tls
+        - name: client-ca
           mountPath: /certs
           readOnly: true
   volumes:
-    - name: client-tls
+    - name: client-ca
       secret:
         secretName: controlcenter-tls
+        items:
+          - key: cacerts.pem
+            path: cacerts.pem

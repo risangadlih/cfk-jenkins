@@ -11,7 +11,6 @@ node('cflt-agent') {
   timeout(time: 45, unit: 'MINUTES') {
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
-  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   def CHECK_MODE = env.CHECK_MODE ?: 'REPORT'
   if (!(CHECK_MODE in ['REPORT', 'STRICT'])) {
@@ -19,8 +18,13 @@ node('cflt-agent') {
   }
   echo "CHECK_MODE: ${CHECK_MODE}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
-  withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withCredentials([
+    file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),
+    file(credentialsId: (env.PKI_FULLCHAIN_ID ?: 'dev-pki-fullchain'), variable: 'CERT_FULLCHAIN'),
+    file(credentialsId: (env.PKI_PRIVKEY_ID ?: 'dev-pki-privkey'), variable: 'CERT_PRIVKEY'),
+    file(credentialsId: (env.PKI_CACERTS_ID ?: 'dev-pki-cacerts'), variable: 'CERT_CACERTS')
+  ]) {
+  withEnv(["PROJECT_DIR=${PROJECT_DIR}", "CHECK_MODE=${CHECK_MODE}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -57,13 +61,26 @@ set +x
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
           for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+            test -s "${BIN}/${F}" || curl -fsS --max-time 300 -o "${BIN}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
             chmod 0755 "${BIN}/${F}"
           done
           for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+            test -s "${LIB}/${F}" || curl -fsS --max-time 300 -o "${LIB}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          # Manifest sha256 ada di repo; tolak binary Nexus yang berubah atau HTML 404.
+          for F in kubectl jq envsubst; do
+            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
+            [ -n "${WANT}" ] || continue
+            GOT=$(sha256sum "${BIN}/${F}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
+            [ -n "${WANT}" ] || continue
+            GOT=$(sha256sum "${LIB}/${F}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
           done
           "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
           echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
@@ -84,7 +101,11 @@ set +x
         # CHECK_MODE divalidasi di Groovy, script hanya butuh flag strict.
         [ "${CHECK_MODE}" = "STRICT" ] && MODE_FLAG="--strict"
         # CHECK_ACCEPTED berasal dari env dev.
-        bash "${REPO_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${CHECK_ACCEPTED:-}" --out "${OUT}" | tee "${OUT}/console.txt"
+        # Tanpa pipefail, exit 1 script tertutup exit 0 tee dan STRICT selalu hijau.
+        RC=0
+        bash "${REPO_DIR}/scripts/pre-deployment-checklist.sh" ${MODE_FLAG} --accept "${CHECK_ACCEPTED:-}" --out "${OUT}" > "${OUT}/console.txt" 2>&1 || RC=$?
+        cat "${OUT}/console.txt"
+        [ "${RC}" -eq 0 ] || exit "${RC}"
       '''
     }
 

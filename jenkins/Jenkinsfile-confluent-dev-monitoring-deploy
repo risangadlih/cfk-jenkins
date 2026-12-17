@@ -137,7 +137,7 @@ set +x
 
       stage('Pasang monitoring') {
         if (env.MONITORING_CONFIRM == 'APPLY') {
-          sh 'set +x; CERT_DIR="${CERT_DIR}" ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/deploy-monitoring.sh"'
+          sh 'set +x; ENVFILE="${ENVFILE}" bash "${REPO_DIR}/scripts/deploy-monitoring.sh"'
         } else {
           echo 'MODE PLAN: tidak apply. Jalankan dengan MONITORING_CONFIRM=APPLY.'
         }

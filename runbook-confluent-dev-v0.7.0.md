@@ -401,8 +401,8 @@ Ekspektasi:
 2. Klik **Build with Parameters**, isi `RBAC_CONFIRM` = `DRY-RUN`, klik **Build**.
 3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
 4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
-5. Cek baris `RBAC OK: semua rolebinding CREATED`.
-6. Ulangi dengan `RBAC_CONFIRM` = `DELETE` untuk mencabut semua binding non-internal; cek baris `RBAC DELETE OK: binding non-internal dihapus, 9 binding internal-* tetap`.
+5. Cek baris `RBAC OK: 15 rolebinding terkelola CREATED`.
+6. Ulangi dengan `RBAC_CONFIRM` = `DELETE` untuk mencabut 15 binding terkelola; cek baris `RBAC DELETE OK: 15 binding terkelola dihapus, 9 internal-* dan 0 ftest tetap`. DELETE menolak jalan bila binding `-ftest-` masih ada.
 7. Setelah `DELETE`, jalankan `RBAC_CONFIRM` = `APPLY` lagi sebelum job lain butuh binding. Binding uji fungsional (`-ftest-`) tidak dibuat job ini; job `confluent-dev-functional-testing` mode `RUN` yang membuatnya.
 
 Ekspektasi:

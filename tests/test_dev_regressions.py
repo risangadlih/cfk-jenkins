@@ -556,5 +556,40 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("!crds/*.yaml.template", g)
 
 
+    def test_test_client_tanpa_kunci_server(self):
+        tpl = (ROOT / "crds/test-client.yaml.template").read_text()
+        self.assertIn("automountServiceAccountToken: false", tpl)
+        self.assertIn("key: cacerts.pem", tpl)
+        self.assertNotIn("fullchain.pem", tpl)
+        self.assertNotIn("privkey.pem", tpl)
+        for f in ("tests/functional-test.sh", "tests/delete-functional-test.sh"):
+            t = (ROOT / f).read_text()
+            self.assertNotIn("--cert /certs", t, f)
+            self.assertNotIn("--key /certs", t, f)
+            self.assertIn("--cacert /certs/cacerts.pem", t, f)
+
+    def test_functional_gagal_tidak_hijau_palsu(self):
+        run = (ROOT / "tests/run-functional-test.sh").read_text()
+        self.assertIn('ringkasan suite tidak ditemukan', run)
+        self.assertIn('[ "${SUITE_RC}" -eq 0 ]', run)
+        self.assertIn('[ "${PASS}" -gt 0 ]', run)
+        self.assertIn("exec -i", run)
+        self.assertNotIn("exec test-client -- env", run)
+        dt = (ROOT / "tests/delete-functional-test.sh").read_text()
+        self.assertIn("list_valid()", dt)
+        self.assertIn('list_valid "$RS" && ! has_name', dt)
+        self.assertIn('list_valid "$RT" && ! has_name', dt)
+        self.assertNotIn('echo "$LIST" | grep -q \'"ftest-value"\' && bad', dt)
+
+    def test_secret_tidak_lewat_argumen_exec(self):
+        func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
+        self.assertIn("exec -i test-client", func)
+        self.assertNotIn('U="${C3_CLIENT_USER}" P="${C3_CLIENT_PASS}"', func)
+        self.assertNotIn('T="${TOK}" C="${C3}"', func)
+        dfa = (ROOT / "scripts/delete-functional-artifacts.sh").read_text()
+        self.assertIn("exec -i test-client", dfa)
+        self.assertNotIn('exec test-client -- env', dfa)
+
+
 if __name__ == "__main__":
     unittest.main()

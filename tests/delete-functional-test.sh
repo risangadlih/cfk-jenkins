@@ -1,7 +1,7 @@
 #!/bin/sh
 # delete-functional-test.sh - Bersihkan artifak suite fungsional (in-pod test-client).
 # Hapus connector ftest-datagen, stream FTEST_ORDERS + topik ftest-orders,
-# dan subject SR ftest-value. Rolebinding ftest dihapus job confluent-dev-rbac.
+# dan subject SR ftest-value. Rolebinding ftest dihapus scripts/delete-rolebindings-ftest.sh.
 # Idempoten: objek yang sudah tidak ada tidak dianggap gagal.
 # Jalankan dari pod yang punya curl + akses DNS svc cluster (test-client).
 
@@ -19,8 +19,8 @@ P_SR="${SR_CLIENT_PASS:?SR_CLIENT_PASS wajib diisi}"
 P_CT="${CONNECT_CLIENT_PASS:?CONNECT_CLIENT_PASS wajib diisi}"
 P_KS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi}"
 
-# SR/Connect/ksqlDB wajib mTLS: sertifikat client dipasang di /certs.
-CURL="curl -sk --cert /certs/fullchain.pem --key /certs/privkey.pem --cacert /certs/cacerts.pem"
+# TLS server diverifikasi CA; client cert tidak wajib. Hanya cacerts.pem dipasang.
+CURL="curl -s --cacert /certs/cacerts.pem --connect-timeout 10 --max-time 30"
 
 PASS=0
 FAIL=0
@@ -34,6 +34,8 @@ tok() { # $1=user $2=password
 
 # Cek nama di respons JSON array/objek ksqlDB (toleran spasi).
 has_name() { echo "$1" | grep -qE "\"name\"[[:space:]]*:[[:space:]]*\"$2\""; }
+# Respons daftar valid: tidak kosong dan bukan pesan error ksqlDB.
+list_valid() { [ -n "$1" ] && ! echo "$1" | grep -qiE '"error_code"|"message"'; }
 
 ksql_req() { # $1=statement
   ${CURL} -H "Authorization: Bearer $T_KS" -H "Content-Type: application/vnd.ksql.v1+json" \
@@ -74,8 +76,8 @@ for ATTEMPT in 1 2 3 4; do
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     RS=$(ksql_req "SHOW STREAMS;")
     RT=$(ksql_req "SHOW TOPICS;")
-    ! has_name "$RS" "FTEST_ORDERS" && STREAM_GONE=1
-    ! has_name "$RT" "ftest-orders" && TOPIC_GONE=1
+    list_valid "$RS" && ! has_name "$RS" "FTEST_ORDERS" && STREAM_GONE=1
+    list_valid "$RT" && ! has_name "$RT" "ftest-orders" && TOPIC_GONE=1
     if [ "${STREAM_GONE}" -eq 1 ] && [ "${TOPIC_GONE}" -eq 1 ]; then break; fi
     sleep 2
   done
@@ -104,8 +106,9 @@ CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
   "${SR}/subjects/ftest-value/versions" || true)
 [ "${CODE}" = "404" ] && ok "subject ftest-value hilang" || bad "subject ftest-value masih ada (HTTP ${CODE})"
 LIST=$(${CURL} -H "Authorization: Bearer $T_SR" "${SR}/subjects?deleted=true" || true)
-echo "$LIST" | grep -q '"ftest-value"' && bad "daftar subject (deleted=true) masih memuat ftest-value" \
-  || ok "daftar subject bersih dari ftest-value"
+if ! list_valid "$LIST"; then bad "daftar subject (deleted=true) tidak terbaca"
+elif echo "$LIST" | grep -q '"ftest-value"'; then bad "daftar subject (deleted=true) masih memuat ftest-value"
+else ok "daftar subject bersih dari ftest-value"; fi
 
 echo "================ RINGKASAN DELETE ================"
 echo "DELETE_PASS=${PASS} DELETE_FAIL=${FAIL}"

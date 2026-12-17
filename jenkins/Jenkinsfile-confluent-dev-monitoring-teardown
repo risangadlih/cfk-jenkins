@@ -8,11 +8,10 @@ node('cflt-agent') {
   if (!(CONFIRM in ['DRY-RUN', 'DELETE'])) { error("MONITORING_TEARDOWN_CONFIRM harus DRY-RUN atau DELETE, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
-  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "MONITORING_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()

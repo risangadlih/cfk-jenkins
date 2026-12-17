@@ -72,13 +72,26 @@ set +x
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
           for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
+            test -s "${BIN}/${F}" || curl -fsS --max-time 300 -o "${BIN}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
             chmod 0755 "${BIN}/${F}"
           done
           for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
+            test -s "${LIB}/${F}" || curl -fsS --max-time 300 -o "${LIB}/${F}" \
               "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
+          done
+          # Manifest sha256 ada di repo; tolak binary Nexus yang berubah atau HTML 404.
+          for F in kubectl jq envsubst; do
+            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
+            [ -n "${WANT}" ] || continue
+            GOT=$(sha256sum "${BIN}/${F}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
+          done
+          for F in libjq.so.1 libonig.so.5; do
+            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
+            [ -n "${WANT}" ] || continue
+            GOT=$(sha256sum "${LIB}/${F}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
           done
           "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
           echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
@@ -109,13 +122,20 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
+          # Kredensial lewat stdin curl, bukan argv proses.
+          curl_auth() {
+            local u="$1" p="$2"; shift 2
+            u=${u//\\/\\\\}; u=${u//\"/\\\"}
+            p=${p//\\/\\\\}; p=${p//\"/\\\"}
+            printf 'user = "%s:%s"\n' "${u}" "${p}" | curl -K - "$@"
+          }
           # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
           CHARTS="${PROJECT_DIR}/assets/charts"
           WS_CHARTS="${REPO_DIR}/assets/charts"
           mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins" "${WS_CHARTS}"
           for C in confluent-for-kubernetes-0.1718.99 grafana-10.5.15 prometheus-31.0.2 traefik-41.7.1; do
             test -s "${CHARTS}/${C}.tgz" || \
-              curl -sk -u "${NEXUS_USER}:${NEXUS_PASS}" -o "${CHARTS}/${C}.tgz" \
+              curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -fsSk -o "${CHARTS}/${C}.tgz" \
                 "${NEXUS_URL}/repository/helm-hosted/${C}.tgz"
             cp -n "${CHARTS}/${C}.tgz" "${WS_CHARTS}/${C}.tgz"
             ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/${C}.tgz" >/dev/null
@@ -124,7 +144,7 @@ set +x
           while read -r SHA ZIP; do
             [ -n "${ZIP}" ] || continue
             test -s "${PROJECT_DIR}/assets/plugins/${ZIP}" || \
-              curl -s --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
+              curl -fsS --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
                 "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"
             cp -n "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}" 2>/dev/null || \
               cp "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # create-secrets.sh - Buat secret Kubernetes untuk namespace confluent-dev.
-# Mode external-pki: Secret TLS dibuat dari certs/fullchain.pem, cacerts.pem, privkey.pem.
+# Mode external-pki: Secret TLS dibuat dari CERT_FULLCHAIN, CERT_CACERTS, CERT_PRIVKEY
+# (credential dev-pki-fullchain, dev-pki-cacerts, dev-pki-privkey).
 #
 # Keamanan produksi: setiap service account mendapat password unik.
 # Password untuk service account (MDS, Schema Registry, Connect, ksqlDB,

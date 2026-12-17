@@ -10,8 +10,16 @@
 # Keluaran: pre-deployment-checklist.md, pre-deployment-checklist.json, exit 0 atau 1.
 set -uo pipefail
 
+# Kredensial masuk curl lewat stdin config, bukan argv proses.
+curl_auth() {
+  local u="$1" p="$2"; shift 2
+  u=${u//\\/\\\\}; u=${u//\"/\\\"}
+  p=${p//\\/\\\\}; p=${p//\"/\\\"}
+  printf 'user = "%s:%s"\n' "${u}" "${p}" | curl -K - "$@"
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
+PROJECT_DIR="${PROJECT_DIR:-$(dirname "${SCRIPT_DIR}")}"
 MODE="REPORT"
 OUT_DIR="${PROJECT_DIR}/work/precheck"
 # Temuan yang sudah diputuskan diterima; dicocokkan per ID, tidak memblok STRICT.
@@ -298,19 +306,21 @@ else
 fi
 
 CERT_DIR="${CHECK_CERT_DIR:-${PROJECT_DIR}/certs}"
+# Pipeline menyimpan tiga berkas PKI sebagai Jenkins Secret file credential.
+CERT_FULLCHAIN="${CERT_FULLCHAIN:-${CERT_DIR}/fullchain.pem}"
+CERT_CACERTS="${CERT_CACERTS:-${CERT_DIR}/cacerts.pem}"
+CERT_PRIVKEY="${CERT_PRIVKEY:-${CERT_DIR}/privkey.pem}"
 CERT_BAD=""
 CERT_SEEN=0
-for F in fullchain.pem cacerts.pem privkey.pem; do
-  test -s "${CERT_DIR}/${F}" || { CERT_BAD="${CERT_BAD} ${F}"; continue; }
+for F in "${CERT_FULLCHAIN}" "${CERT_CACERTS}" "${CERT_PRIVKEY}"; do
+  test -s "${F}" || { CERT_BAD="${CERT_BAD} $(basename "${F}")"; continue; }
   CERT_SEEN=$((CERT_SEEN + 1))
-  if ! openssl x509 -in "${CERT_DIR}/fullchain.pem" -noout -checkend 2592000 >/dev/null 2>&1; then
-    CERT_BAD="${CERT_BAD} kedaluwarsa"
-  fi
 done
-if [ "${CERT_SEEN}" -eq 3 ] && openssl verify -CAfile "${CERT_DIR}/cacerts.pem" "${CERT_DIR}/fullchain.pem" >/dev/null 2>&1; then
+if [ "${CERT_SEEN}" -eq 3 ] && openssl x509 -in "${CERT_FULLCHAIN}" -noout -checkend 2592000 >/dev/null 2>&1 \
+   && openssl verify -CAfile "${CERT_CACERTS}" "${CERT_FULLCHAIN}" >/dev/null 2>&1; then
   emit S5-cert CRITICAL PASS "rantai fullchain.pem valid dan kunci tersedia lebih dari 30 hari"
 else
-  emit S5-cert CRITICAL FAIL "certs tidak lengkap atau invalid di ${CERT_DIR}:${CERT_BAD}"
+  emit S5-cert CRITICAL FAIL "certs tidak lengkap, kedaluwarsa, atau invalid:${CERT_BAD}"
 fi
 
 KAFKA_TPL="${PROJECT_DIR}/crds/kafka-kraft.yaml.template"
@@ -439,7 +449,7 @@ fi
 
 # ---------- Stage 8: kesiapan artefak air-gap ----------
 # Doc co-plan-checklist bagian Docker registry: image Confluent diambil dari registry.
-REG_CODE=$(curl -sk --max-time 20 -u "${REGISTRY_USER}:${REGISTRY_PASS}" -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/" 2>/dev/null)
+REG_CODE=$(curl_auth "${REGISTRY_USER}" "${REGISTRY_PASS}" -sk --max-time 20 -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/" 2>/dev/null)
 if [ "${REG_CODE}" = "200" ]; then
   emit S8-registry MAJOR PASS "registry ${REGISTRY} dapat diakses dengan kredensial proyek"
 elif [ "${REG_CODE}" = "429" ]; then
@@ -457,7 +467,7 @@ for CF in "${PROJECT_DIR}"/assets/charts/*.tgz; do
   C_NAME=$("${HELM_BIN}" show chart "${CF}" 2>/dev/null | awk '/^name:/{print $2}')
   C_WANT=$("${HELM_BIN}" show chart "${CF}" 2>/dev/null | awk '/^version:/{print $2}')
   [ -n "${C_NAME}" ] || C_NAME=$(basename "${CF}" .tgz)
-  C_HAVE=$(curl -sk --max-time 20 -u "${NEXUS_USER}:${NEXUS_PASS}" \
+  C_HAVE=$(curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -sk --max-time 20 \
     "${NEXUS_URL}/service/rest/v1/search?repository=helm-hosted&name=${C_NAME}" 2>/dev/null \
     | jq -r '[.items[].version] | join(" ")')
   if printf '%s\n' ${C_HAVE} | grep -qx "${C_WANT}"; then
@@ -479,7 +489,7 @@ while IFS= read -r IMG; do
   [ -n "${IMG}" ] || continue
   IMG_SEEN=$((IMG_SEEN + 1))
   REF="${IMG#*/}"; TAG="${REF##*:}"; REPO="${REF%:*}"
-  CODE=$(curl -sk --max-time 30 -u "${REGISTRY_USER}:${REGISTRY_PASS}" \
+  CODE=$(curl_auth "${REGISTRY_USER}" "${REGISTRY_PASS}" -sk --max-time 30 \
     -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
     -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/${REPO}/manifests/${TAG}" 2>/dev/null)
   [ "${CODE}" = "200" ] || [ "${CODE}" = "429" ] || IMG_BAD="${IMG_BAD} ${REF}(${CODE:-000})"
@@ -541,14 +551,14 @@ else
   emit_pipe S8-plugins-anon CRITICAL FAIL "raw-hosted menolak unduhan anonim; build.onDemand Connect akan gagal:${PLUGIN_ANON_BAD}"
 fi
 
-RAW_REPO=$(curl -sk --max-time 20 -u "${NEXUS_USER}:${NEXUS_PASS}" "${NEXUS_URL}/service/rest/v1/repositories" 2>/dev/null | jq -r '[.[] | select(.format=="raw") | .name] | join(",")')
+RAW_REPO=$(curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -sk --max-time 20 "${NEXUS_URL}/service/rest/v1/repositories" 2>/dev/null | jq -r '[.[] | select(.format=="raw") | .name] | join(",")')
 if [ -z "${RAW_REPO}" ]; then
   emit_pipe S8-raw MAJOR FAIL "belum ada repo raw di Nexus; zip plugin belum bisa disajikan lewat Nexus"
 else
   RAW_MISS=""
   for F in "${PLUGIN_DIR}"/*.zip; do
     [ -f "${F}" ] || continue
-    CODE=$(curl -sk --max-time 20 -u "${NEXUS_USER}:${NEXUS_PASS}" -o /dev/null -w '%{http_code}' \
+    CODE=$(curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -sk --max-time 20 -o /dev/null -w '%{http_code}' \
       "${NEXUS_URL}/repository/raw-hosted/connectors/$(basename "${F}")" 2>/dev/null)
     [ "${CODE}" = "200" ] || RAW_MISS="${RAW_MISS} $(basename "${F}")(${CODE:-000})"
   done

@@ -4,6 +4,14 @@
 # Pemakaian: bash scripts/verify-registry-images.sh [REGISTRY]
 set -euo pipefail
 
+# Kredensial masuk curl lewat stdin config, bukan argv proses.
+curl_auth() {
+  local u="$1" p="$2"; shift 2
+  u=${u//\\/\\\\}; u=${u//\"/\\\"}
+  p=${p//\\/\\\\}; p=${p//\"/\\\"}
+  printf 'user = "%s:%s"\n' "${u}" "${p}" | curl -K - "$@"
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
@@ -34,7 +42,7 @@ while IFS= read -r IMG; do
   # Nexus kadang menutup koneksi atau memberi 429 saat manifest list besar.
   # Ulangi sebelum menyatakan image hilang.
   for attempt in 1 2 3 4; do
-    CODE=$(curl -sk --max-time 60 -u "${USER}:${PASS}" \
+    CODE=$(curl_auth "${USER}" "${PASS}" -sk --max-time 60 \
       -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
       -o /dev/null -w '%{http_code}' \
       "${SCHEME}://${TARGET}/v2/${REPO}/manifests/${TAG}" || true)

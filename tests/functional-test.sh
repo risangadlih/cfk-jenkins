@@ -25,9 +25,9 @@ P_CT="${CONNECT_CLIENT_PASS:?CONNECT_CLIENT_PASS wajib diisi}"
 P_KS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi}"
 P_C3="${C3_CLIENT_PASS:?C3_CLIENT_PASS wajib diisi}"
 
-# SR/Connect/ksqlDB wajib mTLS: sertifikat client dipasang di /certs
-# (secret controlcenter-tls, lihat crds/test-client.yaml).
-CURL="curl -sk --cert /certs/fullchain.pem --key /certs/privkey.pem --cacert /certs/cacerts.pem"
+# TLS server diverifikasi CA; client cert tidak wajib (diuji: tanpa cert tetap
+# sampai HTTP 401, bukan gagal handshake). Hanya cacerts.pem yang dipasang.
+CURL="curl -s --cacert /certs/cacerts.pem --connect-timeout 10 --max-time 30"
 
 PASS=0
 FAIL=0

@@ -10,14 +10,13 @@ node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
-  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   def CONFIRM = env.FUNCTIONAL_CONFIRM ?: 'DRY-RUN'
   if (!(CONFIRM in ['DRY-RUN', 'RUN', 'DELETE'])) { error("FUNCTIONAL_CONFIRM harus DRY-RUN, RUN, atau DELETE, dapat: ${CONFIRM}") }
   echo "FUNCTIONAL_CONFIRM: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}", "FUNCTIONAL_CONFIRM=${CONFIRM}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "FUNCTIONAL_CONFIRM=${CONFIRM}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -190,15 +189,15 @@ set +x
           NS="${NAMESPACE}"
           MDS="https://kafka.${NS}.svc.cluster.local:8090"
           C3="https://controlcenter.${NS}.svc.cluster.local:9021"
-          TOK=$(kubectl -n "${NAMESPACE}" exec test-client -- env \
-            U="${C3_CLIENT_USER}" P="${C3_CLIENT_PASS}" M="${MDS}" sh -c \
-            'curl -sk -u "$U:$P" "$M/security/1.0/authenticate"' \
+          TOK=$(printf '%s\n%s\n' "${C3_CLIENT_USER}" "${C3_CLIENT_PASS}" \
+            | kubectl -n "${NAMESPACE}" exec -i test-client -- env M="${MDS}" sh -c \
+            'IFS= read -r U; IFS= read -r P; curl -sk -u "$U:$P" "$M/security/1.0/authenticate"' \
             | grep -o '"auth_token":"[^"]*"' | cut -d'"' -f4)
           [ -n "${TOK}" ] || { echo "GAGAL: token MDS kosong"; exit 1; }
           for P in ksql connect schema-registry; do
-            OUT=$(kubectl -n "${NAMESPACE}" exec test-client -- env \
-              T="${TOK}" C="${C3}" P="${P}" sh -c \
-              'curl -sk -H "Authorization: Bearer $T" "$C/2.0/clusters/$P"')
+            OUT=$(printf '%s\n' "${TOK}" \
+              | kubectl -n "${NAMESPACE}" exec -i test-client -- env C="${C3}" P="${P}" sh -c \
+              'IFS= read -r T; curl -sk -H "Authorization: Bearer $T" "$C/2.0/clusters/$P"')
             echo "${P}: $(printf '%s' "${OUT}" | head -c 80)"
             printf '%s' "${OUT}" | grep -q clusterId || { echo "GAGAL: C3 tidak menampilkan ${P}"; exit 1; }
           done
@@ -291,6 +290,10 @@ set +x
       '''
       throw err
     } finally {
+      if (CONFIRM == 'RUN') {
+        // Pod uji tidak boleh tertinggal dengan kredensial di dalamnya.
+        sh 'set +x; . "${ENVFILE}" 2>/dev/null || true; kubectl -n "${NAMESPACE:-confluent-dev}" delete pod test-client --ignore-not-found --wait=false || true'
+      }
       sh 'set +x; rm -f "${ENVFILE}"'
     }
   } // end withEnv
