@@ -29,7 +29,7 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
-          if grep -qE '\$\(|`' "${DEV_SECRETS}"; then
+          if grep -qE '[$][(]|`' "${DEV_SECRETS}"; then
             echo "GAGAL: credential dev-secrets-env memuat substitusi perintah"; exit 1
           fi
           SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
@@ -37,7 +37,7 @@ set +x
           chmod 600 "${ENVFILE}"
           BAD=$(grep -vE '^(#.*|[[:space:]]*|export [A-Za-z_][A-Za-z0-9_]*=.*)$' "${ENVFILE}" | head -5)
           [ -z "${BAD}" ] || { echo "GAGAL: baris tidak dikenal di envfile: ${BAD}"; exit 1; }
-          DUP=$(sed -nE 's/^export ([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "${ENVFILE}" | sort | uniq -d)
+          DUP=$(sed -nE 's/^export ([A-Za-z_][A-Za-z0-9_]*)=.*/\\1/p' "${ENVFILE}" | sort | uniq -d)
           [ -z "${DUP}" ] || { echo "GAGAL: variabel ganda di envfile: ${DUP}"; exit 1; }
           MISSING=""
           for K in $(printf '%s' "${SECRETS}" | tr '|' ' '); do
