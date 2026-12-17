@@ -6,7 +6,7 @@ File `.yaml.template` adalah sumber. File `.yaml` adalah hasil render `scripts/g
 |---|---|---|---|
 | `kafka-kraft.yaml.template` | `kafka-kraft.yaml` | KRaftController dan Kafka, 2 dokumen | 1 |
 | `kafka-restclass.yaml.template` | `kafka-restclass.yaml` | KafkaRestClass default | 2 |
-| `rbac-rolebindings.yaml.template` | `rbac-rolebindings.yaml` | 16 ConfluentRoleBinding (komponen, C3) | 3 |
+| `rbac-rolebindings.yaml.template` | `rbac-rolebindings.yaml` | 15 ConfluentRoleBinding (komponen, C3) | 3 |
 | `rbac-ftest-rolebindings.yaml.template` | `rbac-ftest-rolebindings.yaml` | 10 ConfluentRoleBinding uji fungsional (`-ftest-`) | 4 |
 | `confluent-components.yaml.template` | `confluent-components.yaml` | Connect, Schema Registry, ksqlDB, Control Center | 5 |
 | `bootstrap-service.yaml.template` | `bootstrap-service.yaml` | Service kafka-bootstrap | 6 |

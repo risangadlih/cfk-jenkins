@@ -394,7 +394,7 @@ Ekspektasi:
 
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
-- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 16 binding template CREATED; total 34 binding dengan 9 `internal-*`.
+- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 15 binding template CREATED; total 24 binding dengan 9 `internal-*`.
 - Mode `DELETE`: semua binding non `internal-*` dihapus; 9 binding `internal-*` dan `KafkaRestClass default` tetap. Binding `ftest` tidak dikelola job ini.
 
 ## 4.3 Gate CR ready

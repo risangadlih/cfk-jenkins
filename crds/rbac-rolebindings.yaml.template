@@ -37,18 +37,6 @@ spec:
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
-  name: c3-system-admin
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-c3
-    type: user
-  role: SystemAdmin
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
   name: sr-securityadmin-cluster
   namespace: ${NAMESPACE}
 spec:

@@ -451,7 +451,10 @@ class DevRegressionTests(unittest.TestCase):
                   "connect-ftest-devwrite", "connect-ftest-devread",
                   "ksql-ftest-devmanage", "ksql-ftest-devwrite", "ksql-ftest-devread"):
             self.assertIn(n, ftest)
-        self.assertNotIn("-ftest-", (ROOT / "crds/rbac-rolebindings.yaml.template").read_text())
+        rb_tpl = (ROOT / "crds/rbac-rolebindings.yaml.template").read_text()
+        self.assertNotIn("-ftest-", rb_tpl)
+        self.assertNotIn("c3-system-admin", rb_tpl)
+        self.assertEqual(rb_tpl.count("kind: ConfluentRolebinding"), 15)
         self.assertIn("apply-ftest-rolebindings.sh", func)
         self.assertIn("rbac-ftest-rolebindings.yaml", func)
         self.assertIn("delete-rolebindings-ftest.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
