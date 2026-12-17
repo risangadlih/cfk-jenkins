@@ -137,8 +137,9 @@ set +x
             | grep -q "DNS:[*][.]${DOMAIN}" || { echo "GAGAL: SAN wildcard *.${DOMAIN} tidak ada"; exit 1; }
           openssl x509 -in "${CERT_FULLCHAIN}" -noout -ext extendedKeyUsage \
             | grep -q "TLS Web Server Authentication" || { echo "GAGAL: EKU serverAuth tidak ada"; exit 1; }
-          cmp -s <(openssl x509 -in "${CERT_FULLCHAIN}" -pubkey -noout) <(openssl pkey -in "${CERT_PRIVKEY}" -pubout) \
-            || { echo "GAGAL: private key tidak cocok dengan sertifikat"; exit 1; }
+          CERT_PUB=$(openssl x509 -in "${CERT_FULLCHAIN}" -pubkey -noout)
+          KEY_PUB=$(openssl pkey -in "${CERT_PRIVKEY}" -pubout)
+          [ "${CERT_PUB}" = "${KEY_PUB}" ] || { echo "GAGAL: private key tidak cocok dengan sertifikat"; exit 1; }
           echo "CERTS-OK: chain valid, SAN wildcard, EKU serverAuth, key cocok"
           '''
       }
