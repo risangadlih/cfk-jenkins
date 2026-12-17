@@ -217,10 +217,14 @@ set +x
           kubectl -n "${NAMESPACE}" port-forward pod/controlcenter-0 19090:9090 >/tmp/pf-c3.log 2>&1 &
           PF_PID=$!
           trap 'kill ${PF_PID} 2>/dev/null || true' EXIT
-          sleep 5
-          VAL=$(curl -s \
-            "http://127.0.0.1:19090/api/v1/query?query=io_confluent_telemetry_http_exporter_items_succeeded" \
-            | grep -o '"value":[^]]*]' | head -n 1 | awk -F'"' '{print $4}')
+          VAL=
+          for i in $(seq 1 30); do
+            sleep 2
+            VAL=$(curl -s --max-time 3 \
+              "http://127.0.0.1:19090/api/v1/query?query=io_confluent_telemetry_http_exporter_items_succeeded" \
+              | grep -o '"value":[^]]*]' | head -n 1 | awk -F'"' '{print $4}')
+            if [ -n "${VAL}" ] && [ "${VAL}" -gt 0 ]; then break; fi
+          done
           echo "items_succeeded=${VAL}"
           [ -n "${VAL}" ] && [ "${VAL}" -gt 0 ]
         '''

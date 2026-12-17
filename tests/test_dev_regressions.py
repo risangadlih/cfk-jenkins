@@ -464,6 +464,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("RBAC FTEST OK", rb_runbook)
         self.assertIn("RBAC DELETE OK", rb_runbook)
         self.assertIn("Pre-flight DRY-RUN OK", rb_runbook)
+        self.assertIn("for i in $(seq 1 30)", func)
+        self.assertIn("items_succeeded=", func)
 
     def test_template_sesuai_definisi(self):
         # Definisi template: kerangka dengan variabel, tanpa komentar, tanpa nilai lab.
