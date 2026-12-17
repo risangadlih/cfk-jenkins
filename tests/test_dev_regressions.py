@@ -37,18 +37,24 @@ class DevRegressionTests(unittest.TestCase):
         self.assertTrue(RUNBOOK.name.endswith("v0.7.0.md"), RUNBOOK.name)
         self.assertIn("# Runbook Confluent Dev: v0.6.0", t)
 
-    def test_pki_files_ikut_repo(self):
+    def test_pki_files_tidak_ikut_repo(self):
         gi = (ROOT / ".gitignore").read_text()
-        self.assertIn("!certs/fullchain.pem", gi)
-        self.assertIn("!certs/cacerts.pem", gi)
-        self.assertIn("!certs/privkey.pem", gi)
+        for f in ("fullchain.pem", "cacerts.pem", "privkey.pem"):
+            self.assertNotIn(f"!certs/{f}", gi)
         # cek git agar tak hanya asumsi teks
         import subprocess
         tracked = subprocess.run(
             ["git","ls-files","certs/"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
         for f in ("certs/fullchain.pem","certs/cacerts.pem","certs/privkey.pem"):
-            self.assertIn(f, tracked, f)
+            self.assertNotIn(f, tracked, f)
         self.assertNotIn("certs/rootca.key", tracked, "root CA key harus tetap di-ignore")
+        for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-confluent-dev-deploy",
+                     "Jenkinsfile-confluent-dev-monitoring-deploy"):
+            t = (ROOT / "jenkins" / name).read_text()
+            self.assertIn("dev-pki-fullchain", t, name)
+            self.assertIn("dev-pki-privkey", t, name)
+            self.assertNotIn("certs/traefik-wildcard", t, name)
+        self.assertIn("dev-pki-cacerts", RUNBOOK.read_text())
 
     def test_traefik_tls_ownership(self):
         t = RUNBOOK.read_text()
@@ -58,7 +64,9 @@ class DevRegressionTests(unittest.TestCase):
         tr = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertNotIn("JENKINS_NAMESPACE", tr)
         self.assertNotIn("create secret tls traefik-tls", tr.replace("kubectl -n \"${TRAEFIK_NAMESPACE}\" create secret tls traefik-tls", ""))
-        self.assertIn("fullchain.pem", tr)
+        self.assertIn("dev-pki-fullchain", tr)
+        self.assertIn('--cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}"', tr)
+        self.assertNotIn("traefik-wildcard", tr)
         tv = (ROOT / "values/traefik-values.yaml").read_text()
         self.assertIn("namespaces:", tv)
         self.assertIn("${TRAEFIK_NAMESPACE}", tv)
@@ -125,11 +133,25 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", tea)
         self.assertIn("dev-secrets-env", dep)
         self.assertIn("traefik-41.7.1.tgz", dep)
-        self.assertIn("fullchain.pem", dep)
+        self.assertIn("dev-pki-fullchain", dep)
         self.assertIn("traefik-dashboard-auth", dep)
-        self.assertIn("helm uninstall", tea)
-        self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.7.0.md").read_text())
+        man = (ROOT / "assets/tools.sha256").read_text()
+        for f in ("kubectl", "jq", "envsubst", "libjq.so.1", "libonig.so.5"):
+            self.assertIn(f, man)
+        self.assertIn("fetch_tool", dep)
+        self.assertIn("curl -fsS", dep)
+        self.assertIn("helm uninstall traefik", tea)
+        self.assertIn("--atomic --wait", dep)
+        self.assertIn("--dry-run=server", dep)
+        tv = (ROOT / "values/traefik-values.yaml").read_text()
+        self.assertIn("registry: ${REGISTRY}", tv)
+        self.assertIn("repository: traefik", tv)
+        self.assertIn("${REGISTRY}", dep)
+        self.assertNotIn('NS="${TEARDOWN_NS', tea)
+        self.assertIn("TEARDOWN_NS tidak didukung", tea)
+        rb = (ROOT / "runbook-confluent-dev-v0.7.0.md").read_text()
+        self.assertNotIn("TEARDOWN_NS:-", rb)
+        self.assertIn("Job menolak `TEARDOWN_NS`", rb)
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -141,13 +163,15 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("helm uninstall", mt)
         self.assertIn("VERIFIKASI TEARDOWN MONITORING DEV SELESAI.", mt)
 
-    def test_traefik_teardown_target_fallback(self):
+    def test_traefik_teardown_target_terkunci(self):
         t = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
         self.assertIn("set -euo pipefail", t)
-        self.assertNotIn("TEARDOWN_NS=${env.TEARDOWN_NS", t)
-        self.assertIn('NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"', t)
-        self.assertIn("TEARDOWN_NS kosong dan TRAEFIK_NAMESPACE kosong", t)
-        self.assertIn("biarkan `TEARDOWN_NS` kosong", RUNBOOK.read_text())
+        self.assertIn('NS="${TRAEFIK_NAMESPACE:-}"', t)
+        self.assertIn('case "${NS}" in', t)
+        self.assertIn("TEARDOWN_NS tidak didukung", t)
+        self.assertNotIn("helm list -n \"${NS}\" -q 2>/dev/null || true", t)
+        self.assertIn("helm uninstall traefik -n \"${NS}\" --wait --timeout 5m", t)
+        self.assertIn("clusterrolebinding", t)
         self.assertIn("NotFound", t)
         self.assertIn("VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI", t)
 
@@ -219,7 +243,7 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn("REPO_DIR", j, f.name)
             env_line = [l for l in j.splitlines() if "withEnv([" in l][0]
             self.assertIn('"REPO_DIR=${REPO_DIR}"', env_line, f.name)
-            self.assertIn('"CERT_DIR=${CERT_DIR}"', env_line, f.name)
+            self.assertNotIn('"CERT_DIR=${CERT_DIR}"', env_line, f.name)
             self.assertNotIn("ENVFILE_PATH", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
@@ -334,7 +358,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("NAMESPACE-OK", dep)
         self.assertLess(dep.find("stage('Namespace')"), dep.find("stage('Secrets pull + certs')"))
         t = RUNBOOK.read_text()
-        self.assertIn("wildcard diambil dari `certs/fullchain.pem`", t)
+        self.assertIn("wildcard diambil dari credential `dev-pki-fullchain`", t)
 
     def test_agent_image_konsisten_dev(self):
         for f in list((ROOT / "assets").rglob("*.md")) + list((ROOT / "jenkins").glob("Jenkinsfile-*")) + [RUNBOOK]:
@@ -442,8 +466,12 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("-ftest-", rb)
         self.assertIn('[ "${RBAC_CONFIRM}" = "DELETE" ]', rb)
         managed = (ROOT / "scripts/delete-rolebindings-managed.sh").read_text()
-        self.assertIn("grep -v '^internal-'", managed)
+        self.assertIn("rbac-rolebindings.yaml.template", managed)
+        self.assertIn("-ftest- masih ada", managed)
+        self.assertNotIn("grep -v '^internal-'", managed)
         self.assertIn("RBAC DELETE OK", managed)
+        apply = (ROOT / "scripts/apply-rolebindings.sh").read_text()
+        self.assertLess(apply.index("--dry-run=server"), apply.index("delete confluentrolebinding"))
         # Binding ftest dipisah ke job functional testing.
         ftest = (ROOT / "crds/rbac-ftest-rolebindings.yaml.template").read_text()
         for n in ("sr-ftest-devwrite-subject", "sr-ftest-devread-subject", "sr-ftest-resourceowner-subject",

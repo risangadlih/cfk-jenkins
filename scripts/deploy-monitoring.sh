@@ -41,11 +41,13 @@ kubectl -n "${MON_NS}" create secret generic grafana-admin \
   --from-literal=admin-password="${GRAFANA_ADMIN_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 TLS_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
+CERT_FULLCHAIN="${CERT_FULLCHAIN:-${TLS_DIR}/fullchain.pem}"
+CERT_PRIVKEY="${CERT_PRIVKEY:-${TLS_DIR}/privkey.pem}"
 if ! kubectl -n "${MON_NS}" get secret traefik-tls >/dev/null 2>&1; then
-  test -s "${TLS_DIR}/fullchain.pem" || { echo "GAGAL: ${TLS_DIR}/fullchain.pem tidak ada"; exit 1; }
-  test -s "${TLS_DIR}/privkey.pem" || { echo "GAGAL: ${TLS_DIR}/privkey.pem tidak ada"; exit 1; }
+  test -s "${CERT_FULLCHAIN}" || { echo "GAGAL: ${CERT_FULLCHAIN} tidak ada"; exit 1; }
+  test -s "${CERT_PRIVKEY}" || { echo "GAGAL: ${CERT_PRIVKEY} tidak ada"; exit 1; }
   kubectl -n "${MON_NS}" create secret tls traefik-tls \
-    --cert="${TLS_DIR}/fullchain.pem" --key="${TLS_DIR}/privkey.pem" \
+    --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \
     --dry-run=client -o yaml | kubectl apply -f -
   echo "traefik-tls dibuat dari sertifikat platform di ${MON_NS}."
 fi

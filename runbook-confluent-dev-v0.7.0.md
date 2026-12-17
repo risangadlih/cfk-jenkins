@@ -24,8 +24,8 @@ Langkah:
 1. Mode PKI eksternal adalah satu-satunya mode.
 2. Jalankan `create-csr.sh`.
 3. Kirim `certs/<DOMAIN>.csr` ke PKI.
-4. Terima tiga file dan simpan di `certs/`.
-5. Commit tiga file itu ke branch `dev`; root CA private key tetap di-ignore dan tidak pernah masuk repo.
+4. Terima tiga file dan simpan sebagai Jenkins Secret file credential: `dev-pki-fullchain`, `dev-pki-privkey`, `dev-pki-cacerts`.
+5. Jangan commit tiga file itu. Root CA private key juga tidak pernah masuk repo, Jenkins, atau cluster. Untuk pemakaian manual, salin ke `certs/`; direktori itu di-ignore Git.
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
@@ -42,6 +42,7 @@ Langkah:
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
+# Hanya untuk salinan manual di certs/; pipeline memakai path credential.
 openssl verify -CAfile certs/cacerts.pem certs/fullchain.pem
 openssl x509 -in certs/fullchain.pem -noout -modulus | openssl sha256
 openssl rsa -in certs/privkey.pem -noout -modulus | openssl sha256
@@ -65,7 +66,7 @@ Referensi:
 ## 0.2 Tool agent (Jalur B, tanpa image kustom)
 
 - Image agent standar `jenkins/inbound-agent:3385.vf1123fb_515da_-1` dipakai langsung; tidak ada build image.
-- Tool statis (`kubectl`, `jq`, `envsubst`, `libjq.so.1`, `libonig.so.5`) disajikan Nexus raw-hosted `tools/` dan distage setiap job ke PVC `assets/tools/`.
+- Tool statis (`kubectl`, `jq`, `envsubst`, `libjq.so.1`, `libonig.so.5`) disajikan Nexus raw-hosted `tools/` dan distage setiap job ke PVC `assets/tools/`. Checksum di-pin di `assets/tools.sha256`; unduhan diverifikasi sebelum dipakai.
 - Opsi lab alternatif: image cflt-tools dari `assets/images/jenkins-agent/Dockerfile` di repo dev.
 
 Langkah:
@@ -216,6 +217,18 @@ grep -c '^export' env/dev-secrets.env
 12. Klik **Create**.
 13. Hapus `env/dev-secrets.env` setelah upload.
 
+## 0.7b Credential PKI
+
+- Tiga file PKI disimpan sebagai **Secret file**, bukan di repo. Ulangi langkah 2 sampai 7 di 0.7 untuk setiap file.
+
+| File | ID credential |
+|------|---------------|
+| `fullchain.pem` | `dev-pki-fullchain` |
+| `privkey.pem` | `dev-pki-privkey` |
+| `cacerts.pem` | `dev-pki-cacerts` |
+
+- Pipeline mengekspornya sebagai `CERT_FULLCHAIN`, `CERT_PRIVKEY`, dan `CERT_CACERTS`. ID bisa diganti dengan env `PKI_FULLCHAIN_ID`, `PKI_PRIVKEY_ID`, dan `PKI_CACERTS_ID`.
+
 Referensi:
 - https://www.jenkins.io/doc/book/security/credentials/
 - https://plugins.jenkins.io/credentials/
@@ -341,7 +354,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `traefik-dev`, `confluent-dev`, `monitoring-dev`; wildcard diambil dari `certs/fullchain.pem` dan `certs/privkey.pem` platform; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `traefik-dev`, `confluent-dev`, `monitoring-dev`; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
 
 # Section 3 Confluent for Kubernetes
 
@@ -395,7 +408,7 @@ Ekspektasi:
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
 - Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 15 binding template CREATED; total 24 binding dengan 9 `internal-*`.
-- Mode `DELETE`: semua binding non `internal-*` dihapus; 9 binding `internal-*` dan `KafkaRestClass default` tetap. Binding `ftest` tidak dikelola job ini.
+- Mode `DELETE`: 15 binding terkelola dihapus; 9 binding `internal-*`, binding `ftest`, dan `KafkaRestClass default` tetap. Job menolak DELETE bila binding `-ftest-` masih ada; jalankan functional DELETE dulu.
 
 ## 4.3 Gate CR ready
 
@@ -489,14 +502,14 @@ Ekspektasi:
 ## 7.3 Teardown Traefik dev
 
 1. Buka job `traefik-dev-teardown`.
-2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, biarkan `TEARDOWN_NS` kosong, klik **Build**.
+2. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
 3. Cek baris `MODE DRY-RUN: tidak ada resource dihapus. Target namespace traefik-dev.`
-4. Ulangi dengan `TRAEFIK_TEARDOWN_CONFIRM` = `DELETE`, biarkan `TEARDOWN_NS` kosong.
+4. Ulangi dengan `TRAEFIK_TEARDOWN_CONFIRM` = `DELETE`.
 5. Cek baris `VERIFIKASI TEARDOWN TRAEFIK DEV SELESAI: namespace traefik-dev hilang` dan `PV-DEV-BERSIH`.
 
 Ekspektasi:
 - Namespace target hilang; Traefik platform di `traefik` tetap ada.
-- Target memakai `TRAEFIK_NAMESPACE` di `env/.env.dev.template` (`NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"`); tidak ada parameter job `TEARDOWN_NS`.
+- Target tetap `traefik-dev`. Job menolak `TEARDOWN_NS` dan namespace lain. Hanya release `traefik` yang di-uninstall.
 
 Langkah:
 

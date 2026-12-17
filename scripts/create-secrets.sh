@@ -13,6 +13,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 NAMESPACE=""
 CERT_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
+CERT_FULLCHAIN="${CERT_FULLCHAIN:-${CERT_DIR}/fullchain.pem}"
+CERT_CACERTS="${CERT_CACERTS:-${CERT_DIR}/cacerts.pem}"
+CERT_PRIVKEY="${CERT_PRIVKEY:-${CERT_DIR}/privkey.pem}"
 ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
 if [ ! -f "${ENV_FILE}" ]; then
   ENV_FILE="${PROJECT_DIR}/env/.env.dev.template"
@@ -223,9 +226,9 @@ create_tls_secret() {
   local NAME=$1
   kubectl create secret generic "${NAME}-tls" \
     --namespace="${NAMESPACE}" \
-    --from-file=fullchain.pem="${CERT_DIR}/fullchain.pem" \
-    --from-file=cacerts.pem="${CERT_DIR}/cacerts.pem" \
-    --from-file=privkey.pem="${CERT_DIR}/privkey.pem" \
+    --from-file=fullchain.pem="${CERT_FULLCHAIN}" \
+    --from-file=cacerts.pem="${CERT_CACERTS}" \
+    --from-file=privkey.pem="${CERT_PRIVKEY}" \
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
@@ -241,7 +244,7 @@ create_tls_secret "alertmanager"
 # Secret rootca untuk verifikasi backend HTTPS Traefik (ServersTransport rootCAsSecrets).
 kubectl create secret generic rootca \
   --namespace="${NAMESPACE}" \
-  --from-file=ca.crt="${CERT_DIR}/cacerts.pem" \
+  --from-file=ca.crt="${CERT_CACERTS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 7. Confluent License Secret (opsional; default trial)
@@ -263,8 +266,8 @@ fi
 kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
 kubectl create secret tls traefik-tls \
   --namespace="${TRAEFIK_NAMESPACE}" \
-  --cert="${CERT_DIR}/fullchain.pem" \
-  --key="${CERT_DIR}/privkey.pem" \
+  --cert="${CERT_FULLCHAIN}" \
+  --key="${CERT_PRIVKEY}" \
   --dry-run=client -o yaml | kubectl apply -f -
 # Kredensial dashboard Traefik. Format file users: user:hash (bcrypt/apr1).
 : "${TRAEFIK_DASHBOARD_USER:?Set TRAEFIK_DASHBOARD_USER in .env.permata}"
@@ -278,8 +281,8 @@ kubectl create secret generic traefik-dashboard-auth \
 # TLS Traefik: salinan di namespace yang memakai route
 kubectl create secret tls traefik-tls \
   --namespace="${NAMESPACE}" \
-  --cert="${CERT_DIR}/fullchain.pem" \
-  --key="${CERT_DIR}/privkey.pem" \
+  --cert="${CERT_FULLCHAIN}" \
+  --key="${CERT_PRIVKEY}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 echo "Secret TLS selesai dibuat di ${NAMESPACE} dan ${TRAEFIK_NAMESPACE}."

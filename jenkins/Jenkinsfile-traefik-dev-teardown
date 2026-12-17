@@ -1,8 +1,7 @@
 // Jenkinsfile-traefik-dev-teardown
 // Parameter TRAEFIK_TEARDOWN_CONFIRM: DRY-RUN (default) | DELETE.
-// Target namespace TEARDOWN_NS opsional; kosong fallback ke TRAEFIK_NAMESPACE
-// di env dev. Tidak ada parameter job TEARDOWN_NS.
-// DELETE: helm uninstall release di namespace target, hapus namespace, gate kubectl.
+// Target teardown tetap namespace Traefik dev (traefik-dev); TEARDOWN_NS ditolak.
+// DELETE: helm uninstall release traefik, hapus namespace, gate kubectl.
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -10,11 +9,10 @@ node('cflt-agent') {
   if (!(CONFIRM in ['DRY-RUN', 'DELETE'])) { error("TRAEFIK_TEARDOWN_CONFIRM harus DRY-RUN atau DELETE, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
-  def CERT_DIR = "${WORKSPACE}/certs"
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "TRAEFIK_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}", "CERT_DIR=${CERT_DIR}"]) {
+  withEnv(["TRAEFIK_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -48,15 +46,27 @@ set +x
           BIN="${PROJECT_DIR}/assets/tools/bin"
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-            chmod 0755 "${BIN}/${F}"
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-          done
+          MANIFEST="${REPO_DIR}/assets/tools.sha256"
+          [ -f "${MANIFEST}" ] || { echo "GAGAL: ${MANIFEST} tidak ada"; exit 1; }
+          fetch_tool() {
+            DIR="$1"; F="$2"; MODE="$3"
+            WANT=$(awk -v n="${F}" '$2==n{print $1}' "${MANIFEST}")
+            [ -n "${WANT}" ] || { echo "GAGAL: ${F} tidak ada di manifest"; return 1; }
+            DEST="${DIR}/${F}"
+            if [ -f "${DEST}" ] && [ "$(sha256sum "${DEST}" | awk '{print $1}')" = "${WANT}" ]; then
+              return 0
+            fi
+            TMP="${DEST}.tmp.$$"
+            rm -f "${TMP}"
+            curl -fsS --max-time 300 -o "${TMP}" "${NEXUS_URL}/repository/raw-hosted/tools/${F}" \
+              || { rm -f "${TMP}"; echo "GAGAL: unduh ${F}"; return 1; }
+            GOT=$(sha256sum "${TMP}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { rm -f "${TMP}"; echo "GAGAL: checksum ${F} tidak cocok (${GOT} != ${WANT})"; return 1; }
+            chmod "${MODE}" "${TMP}"
+            mv -f "${TMP}" "${DEST}"
+          }
+          for F in kubectl jq envsubst; do fetch_tool "${BIN}" "${F}" 0755; done
+          for F in libjq.so.1 libonig.so.5; do fetch_tool "${LIB}" "${F}" 0644; done
           "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
           echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
         '''
@@ -67,16 +77,20 @@ set +x
 set +x
           set -euo pipefail
           . "${ENVFILE}"
-          NS="${TEARDOWN_NS:-${TRAEFIK_NAMESPACE}}"
-          [ -n "${NS}" ] || { echo "GAGAL: TEARDOWN_NS kosong dan TRAEFIK_NAMESPACE kosong di env dev."; exit 1; }
-          for T in kubectl helm; do
+          NS="${TRAEFIK_NAMESPACE:-}"
+          [ -z "${TEARDOWN_NS:-}" ] || { echo "GAGAL: TEARDOWN_NS tidak didukung; target tetap traefik-dev"; exit 1; }
+          case "${NS}" in
+            traefik-dev) ;;
+            *) echo "GAGAL: target teardown harus traefik-dev, env berisi '${NS}'"; exit 1 ;;
+          esac
+          for T in kubectl helm sha256sum; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di PATH"; exit 1; }
           done
           echo "Target teardown: ${NS}"
 
           if [ "${TRAEFIK_TEARDOWN_CONFIRM}" = "DRY-RUN" ]; then
             echo "MODE DRY-RUN: tidak ada resource dihapus. Target namespace ${NS}."
-            helm list -n "${NS}" || true
+            helm list -n "${NS}" --all
             set +e
             OUT=$(kubectl get namespace "${NS}" -o name 2>&1)
             RC=$?
@@ -92,18 +106,28 @@ set +x
             exit 0
           fi
 
-          echo "[DELETE] Uninstall release Helm di ${NS}..."
-          RELS=$(helm list -n "${NS}" -q 2>/dev/null || true)
-          if [ -n "${RELS}" ]; then
+          if kubectl get namespace "${NS}" >/dev/null 2>&1; then
+            echo "[DELETE] Uninstall release Helm di ${NS}..."
+            RELS=$(helm list -n "${NS}" -q --all)
             for R in ${RELS}; do
-              echo "  helm uninstall ${R} -n ${NS}"
-              helm uninstall "${R}" -n "${NS}"
+              [ "${R}" = "traefik" ] || { echo "GAGAL: release ${R} tidak dikenal di ${NS}; teardown menolak menghapus"; exit 1; }
+            done
+            if printf '%s\n' "${RELS}" | grep -qx traefik; then
+              echo "  helm uninstall traefik -n ${NS}"
+              helm uninstall traefik -n "${NS}" --wait --timeout 5m
+            else
+              echo "  (tidak ada release Helm traefik)"
+            fi
+            LEFTREL=$(helm list -n "${NS}" -q --all)
+            [ -z "${LEFTREL}" ] || { echo "GAGAL: release Helm masih ada: ${LEFTREL}"; exit 1; }
+            for K in clusterrole clusterrolebinding; do
+              if kubectl get "${K}" traefik-traefik-dev >/dev/null 2>&1; then
+                echo "GAGAL: ${K} traefik-traefik-dev masih ada setelah helm uninstall"; exit 1
+              fi
             done
           else
-            echo "  (tidak ada release Helm)"
+            echo "  namespace ${NS} tidak ada, tidak ada release Helm"
           fi
-          LEFTREL=$(helm list -n "${NS}" -q 2>/dev/null || true)
-          [ -z "${LEFTREL}" ] || { echo "GAGAL: release Helm masih ada: ${LEFTREL}"; exit 1; }
 
           echo "[DELETE] Hapus namespace ${NS}..."
           kubectl delete namespace "${NS}" --ignore-not-found --timeout=600s
@@ -136,16 +160,14 @@ set +x
             echo "DEV-BERSIH"
           fi
 
-          set +e
-          OUT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' 2>&1)
-          RC=$?
-          set -e
-          [ "${RC}" -eq 0 ] || { echo "GAGAL: kubectl gagal memeriksa PV: ${OUT}"; exit 1; }
-          PVS=$(printf '%s\n' "${OUT}" | awk -v ns="${NS}" '$2==ns {print $1}')
-          if [ -n "${PVS}" ]; then
+          for I in $(seq 1 12); do
+            OUT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}')
+            PVS=$(printf '%s\n' "${OUT}" | awk -v ns="${NS}" '$2==ns {print $1}')
+            [ -n "${PVS}" ] || break
             echo "Menghapus PV Released milik ${NS}: ${PVS}"
             for PV in ${PVS}; do kubectl delete pv "${PV}" --ignore-not-found; done
-          fi
+            sleep 5
+          done
           LEFT=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NS}" '$2==ns' | wc -l)
           [ "${LEFT}" -eq 0 ] || { echo "GAGAL: ${LEFT} PV milik ${NS} masih Released"; kubectl get pv; exit 1; }
           echo "PV-DEV-BERSIH"

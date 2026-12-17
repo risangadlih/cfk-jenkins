@@ -12,6 +12,7 @@ worktree dev, dan aset yang sengaja tidak dipakai.
 | `assets/charts/grafana-10.5.15.tgz` | `scripts/deploy-monitoring.sh` | ya |
 | `assets/dashboards` | `scripts/deploy-monitoring.sh` | ya |
 | `assets/images.txt` | `scripts/pre-deployment-checklist.sh` | ya |
+| `assets/tools.sha256` | Stage `Tools` job Traefik; manifest checksum tool dari Nexus | ya |
 | `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh` | ya |
 | `assets/images/jenkins-agent/Dockerfile` | Build agent dev `jenkins/inbound-agent:cflt-tools` di Nexus | ya |
 | `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |
@@ -30,7 +31,7 @@ Catatan agent: image dev adalah `jenkins/inbound-agent:cflt-tools`. Belum ada di
 
 Template Kubernetes cloud Jenkins dengan label `cflt-agent` juga wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
 
-Catatan TLS: mode `external-pki` memakai tiga file dari PKI per komponen, yaitu `fullchain.pem`, `cacerts.pem`, dan `privkey.pem`. Root CA private key tidak dipakai. CSR dibuat oleh `scripts/create-csr.sh`, verifikasi oleh `scripts/verify-pki.sh`. Prometheus dan Alertmanager tidak memakai mTLS sesuai batasan CFK 3.3.
+Catatan TLS: mode `external-pki` memakai tiga file dari PKI per komponen, yaitu `fullchain.pem`, `cacerts.pem`, dan `privkey.pem`. Ketiganya disimpan sebagai Jenkins Secret file credential `dev-pki-fullchain`, `dev-pki-privkey`, dan `dev-pki-cacerts`, bukan di repo. Root CA private key tidak dipakai. CSR dibuat oleh `scripts/create-csr.sh`, verifikasi oleh `scripts/verify-pki.sh`. Prometheus dan Alertmanager tidak memakai mTLS sesuai batasan CFK 3.3.
 
 Catatan Helm: CFK 3.3 membutuhkan Helm 3. Versi yang direkomendasikan 3.22.1.
 Biner dev memakai `assets/tools/helm3/helm` dan tidak disimpan di git.

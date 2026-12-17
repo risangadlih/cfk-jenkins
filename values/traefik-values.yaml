@@ -12,6 +12,7 @@ deployment:
           app.kubernetes.io/name: traefik
 
 image:
+  registry: ${REGISTRY}
   repository: traefik
   tag: v3.7.13
   pullPolicy: Always
