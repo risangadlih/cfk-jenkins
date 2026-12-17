@@ -62,24 +62,29 @@ done
 [ "${GONE}" -eq 1 ] && ok "connector ftest-datagen hilang" || bad "connector ftest-datagen masih ada (HTTP ${CODE})"
 
 echo "================ DELETE ksqlDB: stream FTEST_ORDERS + topik ftest-orders ================"
-R=$(ksql_req "DROP STREAM IF EXISTS FTEST_ORDERS DELETE TOPIC;")
-echo "$R" | grep -qiE '"error_code"|error' && bad "ksqlDB DROP STREAM: $R" || ok "ksqlDB DROP STREAM dieksekusi"
-
-GONE=0
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
-  R=$(ksql_req "SHOW STREAMS;")
-  if ! has_name "$R" "FTEST_ORDERS"; then GONE=1; break; fi
-  sleep 2
+STREAM_GONE=0
+TOPIC_GONE=0
+for ATTEMPT in 1 2 3 4; do
+  R=$(ksql_req "DROP STREAM IF EXISTS FTEST_ORDERS DELETE TOPIC;")
+  if echo "$R" | grep -qiE '"error_code"|error'; then
+    echo "PERCOBAAN ${ATTEMPT}/4: ksqlDB DROP STREAM gagal: $R"
+  else
+    echo "PERCOBAAN ${ATTEMPT}/4: ksqlDB DROP STREAM dieksekusi"
+  fi
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    RS=$(ksql_req "SHOW STREAMS;")
+    RT=$(ksql_req "SHOW TOPICS;")
+    ! has_name "$RS" "FTEST_ORDERS" && STREAM_GONE=1
+    ! has_name "$RT" "ftest-orders" && TOPIC_GONE=1
+    if [ "${STREAM_GONE}" -eq 1 ] && [ "${TOPIC_GONE}" -eq 1 ]; then break; fi
+    sleep 2
+  done
+  if [ "${STREAM_GONE}" -eq 1 ] && [ "${TOPIC_GONE}" -eq 1 ]; then break; fi
+  # Timeout DELETE_TOPICS pada controller KRaft bisa pulih; ulangi statement.
+  sleep 5
 done
-[ "${GONE}" -eq 1 ] && ok "stream FTEST_ORDERS hilang" || bad "stream FTEST_ORDERS masih ada"
-
-GONE=0
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
-  R=$(ksql_req "SHOW TOPICS;")
-  if ! has_name "$R" "ftest-orders"; then GONE=1; break; fi
-  sleep 2
-done
-[ "${GONE}" -eq 1 ] && ok "topik ftest-orders hilang" || bad "topik ftest-orders masih ada"
+[ "${STREAM_GONE}" -eq 1 ] && ok "stream FTEST_ORDERS hilang" || bad "stream FTEST_ORDERS masih ada"
+[ "${TOPIC_GONE}" -eq 1 ] && ok "topik ftest-orders hilang" || bad "topik ftest-orders masih ada"
 
 echo "================ DELETE SR: subject ftest-value ================"
 # SR mewajibkan soft delete dulu sebelum permanent delete.

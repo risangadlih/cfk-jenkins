@@ -424,6 +424,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("scripts/delete-functional-artifacts.sh", func)
         self.assertIn("delete-functional-test.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
         self.assertIn("DROP STREAM IF EXISTS FTEST_ORDERS DELETE TOPIC", (ROOT / "tests/delete-functional-test.sh").read_text())
+        self.assertIn("for ATTEMPT in 1 2 3 4", (ROOT / "tests/delete-functional-test.sh").read_text())
         self.assertIn("ftest-datagen", (ROOT / "tests/delete-functional-test.sh").read_text())
         dt = (ROOT / "tests/delete-functional-test.sh").read_text()
         self.assertIn("ftest-value?permanent=true", dt)
