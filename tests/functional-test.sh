@@ -2,7 +2,7 @@
 # functional-test.sh - Functional test suite Confluent Platform (RBAC/MDS token).
 # Jalankan dari pod yang punya curl + akses DNS svc cluster (mis. test-client).
 # Sumber: runbook Section 7.x. Prasyarat: rolebinding cluster-scope CREATED
-# (crds/rbac-rolebindings.yaml) dan MDS Kafka Ready.
+# (crds/rbac-rolebindings.yaml + rbac-ftest-rolebindings.yaml) dan MDS Kafka Ready.
 #
 # Alur token MDS CP 8.x: GET /security/1.0/authenticate dengan Basic auth
 # → {"auth_token": "<jwt>"}. BUKAN POST/grant_type; field access_token kosong.

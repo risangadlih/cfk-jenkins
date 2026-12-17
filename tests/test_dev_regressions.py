@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.6.0.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.7.0.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,7 +34,7 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.6.0.md"), RUNBOOK.name)
+        self.assertTrue(RUNBOOK.name.endswith("v0.7.0.md"), RUNBOOK.name)
         self.assertIn("# Runbook Confluent Dev: v0.6.0", t)
 
     def test_pki_files_ikut_repo(self):
@@ -129,7 +129,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-dashboard-auth", dep)
         self.assertIn("helm uninstall", tea)
         self.assertIn("TEARDOWN_NS", tea)
-        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.6.0.md").read_text())
+        self.assertIn("TEARDOWN_NS", (ROOT / "runbook-confluent-dev-v0.7.0.md").read_text())
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
@@ -436,22 +436,31 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn('"${REPO_DIR}/crds/test-client.yaml"', func)
         rb = (ROOT / "jenkins/Jenkinsfile-confluent-dev-rbac").read_text()
         self.assertIn("CONFIRM in ['DRY-RUN', 'APPLY', 'DELETE']", rb)
-        self.assertIn("delete-rolebindings-ftest.sh", rb)
+        self.assertIn("delete-rolebindings-managed.sh", rb)
+        self.assertNotIn("delete-rolebindings-ftest.sh", rb)
+        self.assertNotIn("-ftest-", rb)
         self.assertIn('[ "${RBAC_CONFIRM}" = "DELETE" ]', rb)
-        script = (ROOT / "scripts/delete-rolebindings-ftest.sh").read_text()
+        managed = (ROOT / "scripts/delete-rolebindings-managed.sh").read_text()
+        self.assertIn("grep -v '^internal-'", managed)
+        self.assertIn("RBAC DELETE OK", managed)
+        # Binding ftest dipisah ke job functional testing.
+        ftest = (ROOT / "crds/rbac-ftest-rolebindings.yaml.template").read_text()
         for n in ("sr-ftest-devwrite-subject", "sr-ftest-devread-subject", "sr-ftest-resourceowner-subject",
                   "connect-ftest-resourceowner", "connect-ftest-devmanage",
                   "connect-ftest-devwrite", "connect-ftest-devread",
                   "ksql-ftest-devmanage", "ksql-ftest-devwrite", "ksql-ftest-devread"):
-            self.assertIn(n, script)
-        self.assertNotIn("kafkarestclass default \"", script.replace("get kafkarestclass default", ""))
-        self.assertNotIn("delete confluentrolebinding \"${N}\"", script.split("for N in \"${FTEST[@]}\"")[0])
-        self.assertIn("RBAC DELETE OK", script)
-        self.assertIn("sr-ftest-resourceowner-subject", (ROOT / "crds/rbac-rolebindings.yaml.template").read_text())
+            self.assertIn(n, ftest)
+        self.assertNotIn("-ftest-", (ROOT / "crds/rbac-rolebindings.yaml.template").read_text())
+        self.assertIn("apply-ftest-rolebindings.sh", func)
+        self.assertIn("rbac-ftest-rolebindings.yaml", func)
+        self.assertIn("delete-rolebindings-ftest.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
+        script = (ROOT / "scripts/delete-rolebindings-ftest.sh").read_text()
+        self.assertIn("FUNCTIONAL RBAC DELETE OK", script)
         rb_runbook = RUNBOOK.read_text()
         self.assertIn("`DRY-RUN`, `APPLY`, `DELETE`", rb_runbook)
         self.assertIn("`DRY-RUN`, `RUN`, `DELETE`", rb_runbook)
         self.assertIn("FUNCTIONAL DELETE OK", rb_runbook)
+        self.assertIn("RBAC FTEST OK", rb_runbook)
         self.assertIn("RBAC DELETE OK", rb_runbook)
         self.assertIn("Pre-flight DRY-RUN OK", rb_runbook)
 

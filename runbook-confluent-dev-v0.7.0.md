@@ -389,13 +389,13 @@ Ekspektasi:
 3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
 4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
 5. Cek baris `RBAC OK: semua rolebinding CREATED`.
-6. Untuk menghapus hanya 10 binding uji fungsional (`-ftest-`), ulangi dengan `RBAC_CONFIRM` = `DELETE`; cek baris `RBAC DELETE OK: 10 ftest dihapus, internal tetap`.
-7. Setelah `DELETE`, functional suite `RUN` gagal sampai `APPLY` dijalankan lagi. Urutan: `APPLY` -> functional `RUN` -> `DELETE` bila ingin binding ftest bersih.
+6. Ulangi dengan `RBAC_CONFIRM` = `DELETE` untuk mencabut semua binding non-internal; cek baris `RBAC DELETE OK: binding non-internal dihapus, 9 binding internal-* tetap`.
+7. Setelah `DELETE`, jalankan `RBAC_CONFIRM` = `APPLY` lagi sebelum job lain butuh binding. Binding uji fungsional (`-ftest-`) tidak dibuat job ini; job `confluent-dev-functional-testing` mode `RUN` yang membuatnya.
 
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
-- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; semua rolebinding CREATED.
-- Mode `DELETE`: 10 binding `ftest` dihapus; binding internal/operator (16 template + 9 `internal-*`) dan `KafkaRestClass default` tidak tersentuh.
+- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 16 binding template CREATED; total 34 binding dengan 9 `internal-*`.
+- Mode `DELETE`: semua binding non `internal-*` dihapus; 9 binding `internal-*` dan `KafkaRestClass default` tetap. Binding `ftest` tidak dikelola job ini.
 
 ## 4.3 Gate CR ready
 
@@ -438,19 +438,20 @@ Referensi:
 1. Buka job `confluent-dev-functional-testing`.
 2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `DRY-RUN` (default), klik **Build**.
 3. Cek baris `Pre-flight DRY-RUN OK`, `MODE DRY-RUN: functional suite dilewati`, dan `STATUS-RESOURCE-OK`; pod `test-client` tidak dibuat dan suite tidak dijalankan.
-4. Ulangi dengan `FUNCTIONAL_CONFIRM` = `RUN`.
+4. Ulangi dengan `FUNCTIONAL_CONFIRM` = `RUN`; job membuat 10 rolebinding ftest sebelum suite.
 5. Klik **Build**, buka **Console Output**.
-6. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
-7. Cek baris `RBAC rolebinding CREATED`.
-8. Cek baris `STATUS-RESOURCE-OK`.
-9. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL DELETE OK: connector, stream/topik, subject, dan pod test-client bersih.`
-10. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, dan subject `ftest-value` tidak ada. Rolebinding `ftest` (10 binding, termasuk `sr-ftest-resourceowner-subject` untuk hapus subject SR) tidak disentuh; hapus lewat job `confluent-dev-rbac` dengan `RBAC_CONFIRM` = `DELETE`.
-11. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE` -> `RBAC DELETE` (bila ingin bersih total). functional `DELETE` butuh rolebinding `ftest` masih ada; bila sudah `RBAC DELETE`, jalankan `RBAC APPLY` dulu.
+6. Cek baris `RBAC FTEST OK: 10 rolebinding ftest CREATED`.
+7. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
+8. Cek baris `RBAC rolebinding CREATED`.
+9. Cek baris `STATUS-RESOURCE-OK`.
+10. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus` dan `FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih.`
+11. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, subject `ftest-value`, dan 10 rolebinding `ftest` tidak ada. Binding `internal-*` tidak disentuh.
+12. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE`. `RBAC DELETE` dipakai terpisah bila ingin mencabut semua binding non-internal.
 
 Ekspektasi:
-- `DRY-RUN`: hanya cek read-only (`URL UI`, `RBAC dan C3`, `Status resource`) dan validasi server manifest `test-client`; tidak membuat pod, tidak port-forward, tidak exec, tidak menjalankan `run-functional-test.sh`.
-- `RUN`: `FAIL=0` dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
-- `DELETE`: hanya cleanup artifak suite fungsional. Script membuat `test-client` sementara bila pod belum ada, menjalankan `tests/delete-functional-test.sh` in-pod, menghapus `/tmp/cli.properties` di `ksqldb-0`, lalu menghapus pod `test-client`. Stage URL/C3/status dilewati. Build `Success` hanya bila connector, stream/topik, dan subject terverifikasi hilang.
+- `DRY-RUN`: hanya cek read-only (`URL UI`, `RBAC dan C3`, `Status resource`) dan validasi server manifest `test-client` serta 10 rolebinding ftest; tidak membuat pod, tidak apply, tidak port-forward, tidak exec, tidak menjalankan `run-functional-test.sh`.
+- `RUN`: 10 rolebinding ftest CREATED, `FAIL=0`, dan status build `Success`; semua CR cluster-ready, semua PVC Bound, Control Center menjawab HTTP; test-client memakai mTLS ke SR, Connect, dan ksqlDB dengan identitas sertifikat Control Center.
+- `DELETE`: cleanup artifak suite fungsional. Script membuat `test-client` sementara bila pod belum ada, menjalankan `tests/delete-functional-test.sh` in-pod, menghapus `/tmp/cli.properties` di `ksqldb-0`, menghapus pod `test-client`, lalu menghapus 10 rolebinding ftest. Stage URL/C3/status dilewati. Build `Success` hanya bila connector, stream/topik, subject, pod, dan rolebinding ftest terverifikasi hilang.
 - Hapus subject SR `ftest-value` wajib dua langkah: soft delete (`DELETE /subjects/ftest-value`) lalu permanent (`?permanent=true`); butuh role `ResourceOwner` pada Subject `ftest` (`sr-ftest-resourceowner-subject`), karena `DeveloperManage` tidak punya izin Delete.
 
 # Section 7 Teardown Dev

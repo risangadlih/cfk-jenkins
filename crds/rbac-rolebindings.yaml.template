@@ -1,5 +1,3 @@
-
-
 apiVersion: platform.confluent.io/v1beta1
 kind: ConfluentRolebinding
 metadata:
@@ -10,7 +8,6 @@ spec:
     name: svc-cflt-sr
     type: user
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -23,7 +20,6 @@ spec:
     name: svc-cflt-connect
     type: user
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -36,7 +32,6 @@ spec:
     name: svc-cflt-ksql
     type: user
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -49,7 +44,6 @@ spec:
     name: svc-cflt-c3
     type: user
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -65,67 +59,6 @@ spec:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: SecurityAdmin
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: sr-ftest-devwrite-subject
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-sr
-    type: user
-  clustersScopeByIds:
-    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperWrite
-  resourcePatterns:
-  - resourceType: Subject
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: sr-ftest-devread-subject
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-sr
-    type: user
-  clustersScopeByIds:
-    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperRead
-  resourcePatterns:
-  - resourceType: Subject
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: sr-ftest-resourceowner-subject
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-sr
-    type: user
-  clustersScopeByIds:
-    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: ResourceOwner
-  resourcePatterns:
-  - resourceType: Subject
-    patternType: PREFIXED
-    name: ftest
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -141,87 +74,6 @@ spec:
     connectClusterId: ${NAMESPACE}.connect
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: SecurityAdmin
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: connect-ftest-resourceowner
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-connect
-    type: user
-  clustersScopeByIds:
-    connectClusterId: ${NAMESPACE}.connect
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: ResourceOwner
-  resourcePatterns:
-  - resourceType: Connector
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: connect-ftest-devmanage
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-connect
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperManage
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: connect-ftest-devwrite
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-connect
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperWrite
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: connect-ftest-devread
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-connect
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperRead
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-  - resourceType: Group
-    patternType: PREFIXED
-    name: connect-ftest
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -237,67 +89,6 @@ spec:
     ksqlClusterId: ${NAMESPACE}.ksqldb_
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: SecurityAdmin
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: ksql-ftest-devmanage
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-ksql
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperManage
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: ksql-ftest-devwrite
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-ksql
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperWrite
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-
----
-
-apiVersion: platform.confluent.io/v1beta1
-kind: ConfluentRolebinding
-metadata:
-  name: ksql-ftest-devread
-  namespace: ${NAMESPACE}
-spec:
-  principal:
-    name: svc-cflt-ksql
-    type: user
-  clustersScopeByIds:
-    kafkaClusterId: ${KAFKA_CLUSTER_ID}
-  role: DeveloperRead
-  resourcePatterns:
-  - resourceType: Topic
-    patternType: PREFIXED
-    name: ftest
-  - resourceType: Group
-    patternType: PREFIXED
-    name: ftest
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -312,7 +103,6 @@ spec:
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: ClusterAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -330,7 +120,6 @@ spec:
     connectClusterId: ${NAMESPACE}.connect
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: ClusterAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -351,7 +140,6 @@ spec:
   - resourceType: Connector
     patternType: LITERAL
     name: "*"
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -372,7 +160,6 @@ spec:
   - resourceType: KsqlCluster
     patternType: LITERAL
     name: ksql-cluster
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -396,7 +183,6 @@ spec:
   - resourceType: Kek
     patternType: LITERAL
     name: "*"
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -413,7 +199,6 @@ spec:
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -430,7 +215,6 @@ spec:
   clustersScopeByIds:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1
@@ -447,7 +231,6 @@ spec:
   clustersScopeByIds:
     connectClusterId: ${NAMESPACE}.connect
   role: SystemAdmin
-
 ---
 
 apiVersion: platform.confluent.io/v1beta1

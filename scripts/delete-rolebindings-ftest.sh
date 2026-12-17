@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # delete-rolebindings-ftest.sh - Hapus 10 ConfluentRoleBinding uji fungsional (ftest).
+# Dipakai job confluent-dev-functional-testing mode DELETE.
 # Binding internal/operator dan KafkaRestClass tidak disentuh.
 set -euo pipefail
 
@@ -49,4 +50,4 @@ NON_FTEST_AFTER=$(non_ftest_count)
 kubectl -n "${NAMESPACE}" get kafkarestclass default >/dev/null \
   || { echo "GAGAL: KafkaRestClass default tidak ada"; exit 1; }
 
-echo "RBAC DELETE OK: 10 ftest dihapus, internal tetap (${NON_FTEST_AFTER} binding non-ftest)."
+echo "FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus, internal tetap (${NON_FTEST_AFTER} binding non-ftest)."

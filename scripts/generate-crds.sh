@@ -26,7 +26,7 @@ done
 VARS='${NAMESPACE} ${TRAEFIK_NAMESPACE} ${DOMAIN} ${REGISTRY} ${NEXUS_URL} ${STORAGE_CLASS} ${LDAP_HOST} ${LDAP_PORT} ${LDAP_USER_BASE} ${LDAP_GROUP_BASE} ${MDS_ADMIN_USER} ${KAFKA_USER} ${KAFKA_NODE_0} ${KAFKA_NODE_1} ${KAFKA_NODE_2} ${CONNECT_NODE} ${C3_NODE}'
 
 RENDERED=""
-for T in kafka-kraft confluent-components rbac-rolebindings kafka-restclass traefik-routes bootstrap-service test-client; do
+for T in kafka-kraft confluent-components rbac-rolebindings rbac-ftest-rolebindings kafka-restclass traefik-routes bootstrap-service test-client; do
   envsubst "${VARS}" < "${CR_DIR}/${T}.yaml.template" > "${CR_DIR}/${T}.yaml"
   RENDERED="${RENDERED} ${CR_DIR}/${T}.yaml"
 done

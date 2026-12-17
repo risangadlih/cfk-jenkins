@@ -5,7 +5,7 @@
 //   - Agent image standar jenkins/inbound-agent + tool statis di PVC (Jalur B)
 //   - Job confluent-dev-deploy sudah SUCCESS sampai stage Kafka + KRaft
 // Parameter RBAC_CONFIRM: DRY-RUN (default) = dry-run server; APPLY = terapkan;
-// DELETE = hapus 9 rolebinding ftest saja (internal dan KafkaRestClass tetap).
+// DELETE = hapus semua rolebinding non internal-* (binding internal-* tetap).
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -74,7 +74,7 @@ set +x
           set -eu
           . "${ENVFILE}"
           if [ "${RBAC_CONFIRM}" = "DELETE" ]; then
-            bash "${REPO_DIR}/scripts/delete-rolebindings-ftest.sh"
+            bash "${REPO_DIR}/scripts/delete-rolebindings-managed.sh"
             exit 0
           fi
           export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"

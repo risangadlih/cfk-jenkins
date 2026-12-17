@@ -1,0 +1,188 @@
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-ftest-devwrite-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-ftest-devread-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-ftest-resourceowner-subject
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-resourceowner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Connector
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devmanage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devwrite
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-ftest-devread
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+  - resourceType: Group
+    patternType: PREFIXED
+    name: connect-ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devmanage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devwrite
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperWrite
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-ftest-devread
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: PREFIXED
+    name: ftest
+  - resourceType: Group
+    patternType: PREFIXED
+    name: ftest

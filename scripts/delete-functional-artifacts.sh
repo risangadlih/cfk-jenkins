@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # delete-functional-artifacts.sh - Bersihkan artifak suite fungsional dari host Jenkins.
 # Siapkan test-client sementara bila perlu, jalankan tests/delete-functional-test.sh
-# in-pod, bersihkan file sementara di ksqldb-0, lalu hapus pod test-client.
-# Rolebinding ftest tetap dihapus job confluent-dev-rbac (RBAC_CONFIRM=DELETE).
+# in-pod, bersihkan file sementara di ksqldb-0, hapus pod test-client, lalu hapus
+# 10 rolebinding ftest.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,4 +43,7 @@ cleanup
 trap - EXIT
 kubectl -n "${NS}" get pod test-client >/dev/null 2>&1 \
   && { echo "GAGAL: pod test-client masih ada setelah cleanup"; exit 1; }
-echo "FUNCTIONAL DELETE OK: connector, stream/topik, subject, dan pod test-client bersih."
+
+# Rolebinding ftest dihapus setelah artifak, karena cleanup in-pod memakai binding ini.
+bash "${SCRIPT_DIR}/delete-rolebindings-ftest.sh"
+echo "FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih."

@@ -3,8 +3,8 @@
 // sudah selesai. Pod test-client dibuat ulang bila tidak ada.
 // Gate: URL UI, C3 cluster visibility, RBAC, telemetri, mTLS, dan functional suite tanpa FAIL.
 // Parameter FUNCTIONAL_CONFIRM: DRY-RUN (default) = cek read-only + validasi server;
-// RUN = buat test-client, telemetri, dan jalankan functional suite;
-// DELETE = bersihkan artifak suite (connector, stream/topik, subject, pod test-client).
+// RUN = buat test-client, rolebinding ftest, telemetri, dan jalankan functional suite;
+// DELETE = bersihkan artifak suite (connector, stream/topik, subject, rolebinding ftest, pod test-client).
 
 node('cflt-agent') {
   timeout(time: 30, unit: 'MINUTES') {
@@ -68,6 +68,10 @@ set +x
         '''
       }
 
+      stage('Generate CR') {
+        sh 'set +x; bash "${REPO_DIR}/scripts/generate-crds.sh"'
+      }
+
       stage('Pre-flight') {
         sh '''
 set +x
@@ -91,6 +95,24 @@ set +x
             envsubst < "${REPO_DIR}/crds/test-client.yaml.template" | kubectl apply --dry-run=server -f -
             STATE=$(kubectl -n "${NAMESPACE}" get pod test-client -o jsonpath='{.status.phase}' 2>/dev/null || true)
             echo "Pre-flight DRY-RUN OK: manifest test-client valid; pod test-client ${STATE:-belum ada}."
+          fi
+        '''
+      }
+
+      stage('RBAC ftest') {
+        sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          if [ "${FUNCTIONAL_CONFIRM}" = "RUN" ]; then
+            bash "${REPO_DIR}/scripts/apply-ftest-rolebindings.sh"
+          elif [ "${FUNCTIONAL_CONFIRM}" = "DRY-RUN" ]; then
+            export KAFKA_CLUSTER_ID="$(kubectl -n "${NAMESPACE}" get kafka kafka -o jsonpath='{.status.clusterID}')"
+            [ -n "${KAFKA_CLUSTER_ID}" ] || { echo "GAGAL: KAFKA_CLUSTER_ID kosong, Kafka belum Ready"; exit 1; }
+            envsubst < "${REPO_DIR}/crds/rbac-ftest-rolebindings.yaml" | kubectl apply -f - --dry-run=server
+            echo "MODE DRY-RUN: rolebinding ftest lolos validasi sisi server, tidak di-apply."
+          else
+            echo "MODE DELETE: rolebinding ftest dihapus setelah artifak."
           fi
         '''
       }
