@@ -29,10 +29,21 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
+          if grep -qE '\$\(|`' "${DEV_SECRETS}"; then
+            echo "GAGAL: credential dev-secrets-env memuat substitusi perintah"; exit 1
+          fi
+          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
           { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
-          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
-          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
+          BAD=$(grep -vE '^(#.*|[[:space:]]*|export [A-Za-z_][A-Za-z0-9_]*=.*)$' "${ENVFILE}" | head -5)
+          [ -z "${BAD}" ] || { echo "GAGAL: baris tidak dikenal di envfile: ${BAD}"; exit 1; }
+          DUP=$(sed -nE 's/^export ([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "${ENVFILE}" | sort | uniq -d)
+          [ -z "${DUP}" ] || { echo "GAGAL: variabel ganda di envfile: ${DUP}"; exit 1; }
+          MISSING=""
+          for K in $(printf '%s' "${SECRETS}" | tr '|' ' '); do
+            [ "$(grep -cE "^export ${K}=" "${ENVFILE}")" -eq 1 ] || MISSING="${MISSING} ${K}"
+          done
+          [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 13 baris export."; exit 1; }
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -107,6 +118,11 @@ set +x
           fi
 
           if kubectl get namespace "${NS}" >/dev/null 2>&1; then
+            for C in "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
+              kubectl get namespace "${C}" >/dev/null 2>&1 || continue
+              NR=$(kubectl -n "${C}" get ingressroute,ingressroutetcp -o name 2>/dev/null | wc -l)
+              [ "${NR}" -eq 0 ] || { echo "GAGAL: ${NR} IngressRoute di ${C} masih memakai Traefik dev; teardown namespace itu dulu"; exit 1; }
+            done
             echo "[DELETE] Uninstall release Helm di ${NS}..."
             RELS=$(helm list -n "${NS}" -q --all)
             for R in ${RELS}; do

@@ -43,14 +43,12 @@ kubectl -n "${MON_NS}" create secret generic grafana-admin \
 TLS_DIR="${CERT_DIR:-${PROJECT_DIR}/certs}"
 CERT_FULLCHAIN="${CERT_FULLCHAIN:-${TLS_DIR}/fullchain.pem}"
 CERT_PRIVKEY="${CERT_PRIVKEY:-${TLS_DIR}/privkey.pem}"
-if ! kubectl -n "${MON_NS}" get secret traefik-tls >/dev/null 2>&1; then
-  test -s "${CERT_FULLCHAIN}" || { echo "GAGAL: ${CERT_FULLCHAIN} tidak ada"; exit 1; }
-  test -s "${CERT_PRIVKEY}" || { echo "GAGAL: ${CERT_PRIVKEY} tidak ada"; exit 1; }
-  kubectl -n "${MON_NS}" create secret tls traefik-tls \
-    --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \
-    --dry-run=client -o yaml | kubectl apply -f -
-  echo "traefik-tls dibuat dari sertifikat platform di ${MON_NS}."
-fi
+test -s "${CERT_FULLCHAIN}" || { echo "GAGAL: ${CERT_FULLCHAIN} tidak ada"; exit 1; }
+test -s "${CERT_PRIVKEY}" || { echo "GAGAL: ${CERT_PRIVKEY} tidak ada"; exit 1; }
+kubectl -n "${MON_NS}" create secret tls traefik-tls \
+  --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+echo "traefik-tls disinkronkan dari sertifikat platform di ${MON_NS}."
 
 sed -e "s|__STORAGE_CLASS__|${STORAGE_CLASS}|g" -e "s|__NAMESPACE__|${NAMESPACE}|g" \
   "${PROJECT_DIR}/values/monitoring/prometheus-values.yaml" > "${WORK}/prometheus-values.yaml"

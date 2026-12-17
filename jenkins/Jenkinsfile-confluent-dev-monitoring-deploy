@@ -99,12 +99,10 @@ set +x
           . "${ENVFILE}"
           test -s "${CERT_FULLCHAIN:-}" || { echo "GAGAL: credential dev-pki-fullchain tidak tersedia"; exit 1; }
           test -s "${CERT_PRIVKEY:-}" || { echo "GAGAL: credential dev-pki-privkey tidak tersedia"; exit 1; }
-          if ! kubectl -n "${MONITORING_NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
-            kubectl -n "${MONITORING_NAMESPACE}" create secret tls traefik-tls \\
-              --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \\
-              --dry-run=client -o yaml | kubectl apply -f -
-            echo "traefik-tls dibuat dari sertifikat platform di ${MONITORING_NAMESPACE}."
-          fi
+          kubectl -n "${MONITORING_NAMESPACE}" create secret tls traefik-tls \\
+            --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \\
+            --dry-run=client -o yaml | kubectl apply -f -
+          echo "traefik-tls disinkronkan dari sertifikat platform di ${MONITORING_NAMESPACE}."
           echo "CERTS-OK: traefik-tls siap di ${MONITORING_NAMESPACE}"
           '''
         } else {

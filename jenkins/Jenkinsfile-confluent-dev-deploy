@@ -282,12 +282,10 @@ set +x
           set -eu
             PULL_SECRETS_ONLY=1 bash "${REPO_DIR}/scripts/create-secrets.sh"
             . "${ENVFILE}"
-            if ! kubectl -n "${NAMESPACE}" get secret traefik-tls >/dev/null 2>&1; then
-              kubectl -n "${NAMESPACE}" create secret tls traefik-tls \
-                --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \
-                --dry-run=client -o yaml | kubectl apply -f -
-              echo "traefik-tls dibuat dari sertifikat platform di ${NAMESPACE}."
-            fi
+            kubectl -n "${NAMESPACE}" create secret tls traefik-tls \
+              --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \
+              --dry-run=client -o yaml | kubectl apply -f -
+            echo "traefik-tls disinkronkan dari sertifikat platform di ${NAMESPACE}."
           '''
         } else {
           sh '''

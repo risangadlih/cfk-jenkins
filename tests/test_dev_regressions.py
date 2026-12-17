@@ -58,7 +58,7 @@ class DevRegressionTests(unittest.TestCase):
 
     def test_traefik_tls_ownership(self):
         t = RUNBOOK.read_text()
-        self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
+        self.assertIn("dibuat `create-secrets.sh` dari path credential PKI", t)
         self.assertNotIn("salinan `traefik-tls` di `jenkins`", t)
         self.assertNotIn("JENKINS_NAMESPACE", t)
         tr = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
@@ -79,7 +79,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("JENKINS_NAMESPACE", (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text())
         self.assertNotIn("jenkins", [h for h in (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text().split("for H in ")[1].split(";")[0].split()])
         mon = (ROOT / "scripts/deploy-monitoring.sh").read_text()
-        self.assertIn("dibuat dari sertifikat platform", mon)
+        self.assertIn("disinkronkan dari sertifikat platform", mon)
         csr = (ROOT / "scripts/create-csr.sh").read_text()
         self.assertNotIn("restproxy", csr)
         self.assertIn("2>/dev/null", (ROOT / "scripts/verify-pki.sh").read_text())
@@ -277,7 +277,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("mountedVolumes", cr)
         self.assertNotIn("mountedVolumes", kk)
         self.assertIn("url: http://controlcenter", kk)
-        self.assertIn("dibuat `create-secrets.sh` dari `certs/`", t)
+        self.assertIn("dibuat `create-secrets.sh` dari path credential PKI", t)
         self.assertNotIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
         self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
@@ -405,13 +405,14 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("permata-config.env", t, f.name)
         dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertIn("PRE-FLIGHT OK", dep)
-        self.assertIn("kubectl auth can-i create namespace", dep)
+        self.assertIn("kubectl auth can-i ${C}", dep)
         self.assertIn("tool ${T} tidak ada di image agent", dep)
         self.assertIn("K8S_MATRIX", dep)
         self.assertIn("ALLOW-LAB", dep)
         self.assertIn("MATRIX-OK", dep)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
-            self.assertIn("NSEC", f.read_text(), f.name)
+            t = f.read_text()
+            self.assertTrue("NSEC" in t or "kunci rahasia hilang atau ganda" in t, f.name)
         deploy = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("Gate CR ready", deploy)
         # S0-S8 milik job checklist; job deploy hanya deploy CFK.

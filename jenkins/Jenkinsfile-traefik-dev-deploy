@@ -41,11 +41,21 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
+          if grep -qE '\$\(|`' "${DEV_SECRETS}"; then
+            echo "GAGAL: credential dev-secrets-env memuat substitusi perintah"; exit 1
+          fi
           SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
           { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
-          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
-          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
+          BAD=$(grep -vE '^(#.*|[[:space:]]*|export [A-Za-z_][A-Za-z0-9_]*=.*)$' "${ENVFILE}" | head -5)
+          [ -z "${BAD}" ] || { echo "GAGAL: baris tidak dikenal di envfile: ${BAD}"; exit 1; }
+          DUP=$(sed -nE 's/^export ([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "${ENVFILE}" | sort | uniq -d)
+          [ -z "${DUP}" ] || { echo "GAGAL: variabel ganda di envfile: ${DUP}"; exit 1; }
+          MISSING=""
+          for K in $(printf '%s' "${SECRETS}" | tr '|' ' '); do
+            [ "$(grep -cE "^export ${K}=" "${ENVFILE}")" -eq 1 ] || MISSING="${MISSING} ${K}"
+          done
+          [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 13 baris export."; exit 1; }
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -101,7 +111,10 @@ set +x
                fi ;;
           esac
           [ "$(kubectl get nodes --no-headers | awk '$2=="Ready"' | wc -l)" -ge 3 ] || { echo "GAGAL: node Ready kurang dari 3"; exit 1; }
-          kubectl get storageclass "${STORAGE_CLASS}" >/dev/null || { echo "GAGAL: StorageClass ${STORAGE_CLASS} tidak ada"; exit 1; }
+          for V in TRAEFIK_NAMESPACE NAMESPACE MONITORING_NAMESPACE DOMAIN INGRESS_VIP REGISTRY REGISTRY_USER REGISTRY_PASS; do
+            [ -n "$(printenv "${V}" || true)" ] || { echo "GAGAL: variabel ${V} kosong"; exit 1; }
+          done
+          [ -f "${PROJECT_DIR}/assets/charts/traefik-41.7.1.tgz" ] || { echo "GAGAL: chart Traefik tidak ada"; exit 1; }
           HELM_V=$(${PROJECT_DIR}/assets/tools/helm3/helm version --short 2>/dev/null || helm version --short)
           echo "Helm: ${HELM_V}"
           case "${HELM_V}" in v3.*) ;; *) echo "GAGAL: Helm harus versi 3.x, terbaca ${HELM_V}"; exit 1 ;; esac
@@ -116,9 +129,14 @@ set +x
             -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/traefik/manifests/${TRAEFIK_TAG}")
           [ "${IMG_CODE}" = "200" ] || { echo "GAGAL: image ${REGISTRY}/traefik:${TRAEFIK_TAG} tidak ada di registry (HTTP ${IMG_CODE})"; exit 1; }
           echo "IMAGE-OK: ${REGISTRY}/traefik:${TRAEFIK_TAG}"
-          kubectl auth can-i create namespace >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh create namespace"; exit 1; }
-          timeout 5 bash -c "</dev/tcp/${LDAP_HOST}/${LDAP_PORT}" || { echo "GAGAL: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1; }
-          echo "PRE-FLIGHT OK: kubernetes ${KVER}, namespace ${NAMESPACE}, storage ${STORAGE_CLASS}, ${HELM_V}, LDAP ok, RBAC ok"
+          for C in "create namespace" "create clusterrole" "create clusterrolebinding" \
+                   "create deployment.apps -n ${TRAEFIK_NAMESPACE}" \
+                   "create service -n ${TRAEFIK_NAMESPACE}" \
+                   "create secret -n ${TRAEFIK_NAMESPACE}" \
+                   "update deployments.apps -n ${TRAEFIK_NAMESPACE}"; do
+            kubectl auth can-i ${C} >/dev/null || { echo "GAGAL: ServiceAccount tidak boleh: ${C}"; exit 1; }
+          done
+          echo "PRE-FLIGHT OK: kubernetes ${KVER}, namespace ${NAMESPACE}, ${HELM_V}, image registry, RBAC ok"
         '''
       }
 
@@ -151,15 +169,23 @@ set +x
           set -eu
           . "${ENVFILE}"
           kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+          MANIFEST="${WORKSPACE}/work/values/traefik-secrets.yaml"
+          trap 'rm -f "${MANIFEST}"' EXIT
+          umask 077
+          : > "${MANIFEST}"
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret docker-registry local-registry \\
             --docker-server="${REGISTRY}" --docker-username="${REGISTRY_USER:-admin}" \\
-            --docker-password="${REGISTRY_PASS}" --dry-run=client -o yaml | kubectl apply -f -
+            --docker-password="${REGISTRY_PASS}" --dry-run=client -o yaml >> "${MANIFEST}"
+          echo '---' >> "${MANIFEST}"
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret tls traefik-tls \\
             --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \\
-            --dry-run=client -o yaml | kubectl apply -f -
+            --dry-run=client -o yaml >> "${MANIFEST}"
+          echo '---' >> "${MANIFEST}"
           HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
-            --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml | kubectl apply -f -
+            --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml >> "${MANIFEST}"
+          kubectl apply --dry-run=server -f "${MANIFEST}"
+          kubectl apply -f "${MANIFEST}"
           '''
         } else {
           sh '''

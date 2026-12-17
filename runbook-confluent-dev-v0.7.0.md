@@ -57,7 +57,7 @@ ENVFILE=env/.env.dev.template bash scripts/verify-pki.sh
 ```
 
 Ekspektasi:
-- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` dibuat `create-secrets.sh` dari `certs/`; `traefik-tls` di `traefik-dev` dan `confluent-dev`; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
+- `kafka-tls`, `kraftcontroller-tls`, `schemaregistry-tls`, `connect-tls`, `ksqldb-tls`, `controlcenter-tls`, `prometheus-tls`, `alertmanager-tls`, `rootca`, dan `traefik-tls` dibuat `create-secrets.sh` dari path credential PKI; `traefik-tls` di `traefik-dev`, `confluent-dev`, dan `monitoring-dev`; Prometheus dan Alertmanager tanpa mTLS; tidak ada root CA private key di repo, Jenkins, atau cluster.
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-manage-certificates.html
@@ -288,7 +288,7 @@ Ekspektasi:
 10. Pastikan baris itu memuat namespace `confluent-dev`.
 
 Ekspektasi:
-- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, StorageClass, Helm 3.x, image agent standar, RBAC ServiceAccount, LDAP reachable, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
+- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, Helm 3.x, image agent standar, image Traefik dari Nexus, RBAC ServiceAccount, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
 
 # Section 1 Bersihkan Lab
 
@@ -407,7 +407,7 @@ Ekspektasi:
 
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
-- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 15 binding template CREATED; total 24 binding dengan 9 `internal-*`.
+- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 15 binding template CREATED; total 24 binding dengan 9 `internal-*`. Binding SystemAdmin `svc-cflt-sr`, `svc-cflt-connect`, dan `svc-cflt-ksql` dibatasi ke cluster komponennya, bukan global.
 - Mode `DELETE`: 15 binding terkelola dihapus; 9 binding `internal-*`, binding `ftest`, dan `KafkaRestClass default` tetap. Job menolak DELETE bila binding `-ftest-` masih ada; jalankan functional DELETE dulu.
 
 ## 4.3 Gate CR ready
@@ -439,7 +439,7 @@ Referensi:
 4. Buka **Console Output**, cek baris `CERTS-OK`, `prometheus-server`, dan `grafana` Ready.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls` dibuat di `monitoring-dev` dari `certs/`, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` di `monitoring-dev` memakai `grafana.confluent-dev.playground.id` dan dilayani Traefik di `traefik-dev` karena providernya memantau `monitoring-dev`.
+- Job `Success`; Secret `traefik-tls` disinkronkan di `monitoring-dev` dari credential PKI, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` di `monitoring-dev` memakai `grafana.confluent-dev.playground.id` dan dilayani Traefik di `traefik-dev` karena providernya memantau `monitoring-dev`.
 
 # Section 6 Validasi
 
@@ -510,6 +510,7 @@ Ekspektasi:
 Ekspektasi:
 - Namespace target hilang; Traefik platform di `traefik` tetap ada.
 - Target tetap `traefik-dev`. Job menolak `TEARDOWN_NS` dan namespace lain. Hanya release `traefik` yang di-uninstall.
+- Mode DELETE menolak berjalan bila `confluent-dev` atau `monitoring-dev` masih berisi IngressRoute atau IngressRouteTCP.
 
 Langkah:
 
