@@ -114,8 +114,19 @@ set +x
           for V in TRAEFIK_NAMESPACE NAMESPACE MONITORING_NAMESPACE DOMAIN INGRESS_VIP REGISTRY REGISTRY_USER REGISTRY_PASS; do
             [ -n "$(printenv "${V}" || true)" ] || { echo "GAGAL: variabel ${V} kosong"; exit 1; }
           done
-          [ -f "${PROJECT_DIR}/assets/charts/traefik-41.7.1.tgz" ] || { echo "GAGAL: chart Traefik tidak ada"; exit 1; }
-          HELM_V=$(${PROJECT_DIR}/assets/tools/helm3/helm version --short 2>/dev/null || helm version --short)
+          HELM_BIN="${PROJECT_DIR}/assets/tools/helm3/helm"
+          [ -x "${HELM_BIN}" ] || { echo "GAGAL: ${HELM_BIN} tidak ada atau tidak executable"; exit 1; }
+          WANT_HELM=$(awk '$2=="helm"{print $1}' "${REPO_DIR}/assets/helm3.sha256")
+          GOT_HELM=$(sha256sum "${HELM_BIN}" | awk '{print $1}')
+          [ -n "${WANT_HELM}" ] && [ "${WANT_HELM}" = "${GOT_HELM}" ] || { echo "GAGAL: checksum Helm tidak cocok (${GOT_HELM} != ${WANT_HELM})"; exit 1; }
+          CHART="${PROJECT_DIR}/assets/charts/traefik-41.7.1.tgz"
+          [ -f "${CHART}" ] || { echo "GAGAL: chart Traefik tidak ada"; exit 1; }
+          WANT_CHART=$(awk '$2=="traefik-41.7.1.tgz"{print $1}' "${REPO_DIR}/assets/charts.sha256")
+          GOT_CHART=$(sha256sum "${CHART}" | awk '{print $1}')
+          [ -n "${WANT_CHART}" ] && [ "${WANT_CHART}" = "${GOT_CHART}" ] || { echo "GAGAL: checksum chart Traefik tidak cocok (${GOT_CHART} != ${WANT_CHART})"; exit 1; }
+          "${HELM_BIN}" show chart "${CHART}" | grep -q '^name: traefik' || { echo "GAGAL: nama chart bukan traefik"; exit 1; }
+          "${HELM_BIN}" show chart "${CHART}" | grep -q '^version: 41.7.1' || { echo "GAGAL: versi chart bukan 41.7.1"; exit 1; }
+          HELM_V=$("${HELM_BIN}" version --short)
           echo "Helm: ${HELM_V}"
           case "${HELM_V}" in v3.*) ;; *) echo "GAGAL: Helm harus versi 3.x, terbaca ${HELM_V}"; exit 1 ;; esac
           for T in kubectl jq envsubst openssl curl git sha256sum; do
@@ -124,7 +135,7 @@ set +x
           grep -q "inbound-agent" "${REPO_DIR}/assets/images.txt" || { echo "GAGAL: image agent tidak ada di images.txt"; exit 1; }
           TRAEFIK_TAG=$(awk '/^  tag:/{print $2}' "${REPO_DIR}/values/traefik-values.yaml")
           [ -n "${TRAEFIK_TAG}" ] || { echo "GAGAL: tag image Traefik tidak ada di values"; exit 1; }
-          IMG_CODE=$(curl -sk --max-time 20 -u "${REGISTRY_USER}:${REGISTRY_PASS}" \
+          IMG_CODE=$(curl -sS --cacert "${CERT_CACERTS}" --max-time 20 -u "${REGISTRY_USER}:${REGISTRY_PASS}" \
             -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
             -o /dev/null -w '%{http_code}' "https://${REGISTRY}/v2/traefik/manifests/${TRAEFIK_TAG}")
           [ "${IMG_CODE}" = "200" ] || { echo "GAGAL: image ${REGISTRY}/traefik:${TRAEFIK_TAG} tidak ada di registry (HTTP ${IMG_CODE})"; exit 1; }
@@ -168,10 +179,10 @@ set +x
 set +x
           set -eu
           . "${ENVFILE}"
-          kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-          MANIFEST="${WORKSPACE}/work/values/traefik-secrets.yaml"
-          trap 'rm -f "${MANIFEST}"' EXIT
+          TMPDIR=$(mktemp -d)
+          trap 'rm -rf "${TMPDIR}"' EXIT
           umask 077
+          MANIFEST="${TMPDIR}/traefik-secrets.yaml"
           : > "${MANIFEST}"
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret docker-registry local-registry \\
             --docker-server="${REGISTRY}" --docker-username="${REGISTRY_USER:-admin}" \\
@@ -181,9 +192,10 @@ set +x
             --cert="${CERT_FULLCHAIN}" --key="${CERT_PRIVKEY}" \\
             --dry-run=client -o yaml >> "${MANIFEST}"
           echo '---' >> "${MANIFEST}"
-          HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
+          HASH=$(printf '%s' "${TRAEFIK_DASHBOARD_PASS}" | openssl passwd -apr1 -stdin)
           kubectl -n "${TRAEFIK_NAMESPACE}" create secret generic traefik-dashboard-auth \\
             --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${HASH}" --dry-run=client -o yaml >> "${MANIFEST}"
+          kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
           kubectl apply --dry-run=server -f "${MANIFEST}"
           kubectl apply -f "${MANIFEST}"
           '''

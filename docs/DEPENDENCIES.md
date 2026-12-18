@@ -13,6 +13,8 @@ worktree dev, dan aset yang sengaja tidak dipakai.
 | `assets/dashboards` | `scripts/deploy-monitoring.sh` | ya |
 | `assets/images.txt` | `scripts/pre-deployment-checklist.sh` | ya |
 | `assets/tools.sha256` | Stage `Tools` job Traefik; manifest checksum tool dari Nexus | ya |
+| `assets/helm3.sha256` | Preflight Traefik; checksum binary Helm v3.22.1 | ya |
+| `assets/charts.sha256` | Preflight Traefik; checksum chart `traefik-41.7.1.tgz` | ya |
 | `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh` | ya |
 | `assets/images/jenkins-agent/Dockerfile` | Build agent dev `jenkins/inbound-agent:cflt-tools` di Nexus | ya |
 | `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |

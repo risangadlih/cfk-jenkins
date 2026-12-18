@@ -67,6 +67,7 @@ Referensi:
 
 - Image agent standar `jenkins/inbound-agent:3385.vf1123fb_515da_-1` dipakai langsung; tidak ada build image.
 - Tool statis (`kubectl`, `jq`, `envsubst`, `libjq.so.1`, `libonig.so.5`) disajikan Nexus raw-hosted `tools/` dan distage setiap job ke PVC `assets/tools/`. Checksum di-pin di `assets/tools.sha256`; unduhan diverifikasi sebelum dipakai.
+- Binary Helm dan chart Traefik diverifikasi terhadap `assets/helm3.sha256` dan `assets/charts.sha256` sebelum dipakai. Hash Helm harus sama dengan rilis resmi v3.22.1.
 - Opsi lab alternatif: image cflt-tools dari `assets/images/jenkins-agent/Dockerfile` di repo dev.
 
 Langkah:
