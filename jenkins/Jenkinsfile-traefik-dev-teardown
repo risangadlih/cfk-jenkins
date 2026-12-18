@@ -98,6 +98,20 @@ set +x
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di PATH"; exit 1; }
           done
           echo "Target teardown: ${NS}"
+          check_consumers() {
+            BLOCK=""
+            for C in "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
+              kubectl get namespace "${C}" >/dev/null 2>&1 || continue
+              OUT=$(kubectl -n "${C}" get ingressroute,ingressroutetcp -o name 2>&1) || {
+                case "${OUT}" in
+                  *"doesn't have a resource type"*) OUT="" ;;
+                  *) echo "GAGAL: kubectl gagal memeriksa route di ${C}: ${OUT}"; exit 1 ;;
+                esac
+              }
+              N=$(printf '%s\n' "${OUT}" | grep -c . || true)
+              [ "${N}" -eq 0 ] || BLOCK="${BLOCK} ${C}(${N})"
+            done
+          }
 
           if [ "${TRAEFIK_TEARDOWN_CONFIRM}" = "DRY-RUN" ]; then
             echo "MODE DRY-RUN: tidak ada resource dihapus. Target namespace ${NS}."
@@ -114,15 +128,18 @@ set +x
               echo "GAGAL: kubectl gagal memeriksa namespace: ${OUT}"
               exit 1
             fi
+            check_consumers
+            if [ -n "${BLOCK}" ]; then
+              echo "GUARD-DEPENDENSI: DIBLOKIR${BLOCK} (masih memakai Traefik dev)"
+            else
+              echo "GUARD-DEPENDENSI: BERSIH"
+            fi
             exit 0
           fi
 
+          check_consumers
+          [ -z "${BLOCK}" ] || { echo "GAGAL: IngressRoute masih ada:${BLOCK}; teardown namespace itu dulu"; exit 1; }
           if kubectl get namespace "${NS}" >/dev/null 2>&1; then
-            for C in "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
-              kubectl get namespace "${C}" >/dev/null 2>&1 || continue
-              NR=$(kubectl -n "${C}" get ingressroute,ingressroutetcp -o name 2>/dev/null | wc -l)
-              [ "${NR}" -eq 0 ] || { echo "GAGAL: ${NR} IngressRoute di ${C} masih memakai Traefik dev; teardown namespace itu dulu"; exit 1; }
-            done
             echo "[DELETE] Uninstall release Helm di ${NS}..."
             RELS=$(helm list -n "${NS}" -q --all)
             for R in ${RELS}; do
