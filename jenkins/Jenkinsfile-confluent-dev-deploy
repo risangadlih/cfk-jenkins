@@ -252,7 +252,7 @@ set +x
         echo "NAMESPACE-OK: ${NAMESPACE}"
         '''
         } else {
-          echo "MODE PLAN: pembuatan namespace ${NAMESPACE} dilewati."
+          echo 'MODE PLAN: pembuatan namespace dilewati.'
         }
       }
 
