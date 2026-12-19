@@ -117,8 +117,8 @@ done
 if [ -z "${MISSING_VARS}" ]; then emit_pipe S0-env CRITICAL PASS ".env.permata lengkap"; else emit_pipe S0-env CRITICAL FAIL "variabel kosong:${MISSING_VARS}"; fi
 
 # ---------- Stage 1: environment dan versi ----------
-CHART=$(ls "${PROJECT_DIR}"/assets/charts/confluent-for-kubernetes-*.tgz 2>/dev/null | head -n 1)
-if [ -n "${CHART}" ]; then
+CHART="${PROJECT_DIR}/assets/charts/confluent-for-kubernetes-0.1718.99.tgz"
+if [ -s "${CHART}" ]; then
   CHART_NAME=$(basename "${CHART}")
   CFK_APP=$("${HELM_BIN}" show chart "${CHART}" 2>/dev/null | awk '/^appVersion:/{gsub(/"/,"",$2);print $2}')
   emit S1-chart CRITICAL PASS "chart CFK ${CHART_NAME} appVersion=${CFK_APP:-?}; doc co-prepare memakai chart ini"

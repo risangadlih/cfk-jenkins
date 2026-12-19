@@ -124,10 +124,10 @@ set +x
           . "${ENVFILE}"
           # Kredensial lewat stdin curl, bukan argv proses.
           curl_auth() {
-            local u="$1" p="$2"; shift 2
-            u=${u//\\/\\\\}; u=${u//\"/\\\"}
-            p=${p//\\/\\\\}; p=${p//\"/\\\"}
-            printf 'user = "%s:%s"\n' "${u}" "${p}" | curl -K - "$@"
+            U=$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')
+            P=$(printf '%s' "$2" | sed 's/[\\"]/\\&/g')
+            shift 2
+            printf 'user = "%s:%s"\n' "${U}" "${P}" | curl -K - "$@"
           }
           # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
           CHARTS="${PROJECT_DIR}/assets/charts"
@@ -241,6 +241,7 @@ set +x
       }
 
       stage('Namespace') {
+        if (env.DEPLOY_CONFIRM == 'APPLY') {
         sh '''
 set +x
         set -eu
@@ -250,6 +251,9 @@ set +x
         kubectl get namespace "${NAMESPACE}" >/dev/null
         echo "NAMESPACE-OK: ${NAMESPACE}"
         '''
+        } else {
+          echo "MODE PLAN: pembuatan namespace ${NAMESPACE} dilewati."
+        }
       }
 
 
@@ -343,8 +347,9 @@ set +x
           set +x
             . "${ENVFILE}"
             kubectl create namespace "${CFK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
-            CHART=$(ls "${PROJECT_DIR}"/assets/charts/confluent-for-kubernetes-*.tgz | head -n 1)
-            [ -n "${CHART}" ] || { echo "GAGAL: chart CFK tidak ada"; exit 1; }
+            CFK_CHART="${PROJECT_DIR}/assets/charts/confluent-for-kubernetes-0.1718.99.tgz"
+            CHART="${CFK_CHART}"
+            [ -s "${CHART}" ] || { echo "GAGAL: chart CFK 0.1718.99 tidak ada"; exit 1; }
             helm upgrade --install cfk-operator "${CHART}" \
               --namespace "${CFK_NAMESPACE}" \
               --set namespaced=true \
@@ -359,8 +364,9 @@ set +x
           set +x
             . "${ENVFILE}"
             # PLAN: verifikasi chart ada + status CRD/operator, tanpa install
-            CHART=$(ls "${PROJECT_DIR}"/assets/charts/confluent-for-kubernetes-*.tgz 2>/dev/null | head -n 1)
-            [ -n "${CHART}" ] || { echo "GAGAL PLAN: chart CFK tidak ada di assets/charts"; exit 1; }
+            CFK_CHART="${PROJECT_DIR}/assets/charts/confluent-for-kubernetes-0.1718.99.tgz"
+            CHART="${CFK_CHART}"
+            [ -s "${CHART}" ] || { echo "GAGAL PLAN: chart CFK 0.1718.99 tidak ada di assets/charts"; exit 1; }
             echo "Chart CFK siap: ${CHART}"
             if kubectl get crd kafkas.platform.confluent.io >/dev/null 2>&1; then
               echo "CRD kafka sudah ada di cluster"
@@ -513,7 +519,7 @@ set +x
           kubectl -n "${NAMESPACE}" wait --for=condition=platform.confluent.io/cluster-ready controlcenter/controlcenter --timeout=1800s
           NREADY=$(kubectl -n "${NAMESPACE}" get pods --no-headers | awk '{split($2,a,"/"); if (a[1]!=a[2]) b++} END {print b+0}')
           [ "${NREADY}" -eq 0 ] || { echo "GAGAL: ${NREADY} pod belum READY"; kubectl -n "${NAMESPACE}" get pods; exit 1; }
-          NRUN=$(kubectl -n "${NAMESPACE}" get pods --no-headers | awk '$3!="Running"' | wc -l)
+          NRUN=$(kubectl -n "${NAMESPACE}" get pods --no-headers | awk '$3!="Running" && $3!="Succeeded" && $3!="Completed"' | wc -l)
           [ "${NRUN}" -eq 0 ] || { echo "GAGAL: ${NRUN} pod belum Running"; kubectl -n "${NAMESPACE}" get pods; exit 1; }
           echo "CR-READY-OK: lima CR cluster-ready, semua pod READY dan Running"
         '''

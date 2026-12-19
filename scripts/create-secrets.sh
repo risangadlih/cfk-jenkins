@@ -26,6 +26,31 @@ fi
 # shellcheck source=/dev/null
 source "${ENV_FILE}"
 
+# Rahasia tidak boleh lewat argv proses. Wrapper mengubah --from-literal
+# menjadi --from-file dari berkas sementara 0600, lalu kubectl asli dipanggil.
+SECRET_TMP="$(mktemp -d)"
+trap 'rm -rf "${SECRET_TMP}"' EXIT
+KUBECTL_BIN="$(command -v kubectl)"
+kubectl() {
+  local a key val f n=0
+  local -a args=()
+  for a in "$@"; do
+    case "${a}" in
+      --from-literal=*)
+        key="${a#--from-literal=}"
+        val="${key#*=}"
+        key="${key%%=*}"
+        n=$((n + 1))
+        f="${SECRET_TMP}/literal-${n}"
+        printf '%s' "${val}" > "${f}"
+        args+=("--from-file=${key}=${f}")
+        ;;
+      *) args+=("${a}") ;;
+    esac
+  done
+  "${KUBECTL_BIN}" "${args[@]}"
+}
+
 : "${NAMESPACE:?Set NAMESPACE in .env.permata}"
 : "${REGISTRY:?Set REGISTRY in .env.permata}"
 : "${LDAP_SEARCH_USER:?Set LDAP_SEARCH_USER in .env.permata}"
@@ -35,13 +60,15 @@ source "${ENV_FILE}"
 
 # Helper: buat pull-secret registry di satu namespace.
 create_pull_secret() {
-  local NS=$1
+  local NS=$1 DCFG AUTH
+  DCFG="${SECRET_TMP}/dockerconfig-${NS}.json"
+  AUTH="$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_PASS}" | base64 | tr -d '\n')"
+  printf '{"auths":{"%s":{"auth":"%s"}}}\n' "${REGISTRY}" "${AUTH}" > "${DCFG}"
   kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
-  kubectl create secret docker-registry "local-registry" \
+  kubectl create secret generic "local-registry" \
     --namespace="${NS}" \
-    --docker-server="${REGISTRY}" \
-    --docker-username="${REGISTRY_USER}" \
-    --docker-password="${REGISTRY_PASS}" \
+    --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="${DCFG}" \
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
@@ -79,9 +106,11 @@ fi
 
 # Gate unik: dua kredensial tidak boleh sama satu dengan yang lain.
 # Hanya nama variabel yang dicetak; nilai tidak pernah ditulis ke disk/log.
+# NEXUS_PASS dan REGISTRY_PASS sengaja tidak masuk daftar: pull-secret boleh
+# memakai kredensial registry yang sama.
 declare -A PW_SEEN=()
 pw_dup=0
-for PW_VAR in MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD REGISTRY_PASS; do
+for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS GRAFANA_ADMIN_PASS; do
   PW_VAL="${!PW_VAR:-}"
   if [ -z "${PW_VAL}" ]; then
     continue
@@ -94,8 +123,12 @@ for PW_VAR in MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS
   fi
 done
 if [ "${pw_dup}" = "1" ]; then
-  echo "WAJIB UNIK: perbaiki password yang bentrok di .env.permata, lalu jalankan ulang script." >&2
-  echo "PERINGATAN: mode lab mengizinkan password sama (ikuti referensi); lanjut." >&2
+  if [ "${ALLOW_DUPLICATE_PASSWORDS:-0}" = "1" ]; then
+    echo "PERINGATAN: password sama diizinkan eksplisit lewat ALLOW_DUPLICATE_PASSWORDS=1; lanjut." >&2
+  else
+    echo "WAJIB UNIK: perbaiki password yang bentrok di .env.permata, lalu jalankan ulang script." >&2
+    exit 1
+  fi
 fi
 
 kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
