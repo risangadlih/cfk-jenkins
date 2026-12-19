@@ -57,18 +57,28 @@ ${CURL} -H "Authorization: Bearer $T_SR" "${SR}/subjects" | grep -q "$SUBJ" \
   && ok "SR list subjects memuat ftest-value" || bad "SR list subjects"
 
 echo "================ TEST CONNECT: lifecycle connector ================"
-# Cleanup idempoten untuk re-run (chaos cycle).
-${CURL} -H "Authorization: Bearer $T_CT" -X DELETE "${CT}/connectors/ftest-datagen" >/dev/null 2>&1 || true
-sleep 3
+# Cleanup idempoten untuk re-run (chaos cycle); tunggu connector benar-benar hilang.
+for _ in $(seq 1 30); do
+  C=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_CT" \
+    -X DELETE "${CT}/connectors/ftest-datagen" 2>/dev/null || true)
+  [ "$C" = "404" ] && break
+  sleep 1
+done
 ${CURL} -H "Authorization: Bearer $T_CT" "${CT}/connector-plugins" | grep -q DatagenConnector \
   && ok "Connect plugins memuat DatagenConnector" || bad "Connect plugins"
 R=$(${CURL} -H "Authorization: Bearer $T_CT" -X POST -H "Content-Type: application/json" \
   -d '{"name":"ftest-datagen","config":{"connector.class":"io.confluent.kafka.connect.datagen.DatagenConnector","kafka.topic":"ftest-orders","max.interval":"100","tasks.max":"1","key.converter":"org.apache.kafka.connect.storage.StringConverter","value.converter":"org.apache.kafka.connect.json.JsonConverter","value.converter.schemas.enable":"false","iterations":"-1","schema.string":"{\"type\":\"record\",\"name\":\"pagers\",\"fields\":[{\"name\":\"pager_id\",\"type\":\"long\"},{\"name\":\"user_id\",\"type\":\"string\"},{\"name\":\"summary\",\"type\":\"string\"}]}"}}' \
   "${CT}/connectors")
 echo "$R" | grep -q '"name":"ftest-datagen"' && ok "Connect create connector" || bad "Connect create: $R"
-sleep 25
-ST=$(${CURL} -H "Authorization: Bearer $T_CT" "${CT}/connectors/ftest-datagen/status")
 # Connector RUNNING saja tidak cukup - task bisa FAILED (mis. skema datagen salah).
+# Ganti sleep tetap dengan polling singkat: berhenti saat RUNNING atau FAILED.
+ST=
+for _ in $(seq 1 30); do
+  ST=$(${CURL} -H "Authorization: Bearer $T_CT" "${CT}/connectors/ftest-datagen/status")
+  echo "$ST" | grep -q '"tasks":\[{"id":0,"state":"RUNNING"' && break
+  echo "$ST" | grep -q '"state":"FAILED"' && break
+  sleep 2
+done
 echo "$ST" | grep -q '"tasks":\[{"id":0,"state":"RUNNING"' && ok "Connector task RUNNING" || { echo "$ST" | head -c 300; echo; bad "Connector task status: $ST"; }
 
 echo "================ TEST KSQLDB: stream + query ================"

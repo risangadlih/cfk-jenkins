@@ -484,6 +484,12 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("-ftest-", rb_tpl)
         self.assertNotIn("c3-system-admin", rb_tpl)
         self.assertEqual(rb_tpl.count("kind: ConfluentRolebinding"), 15)
+        for name, scope in (("sr-system-admin", "schemaRegistryClusterId"),
+                            ("connect-system-admin", "connectClusterId"),
+                            ("ksql-system-admin", "ksqlClusterId")):
+            block = next(b for b in rb_tpl.split("---") if f"  name: {name}" in b)
+            self.assertIn("role: SystemAdmin", block)
+            self.assertIn(scope, block)
         self.assertIn("apply-ftest-rolebindings.sh", func)
         self.assertIn("rbac-ftest-rolebindings.yaml", func)
         self.assertIn("delete-rolebindings-ftest.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
@@ -496,7 +502,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("RBAC FTEST OK", rb_runbook)
         self.assertIn("RBAC DELETE OK", rb_runbook)
         self.assertIn("Pre-flight DRY-RUN OK", rb_runbook)
-        self.assertIn("for i in $(seq 1 30)", func)
+        self.assertIn("for _ in $(seq 1 30)", func)
         self.assertIn("items_succeeded=", func)
 
     def test_template_sesuai_definisi(self):
@@ -590,6 +596,23 @@ class DevRegressionTests(unittest.TestCase):
         dfa = (ROOT / "scripts/delete-functional-artifacts.sh").read_text()
         self.assertIn("exec -i test-client", dfa)
         self.assertNotIn('exec test-client -- env', dfa)
+
+
+    def test_kunci_lintas_job_dan_tools_terverifikasi(self):
+        for f in ("jenkins/Jenkinsfile-confluent-dev-functional-testing",
+                  "jenkins/Jenkinsfile-confluent-dev-rbac"):
+            t = (ROOT / f).read_text()
+            self.assertIn('dev-lock.sh" acquire', t, f)
+            self.assertIn('dev-lock.sh" release', t, f)
+        lock = (ROOT / "scripts/dev-lock.sh").read_text()
+        self.assertIn("create configmap", lock)
+        self.assertIn("LOCK-STALE", lock)
+        self.assertIn("unzip", (ROOT / "assets/tools.sha256").read_text())
+        func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
+        self.assertIn('curl -fsS --max-time 300', func)
+        self.assertNotIn('curl -s --max-time 300 -o "${BIN}', func)
+        self.assertIn('port-forward pod/controlcenter-0 :9090', func)
+        self.assertNotIn("19090:9090", func)
 
 
 if __name__ == "__main__":

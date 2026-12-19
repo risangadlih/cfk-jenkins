@@ -48,20 +48,43 @@ set +x
           BIN="${PROJECT_DIR}/assets/tools/bin"
           LIB="${PROJECT_DIR}/assets/tools/lib"
           mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-            chmod 0755 "${BIN}/${F}"
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-          done
+          MANIFEST="${REPO_DIR}/assets/tools.sha256"
+          [ -f "${MANIFEST}" ] || { echo "GAGAL: ${MANIFEST} tidak ada"; exit 1; }
+          fetch_tool() {
+            DIR="$1"; F="$2"; MODE="$3"
+            WANT=$(awk -v n="${F}" '$2==n{print $1}' "${MANIFEST}")
+            [ -n "${WANT}" ] || { echo "GAGAL: ${F} tidak ada di manifest"; return 1; }
+            DEST="${DIR}/${F}"
+            if [ -f "${DEST}" ] && [ "$(sha256sum "${DEST}" | awk '{print $1}')" = "${WANT}" ]; then
+              return 0
+            fi
+            TMP="${DEST}.tmp.$$"
+            rm -f "${TMP}"
+            curl -fsS --max-time 300 -o "${TMP}" "${NEXUS_URL}/repository/raw-hosted/tools/${F}" \
+              || { rm -f "${TMP}"; echo "GAGAL: unduh ${F}"; return 1; }
+            GOT=$(sha256sum "${TMP}" | awk '{print $1}')
+            [ "${GOT}" = "${WANT}" ] || { rm -f "${TMP}"; echo "GAGAL: checksum ${F} tidak cocok (${GOT} != ${WANT})"; return 1; }
+            chmod "${MODE}" "${TMP}"
+            mv -f "${TMP}" "${DEST}"
+          }
+          for F in kubectl jq envsubst; do fetch_tool "${BIN}" "${F}" 0755; done
+          for F in libjq.so.1 libonig.so.5; do fetch_tool "${LIB}" "${F}" 0644; done
           "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
           echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
         '''
       }
 
+
+      stage('Kunci lintas job') {
+        if (CONFIRM != 'DRY-RUN') {
+          sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          NAMESPACE="${NAMESPACE}" BUILD_TAG="${BUILD_TAG}" bash "${REPO_DIR}/scripts/dev-lock.sh" acquire
+          '''
+        }
+      }
 
       stage('Generate CR') {
         sh 'set +x; bash "${REPO_DIR}/scripts/generate-crds.sh"'
@@ -99,6 +122,9 @@ set +x
       echo "GAGAL: ${e}"
       throw e
   } finally {
+      if (CONFIRM != 'DRY-RUN') {
+        sh 'set +x; . "${ENVFILE}" 2>/dev/null || true; NAMESPACE="${NAMESPACE:-confluent-dev}" BUILD_TAG="${BUILD_TAG}" bash "${REPO_DIR}/scripts/dev-lock.sh" release || true'
+      }
       sh 'set +x; rm -f "${ENVFILE}" 2>/dev/null || true'
   }
   }
