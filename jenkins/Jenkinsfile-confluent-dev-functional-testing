@@ -245,7 +245,7 @@ set +x
           PORT=
           for _ in $(seq 1 15); do
             kill -0 "${PF_PID}" 2>/dev/null || break
-            PORT=$(sed -n 's/^Forwarding from 127.0.0.1:\([0-9]*\) -> 9090$/\1/p' "${PFLOG}" | head -n 1)
+            PORT=$(awk '/Forwarding from 127.0.0.1:/{split($3,a,":"); print a[2]; exit}' "${PFLOG}")
             [ -n "${PORT}" ] && break
             sleep 1
           done
