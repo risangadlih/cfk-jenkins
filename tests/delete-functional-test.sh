@@ -52,6 +52,7 @@ CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_CT" \
   -X DELETE "${CT}/connectors/ftest-datagen" || true)
 case "${CODE}" in
   200|204|404) ok "Connect DELETE connector ftest-datagen (HTTP ${CODE})" ;;
+  403) bad "Connect DELETE connector ftest-datagen: tidak berizin (HTTP 403)" ;;
   *) bad "Connect DELETE connector ftest-datagen (HTTP ${CODE})" ;;
 esac
 GONE=0
@@ -61,7 +62,10 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27
   [ "${CODE}" = "404" ] && { GONE=1; break; }
   sleep 2
 done
-[ "${GONE}" -eq 1 ] && ok "connector ftest-datagen hilang" || bad "connector ftest-datagen masih ada (HTTP ${CODE})"
+[ "${GONE}" -eq 1 ] && ok "connector ftest-datagen hilang" || {
+  [ "${CODE}" = "403" ] && bad "connector ftest-datagen tidak bisa diverifikasi: tidak berizin (HTTP 403)" \
+    || bad "connector ftest-datagen masih ada (HTTP ${CODE})"
+}
 
 echo "================ DELETE ksqlDB: stream FTEST_ORDERS + topik ftest-orders ================"
 STREAM_GONE=0
@@ -94,17 +98,22 @@ CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
   -X DELETE "${SR}/subjects/ftest-value" || true)
 case "${CODE}" in
   200|404) ok "SR DELETE subject ftest-value soft (HTTP ${CODE})" ;;
+  403) bad "SR DELETE subject ftest-value soft: tidak berizin (HTTP 403)" ;;
   *) bad "SR DELETE subject ftest-value soft (HTTP ${CODE})" ;;
 esac
 CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
   -X DELETE "${SR}/subjects/ftest-value?permanent=true" || true)
 case "${CODE}" in
   200|404) ok "SR DELETE subject ftest-value permanent (HTTP ${CODE})" ;;
+  403) bad "SR DELETE subject ftest-value permanent: tidak berizin (HTTP 403)" ;;
   *) bad "SR DELETE subject ftest-value permanent (HTTP ${CODE})" ;;
 esac
 CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_SR" \
   "${SR}/subjects/ftest-value/versions" || true)
-[ "${CODE}" = "404" ] && ok "subject ftest-value hilang" || bad "subject ftest-value masih ada (HTTP ${CODE})"
+[ "${CODE}" = "404" ] && ok "subject ftest-value hilang" || {
+  [ "${CODE}" = "403" ] && bad "subject ftest-value tidak bisa diverifikasi: tidak berizin (HTTP 403)" \
+    || bad "subject ftest-value masih ada (HTTP ${CODE})"
+}
 LIST=$(${CURL} -H "Authorization: Bearer $T_SR" "${SR}/subjects?deleted=true" || true)
 if ! list_valid "$LIST"; then bad "daftar subject (deleted=true) tidak terbaca"
 elif echo "$LIST" | grep -q '"ftest-value"'; then bad "daftar subject (deleted=true) masih memuat ftest-value"

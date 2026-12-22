@@ -134,7 +134,9 @@ set +x
             envsubst < "${REPO_DIR}/crds/rbac-ftest-rolebindings.yaml" | kubectl apply -f - --dry-run=server
             echo "MODE DRY-RUN: rolebinding ftest lolos validasi sisi server, tidak di-apply."
           else
-            echo "MODE DELETE: rolebinding ftest dihapus setelah artifak."
+            # DELETE butuh binding ftest untuk menghapus connector dan subject.
+            bash "${REPO_DIR}/scripts/apply-ftest-rolebindings.sh"
+            echo "MODE DELETE: rolebinding ftest dipasang sementara, dihapus setelah artifak."
           fi
         '''
       }

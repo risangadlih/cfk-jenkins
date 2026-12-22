@@ -615,5 +615,15 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("19090:9090", func)
 
 
+    def test_delete_idempoten_dan_http_403_jelas(self):
+        func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
+        self.assertIn("MODE DELETE: rolebinding ftest dipasang sementara", func)
+        self.assertLess(func.find("MODE DELETE: rolebinding ftest dipasang sementara"),
+                        func.find('bash "${REPO_DIR}/scripts/delete-functional-artifacts.sh"'))
+        dt = (ROOT / "tests/delete-functional-test.sh").read_text()
+        self.assertIn("tidak berizin (HTTP 403)", dt)
+        self.assertIn("tidak bisa diverifikasi: tidak berizin", dt)
+
+
 if __name__ == "__main__":
     unittest.main()
