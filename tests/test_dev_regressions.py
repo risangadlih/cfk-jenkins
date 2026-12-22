@@ -105,9 +105,10 @@ class DevRegressionTests(unittest.TestCase):
 
     def test_env_template_dev(self):
         t = (ROOT / "env/.env.dev.template").read_text()
-        for k in ("NAMESPACE=confluent-dev", "DOMAIN=confluent-dev.playground.id",
+        for k in ("NAMESPACE=epslog", "DOMAIN=epslog.playground.id",
                   "INGRESS_VIP=192.168.0.81", "TRAEFIK_NAMESPACE=traefik-dev",
-                  "MONITORING_NAMESPACE=monitoring-dev"):
+                  "MONITORING_NAMESPACE=monitoring-dev",
+                  "PKI_CN=cp-k8s-01.playground.id"):
             self.assertIn(f"export {k}", t, k)
         self.assertFalse((ROOT / "env/.env.dev.example").exists())
         self.assertFalse((ROOT / "env/.env.dev").exists(), "env nyata tidak masuk git")
@@ -617,9 +618,12 @@ class DevRegressionTests(unittest.TestCase):
 
     def test_delete_idempoten_dan_http_403_jelas(self):
         func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
-        self.assertIn("MODE DELETE: rolebinding ftest dipasang sementara", func)
-        self.assertLess(func.find("MODE DELETE: rolebinding ftest dipasang sementara"),
-                        func.find('bash "${REPO_DIR}/scripts/delete-functional-artifacts.sh"'))
+        self.assertEqual(func.count("scripts/apply-ftest-rolebindings.sh"), 1)
+        self.assertNotIn("MODE DELETE: rolebinding ftest dipasang sementara", func)
+        for b in ("sr-system-admin", "connect-system-admin", "ksql-system-admin"):
+            self.assertIn(b, func)
+        self.assertIn("jalankan confluent-dev-rbac mode APPLY dulu", func)
+        self.assertIn("MODE DELETE: binding dasar RBAC siap", func)
         dt = (ROOT / "tests/delete-functional-test.sh").read_text()
         self.assertIn("tidak berizin (HTTP 403)", dt)
         self.assertIn("tidak bisa diverifikasi: tidak berizin", dt)

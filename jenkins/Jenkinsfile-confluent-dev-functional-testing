@@ -134,9 +134,15 @@ set +x
             envsubst < "${REPO_DIR}/crds/rbac-ftest-rolebindings.yaml" | kubectl apply -f - --dry-run=server
             echo "MODE DRY-RUN: rolebinding ftest lolos validasi sisi server, tidak di-apply."
           else
-            # DELETE butuh binding ftest untuk menghapus connector dan subject.
-            bash "${REPO_DIR}/scripts/apply-ftest-rolebindings.sh"
-            echo "MODE DELETE: rolebinding ftest dipasang sementara, dihapus setelah artifak."
+            # DELETE tidak boleh memberi izin sendiri. Binding dasar dikelola
+            # confluent-dev-rbac dan harus sudah CREATED sebelum cleanup.
+            MISSING=0
+            for B in sr-system-admin connect-system-admin ksql-system-admin; do
+              S=$(kubectl -n "${NAMESPACE}" get confluentrolebinding "${B}" -o jsonpath='{.status.state}' 2>/dev/null || true)
+              if [ "${S}" != "CREATED" ]; then echo "HILANG: binding ${B} state=${S:-tidak ada}"; MISSING=1; fi
+            done
+            [ "${MISSING}" -eq 0 ] || { echo "GAGAL: binding dasar RBAC tidak lengkap; jalankan confluent-dev-rbac mode APPLY dulu"; exit 1; }
+            echo "MODE DELETE: binding dasar RBAC siap, tanpa rolebinding ftest sementara."
           fi
         '''
       }

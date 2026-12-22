@@ -458,7 +458,7 @@ Referensi:
 7. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
 8. Cek baris `RBAC rolebinding CREATED`.
 9. Cek baris `STATUS-RESOURCE-OK`.
-10. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus` dan `FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih.`
+10. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `MODE DELETE: binding dasar RBAC siap`, `FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus` dan `FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih.` Bila binding dasar `sr-system-admin`, `connect-system-admin`, atau `ksql-system-admin` bukan `CREATED`, job berhenti dengan pesan `jalankan confluent-dev-rbac mode APPLY dulu`; jalankan job RBAC mode `APPLY` lalu ulangi.
 11. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, subject `ftest-value`, dan 10 rolebinding `ftest` tidak ada. Binding `internal-*` tidak disentuh.
 12. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE`. `RBAC DELETE` dipakai terpisah bila ingin mencabut semua binding non-internal.
 
