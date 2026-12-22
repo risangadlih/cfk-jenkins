@@ -108,7 +108,9 @@ class DevRegressionTests(unittest.TestCase):
         for k in ("NAMESPACE=epslog", "DOMAIN=epslog.playground.id",
                   "INGRESS_VIP=192.168.0.81", "TRAEFIK_NAMESPACE=traefik-dev",
                   "MONITORING_NAMESPACE=monitoring-dev",
-                  "PKI_CN=cp-k8s-01.playground.id"):
+                  "PKI_CN=cp-k8s-01.playground.id",
+                  "KAFKA_NODE_3=cp-k8s-05.playground.id",
+                  "PKI_COMPONENTS=\"kafka kraftcontroller schemaregistry connect ksqldb controlcenter restproxy\""):
             self.assertIn(f"export {k}", t, k)
         self.assertFalse((ROOT / "env/.env.dev.example").exists())
         self.assertFalse((ROOT / "env/.env.dev").exists(), "env nyata tidak masuk git")
@@ -234,7 +236,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("JENKINS_NAMESPACE", t)
         self.assertNotIn("ENVFILE_PATH", t)
         for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`, `K8S_MATRIX`",
-                  "Envfile dirakit: 49 variabel",
+                  "Envfile dirakit: 62 variabel",
                   "`CHECK_MODE` | `REPORT`, `STRICT`",
                   "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
             self.assertIn(w, t, w)
@@ -393,7 +395,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("deployment traefik tidak ada", d)
         self.assertNotIn("stage('Traefik-guard')", d)
         # runbook 49 variabel
-        self.assertIn("Envfile dirakit: 49 variabel", RUNBOOK.read_text())
+        self.assertIn("Envfile dirakit: 62 variabel", RUNBOOK.read_text())
 
     def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
@@ -484,7 +486,7 @@ class DevRegressionTests(unittest.TestCase):
         rb_tpl = (ROOT / "crds/rbac-rolebindings.yaml.template").read_text()
         self.assertNotIn("-ftest-", rb_tpl)
         self.assertNotIn("c3-system-admin", rb_tpl)
-        self.assertEqual(rb_tpl.count("kind: ConfluentRolebinding"), 15)
+        self.assertEqual(rb_tpl.count("kind: ConfluentRolebinding"), 21)
         for name, scope in (("sr-system-admin", "schemaRegistryClusterId"),
                             ("connect-system-admin", "connectClusterId"),
                             ("ksql-system-admin", "ksqlClusterId")):
@@ -620,10 +622,12 @@ class DevRegressionTests(unittest.TestCase):
         func = (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text()
         self.assertEqual(func.count("scripts/apply-ftest-rolebindings.sh"), 1)
         self.assertNotIn("MODE DELETE: rolebinding ftest dipasang sementara", func)
-        for b in ("sr-system-admin", "connect-system-admin", "ksql-system-admin"):
+        for b in ("sr-suite-subject-owner", "connect-suite-connector-owner",
+                  "connect-suite-topic-manage", "connect-suite-group-read",
+                  "ksql-suite-topic-manage", "ksql-suite-group-read"):
             self.assertIn(b, func)
         self.assertIn("jalankan confluent-dev-rbac mode APPLY dulu", func)
-        self.assertIn("MODE DELETE: binding dasar RBAC siap", func)
+        self.assertIn("MODE DELETE: binding cleanup RBAC siap", func)
         dt = (ROOT / "tests/delete-functional-test.sh").read_text()
         self.assertIn("tidak berizin (HTTP 403)", dt)
         self.assertIn("tidak bisa diverifikasi: tidak berizin", dt)

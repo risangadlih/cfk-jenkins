@@ -30,8 +30,8 @@ Langkah:
 ```bash
 cd /home/cflt_adm/projects/confluent-permata/dev
 ENVFILE=env/.env.dev.template bash scripts/create-csr.sh
-openssl req -in certs/confluent-dev.playground.id.csr -noout -subject -text | grep -A6 "Subject Alternative Name"
-# ekspektasi: CSR-SIAP, SAN memuat *.confluent-dev.playground.id dan *.kafka.confluent-dev.svc.cluster.local
+openssl req -in certs/epslog.playground.id.csr -noout -subject -text | grep -A6 "Subject Alternative Name"
+# ekspektasi: CSR-SIAP, CN=cp-k8s-01.playground.id, 23 DNS SAN termasuk *.epslog.playground.id dan *.kafka.epslog.svc.cluster.local, 5 IP SAN
 ```
 
 Langkah:
@@ -283,13 +283,13 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`.
-7. Cek baris `Envfile dirakit: 49 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
+7. Cek baris `Envfile dirakit: 62 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 13 baris di 0.7.
 8. Cek baris `MATRIX-OK` atau `PERINGATAN` untuk versi Kubernetes.
 9. Cek baris `PRE-FLIGHT OK`.
-10. Pastikan baris itu memuat namespace `confluent-dev`.
+10. Pastikan baris itu memuat namespace `epslog`.
 
 Ekspektasi:
-- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, tiga node Ready, Helm 3.x, image agent standar, image Traefik dari Nexus, RBAC ServiceAccount, dan namespace `confluent-dev`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
+- Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes, lima node Ready, Helm 3.x, image agent standar, image Traefik dari Nexus, RBAC ServiceAccount, dan namespace `epslog`; lab memakai `K8S_MATRIX` = `ALLOW-LAB`, permata wajib `STRICT` dengan Kubernetes 1.31; tanpa perintah terminal.
 
 # Section 1 Bersihkan Lab
 
@@ -355,7 +355,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `traefik-dev`, `confluent-dev`, `monitoring-dev`; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `traefik-dev`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `traefik-dev`, `epslog`, `monitoring-dev`; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
 
 # Section 3 Confluent for Kubernetes
 
@@ -394,7 +394,7 @@ Referensi:
 - Ganti `STORAGE_CLASS` sebelum APPLY pertama. PVC tidak berpindah StorageClass setelah ter-deploy; kalau salah, teardown dulu.
 
 Ekspektasi:
-- Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 8 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center, lalu `CR-READY-OK`; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari `certs/`; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; tanpa kredensial tercetak di console. Rolebinding dan uji C3/functional dijalankan job `confluent-dev-rbac` dan `confluent-dev-functional-testing`, bukan di job ini.
+- Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 8 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center, lalu `CR-READY-OK`; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari credential PKI; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; tanpa kredensial tercetak di console. Rolebinding dan uji C3/functional dijalankan job `confluent-dev-rbac` dan `confluent-dev-functional-testing`, bukan di job ini.
 
 ## 4.2 Jalankan job RBAC
 
@@ -403,13 +403,13 @@ Ekspektasi:
 3. Cek baris `MODE DRY-RUN: KafkaRestClass dan rolebinding lolos validasi sisi server`.
 4. Ulangi dengan `RBAC_CONFIRM` = `APPLY`.
 5. Cek baris `RBAC OK: 15 rolebinding terkelola CREATED`.
-6. Ulangi dengan `RBAC_CONFIRM` = `DELETE` untuk mencabut 15 binding terkelola; cek baris `RBAC DELETE OK: 15 binding terkelola dihapus, 9 internal-* dan 0 ftest tetap`. DELETE menolak jalan bila binding `-ftest-` masih ada.
+6. Ulangi dengan `RBAC_CONFIRM` = `DELETE` untuk mencabut 21 binding terkelola; cek baris `RBAC DELETE OK: 21 binding terkelola dihapus, 9 internal-* dan 0 ftest tetap`. DELETE menolak jalan bila binding `-ftest-` masih ada.
 7. Setelah `DELETE`, jalankan `RBAC_CONFIRM` = `APPLY` lagi sebelum job lain butuh binding. Binding uji fungsional (`-ftest-`) tidak dibuat job ini; job `confluent-dev-functional-testing` mode `RUN` yang membuatnya.
 
 Ekspektasi:
 - Mode `DRY-RUN`: validasi server `KafkaRestClass` dan rolebinding; tidak ada resource diubah.
-- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 15 binding template CREATED; total 24 binding dengan 9 `internal-*`. Binding SystemAdmin `svc-cflt-sr`, `svc-cflt-connect`, dan `svc-cflt-ksql` dibatasi ke cluster komponennya, bukan global.
-- Mode `DELETE`: 15 binding terkelola dihapus; 9 binding `internal-*`, binding `ftest`, dan `KafkaRestClass default` tetap. Job menolak DELETE bila binding `-ftest-` masih ada; jalankan functional DELETE dulu.
+- Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 21 binding template CREATED; total 30 binding dengan 9 `internal-*`. Binding SystemAdmin `svc-cflt-sr`, `svc-cflt-connect`, dan `svc-cflt-ksql` dibatasi ke cluster komponennya, bukan global. Enam binding `suite-*` memberi izin cleanup ftest yang sempit.
+- Mode `DELETE`: 21 binding terkelola dihapus; 9 binding `internal-*`, binding `ftest`, dan `KafkaRestClass default` tetap. Job menolak DELETE bila binding `-ftest-` masih ada; jalankan functional DELETE dulu.
 
 ## 4.3 Gate CR ready
 
@@ -424,7 +424,7 @@ Ekspektasi:
 1. Buka **Console Output** build terakhir, cari baris apply `traefik-routes.yaml` dan `bootstrap-service.yaml`.
 
 Ekspektasi:
-- Route Kafka TCP dan HTTP Control Center diterapkan ke `confluent-dev` memakai secret `traefik-tls`.
+- Route Kafka TCP dan HTTP Control Center diterapkan ke `epslog` memakai secret `traefik-tls`.
 
 # Section 5 Monitoring Dev
 
@@ -440,7 +440,7 @@ Referensi:
 4. Buka **Console Output**, cek baris `CERTS-OK`, `prometheus-server`, dan `grafana` Ready.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls` disinkronkan di `monitoring-dev` dari credential PKI, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` di `monitoring-dev` memakai `grafana.confluent-dev.playground.id` dan dilayani Traefik di `traefik-dev` karena providernya memantau `monitoring-dev`.
+- Job `Success`; Secret `traefik-tls` disinkronkan di `monitoring-dev` dari credential PKI, `grafana-admin` dan `local-registry` dibuat pipeline; namespace `monitoring-dev` berisi Prometheus dan Grafana; route `grafana-http` di `monitoring-dev` memakai `grafana.epslog.playground.id` dan dilayani Traefik di `traefik-dev` karena providernya memantau `monitoring-dev`.
 
 # Section 6 Validasi
 
@@ -458,7 +458,7 @@ Referensi:
 7. Cek baris `PASS=<JUMLAH> FAIL=0 (suite_rc=0)`.
 8. Cek baris `RBAC rolebinding CREATED`.
 9. Cek baris `STATUS-RESOURCE-OK`.
-10. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `MODE DELETE: binding dasar RBAC siap`, `FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus` dan `FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih.` Bila binding dasar `sr-system-admin`, `connect-system-admin`, atau `ksql-system-admin` bukan `CREATED`, job berhenti dengan pesan `jalankan confluent-dev-rbac mode APPLY dulu`; jalankan job RBAC mode `APPLY` lalu ulangi.
+10. Untuk membersihkan artifak uji, ulangi dengan `FUNCTIONAL_CONFIRM` = `DELETE`; cek baris `MODE DELETE: binding cleanup RBAC siap`, `FUNCTIONAL RBAC DELETE OK: 10 ftest dihapus` dan `FUNCTIONAL DELETE OK: connector, stream/topik, subject, pod test-client, dan rolebinding ftest bersih.` Bila salah satu binding `suite-*` bukan `CREATED`, job berhenti dengan pesan `jalankan confluent-dev-rbac mode APPLY dulu`; jalankan job RBAC mode `APPLY` lalu ulangi.
 11. Setelah `DELETE`, pod `test-client`, connector `ftest-datagen`, stream `FTEST_ORDERS`/topik `ftest-orders`, subject `ftest-value`, dan 10 rolebinding `ftest` tidak ada. Binding `internal-*` tidak disentuh.
 12. Urutan yang disarankan: `RBAC APPLY` -> functional `RUN` -> functional `DELETE`. `RBAC DELETE` dipakai terpisah bila ingin mencabut semua binding non-internal.
 
@@ -511,7 +511,7 @@ Ekspektasi:
 Ekspektasi:
 - Namespace target hilang; Traefik platform di `traefik` tetap ada.
 - Target tetap `traefik-dev`. Job menolak `TEARDOWN_NS` dan namespace lain. Hanya release `traefik` yang di-uninstall.
-- Mode DELETE menolak berjalan bila `confluent-dev` atau `monitoring-dev` masih berisi IngressRoute atau IngressRouteTCP.
+- Mode DELETE menolak berjalan bila `epslog` atau `monitoring-dev` masih berisi IngressRoute atau IngressRouteTCP.
 
 Langkah:
 

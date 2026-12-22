@@ -7,6 +7,8 @@ spec:
   principal:
     name: svc-cflt-sr
     type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
   role: SystemAdmin
 ---
 
@@ -19,6 +21,8 @@ spec:
   principal:
     name: svc-cflt-connect
     type: user
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
   role: SystemAdmin
 ---
 
@@ -31,6 +35,8 @@ spec:
   principal:
     name: svc-cflt-ksql
     type: user
+  clustersScopeByIds:
+    ksqlClusterId: ${NAMESPACE}.ksqldb_
   role: SystemAdmin
 ---
 
@@ -235,3 +241,113 @@ spec:
   clustersScopeByIds:
     ksqlClusterId: ${NAMESPACE}.ksqldb_
   role: SystemAdmin
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: sr-suite-subject-owner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-sr
+    type: user
+  clustersScopeByIds:
+    schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Subject
+    patternType: LITERAL
+    name: ftest-value
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-suite-connector-owner
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    connectClusterId: ${NAMESPACE}.connect
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: ResourceOwner
+  resourcePatterns:
+  - resourceType: Connector
+    patternType: LITERAL
+    name: ftest-datagen
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-suite-topic-manage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: LITERAL
+    name: ftest-orders
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: connect-suite-group-read
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-connect
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Group
+    patternType: PREFIXED
+    name: connect-ftest
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-suite-topic-manage
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperManage
+  resourcePatterns:
+  - resourceType: Topic
+    patternType: LITERAL
+    name: ftest-orders
+---
+
+apiVersion: platform.confluent.io/v1beta1
+kind: ConfluentRolebinding
+metadata:
+  name: ksql-suite-group-read
+  namespace: ${NAMESPACE}
+spec:
+  principal:
+    name: svc-cflt-ksql
+    type: user
+  clustersScopeByIds:
+    kafkaClusterId: ${KAFKA_CLUSTER_ID}
+  role: DeveloperRead
+  resourcePatterns:
+  - resourceType: Group
+    patternType: PREFIXED
+    name: ftest
