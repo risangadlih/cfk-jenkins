@@ -140,14 +140,22 @@ set +x
               echo "[DELETE] Application resources Confluent (doc co-delete-deployment)..."
               API=$(kubectl api-resources --api-group=platform.confluent.io --namespaced -o name 2>/dev/null || true)
               [ -n "${API}" ] || { echo "GAGAL: CRD platform.confluent.io tidak terbaca dari cluster"; exit 1; }
-              for KIND in clusterlinks confluentrolebindings connectors kafkatopics schemaexporters schemas kafkarestclasses usmagents; do
+              for KIND in clusterlinks connectors kafkatopics schemaexporters schemas usmagents; do
                 if printf '%s\n' "${API}" | grep -qx "${KIND}.platform.confluent.io"; then
                   kubectl -n "${NAMESPACE}" delete "${KIND}" --all --ignore-not-found --wait=true --timeout=180s
                 else
                   echo "  (CRD ${KIND} tidak ada, skip)"
                 fi
               done
-              echo "Application resources Confluent dihapus"
+              # Rolebinding internal dimiliki operator. Hapus setelah komponen selesai,
+              # jangan bersamaan dengan KafkaRestClass yang dipakai finalizer-nya.
+              if printf '%s\n' "${API}" | grep -qx 'confluentrolebindings.platform.confluent.io'; then
+                RB_LIST=$(kubectl -n "${NAMESPACE}" get confluentrolebindings -o name)
+                for RB in $(printf '%s\n' "${RB_LIST}" | grep -v '/internal-' || true); do
+                  kubectl -n "${NAMESPACE}" delete "${RB}" --ignore-not-found --wait=true --timeout=180s
+                done
+              fi
+              echo "Application resources Confluent dihapus (KafkaRestClass dipertahankan)"
             '''
           }
 
@@ -160,11 +168,54 @@ set +x
               for KIND in connect controlcenter kafkarestproxy ksqldb schemaregistry; do
                 kubectl -n "${NAMESPACE}" delete "${KIND}" --all --ignore-not-found --wait=true --timeout=240s
               done
+              echo "Komponen Confluent dihapus (Kafka dan KRaft masih hidup)"
+            '''
+          }
+
+          stage('Wait rolebinding + hapus KafkaRestClass (Section 2c)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              # KafkaRestClass dibutuhkan finalizer ConfluentRolebinding.
+              # Jangan hapus sebelum semua rolebinding benar-benar hilang.
+              MAX_WAIT=600
+              WAITED=0
+              LEFT=""
+              while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
+                RC=0
+                OUT=$(kubectl -n "${NAMESPACE}" get confluentrolebinding -o name 2>&1) || RC=$?
+                if [ "${RC}" -ne 0 ] && ! printf '%s' "${OUT}" | grep -qE "No resources found|the server doesn't have a resource type|NotFound"; then
+                  echo "GAGAL: kubectl gagal memeriksa ConfluentRolebinding (rc=${RC}): ${OUT}"
+                  exit 1
+                fi
+                LEFT=$(printf '%s\n' "${OUT}" | grep -cE "platform\\.confluent\\.io/" || true)
+                [ "${LEFT}" -eq 0 ] && break
+                echo "  sisa ${LEFT} ConfluentRolebinding, tunggu 10s..."
+                sleep 10
+                WAITED=$((WAITED + 10))
+              done
+              if [ "${LEFT}" -ne 0 ]; then
+                echo "GAGAL: ${LEFT} ConfluentRolebinding masih ada setelah ${MAX_WAIT}s. KafkaRestClass TIDAK dihapus."
+                kubectl -n "${NAMESPACE}" get confluentrolebinding -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp,STATE:.status.state --ignore-not-found || true
+                exit 1
+              fi
+              echo "[DELETE] KafkaRestClass..."
+              kubectl -n "${NAMESPACE}" delete kafkarestclasses --all --ignore-not-found --wait=true --timeout=180s
+              echo "KafkaRestClass dihapus"
+            '''
+          }
+
+          stage('Hapus Kafka dan KRaft (Section 2d)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
               echo "[DELETE] Kafka..."
               kubectl -n "${NAMESPACE}" delete kafka --all --ignore-not-found --wait=true --timeout=300s
               echo "[DELETE] KRaft Controller..."
               kubectl -n "${NAMESPACE}" delete kraftcontroller --all --ignore-not-found --wait=true --timeout=240s
-              echo "Komponen Confluent dihapus"
+              echo "Kafka dan KRaft dihapus"
             '''
           }
 
@@ -410,7 +461,7 @@ set +x
       sh '''
 set +x
           . "${ENVFILE}" 2>/dev/null || true
-          NS="${NAMESPACE:-confluent-permata}"
+          NS="${NAMESPACE:-epslog}"
           kubectl -n "${NS}" get events --sort-by=.lastTimestamp 2>/dev/null | tail -n 20 || true
       '''
       throw err

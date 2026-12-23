@@ -194,6 +194,17 @@ class DevRegressionTests(unittest.TestCase):
         for kind in ("clusterlinks", "confluentrolebindings", "connectors", "kafkatopics",
                      "schemaexporters", "schemas", "kafkarestclasses", "usmagents"):
             self.assertIn(kind, tea, kind)
+        # KafkaRestClass tidak boleh dihapus sebelum finalizer rolebinding selesai.
+        sec2a = tea[tea.index("Hapus application resources"):tea.index("Hapus komponen Confluent")]
+        self.assertNotIn("kafkarestclasses", sec2a)
+        self.assertNotIn("delete confluentrolebindings --all", sec2a)
+        self.assertIn("grep -v '/internal-'", sec2a)
+        pos_wait = tea.index("Wait rolebinding + hapus KafkaRestClass")
+        pos_krc = tea.index("delete kafkarestclasses")
+        pos_kafka = tea.index("delete kafka --all")
+        self.assertLess(pos_wait, pos_krc, "KafkaRestClass dihapus sebelum rolebinding bersih")
+        self.assertLess(pos_krc, pos_kafka, "Kafka dihapus sebelum KafkaRestClass")
+        self.assertIn("KafkaRestClass TIDAK dihapus", tea)
         self.assertIn("patch manual finalizer", tea)
         # Teardown lain juga wajib PATH tool
         for name in ("Jenkinsfile-traefik-dev-teardown", "Jenkinsfile-confluent-dev-monitoring-teardown"):
@@ -493,6 +504,13 @@ class DevRegressionTests(unittest.TestCase):
             block = next(b for b in rb_tpl.split("---") if f"  name: {name}" in b)
             self.assertIn("role: SystemAdmin", block)
             self.assertIn(scope, block)
+        for tpl in (rb_tpl, ftest):
+            self.assertIn("${RBAC_PRINCIPAL}", tpl)
+            self.assertNotRegex(tpl, r"name: svc-cflt-")
+            self.assertNotIn("name: cflt_adm", tpl)
+        self.assertIn("RBAC_PRINCIPAL", (ROOT / "scripts/generate-crds.sh").read_text())
+        self.assertIn("export RBAC_PRINCIPAL=cflt_adm", (ROOT / "env/.env.dev.template").read_text())
+        self.assertIn("same_principal_var", (ROOT / "scripts/create-secrets.sh").read_text())
         self.assertIn("apply-ftest-rolebindings.sh", func)
         self.assertIn("rbac-ftest-rolebindings.yaml", func)
         self.assertIn("delete-rolebindings-ftest.sh", (ROOT / "scripts/delete-functional-artifacts.sh").read_text())
