@@ -6,8 +6,8 @@ Semua tool pipeline dibaca dari PVC `confluent-project`:
 
 - `assets/tools/bin`: `kubectl`, `jq`, `envsubst`, `unzip`
 - `assets/tools/lib`: `libjq.so.1`, `libonig.so.5`
-- `assets/tools/helm3`: `helm` v3.18.4
+- `assets/tools/helm`: `helm` v4.3.0
 
-Setiap job memanggil `scripts/verify-pvc-tools.sh`. Checksum tool ada di `assets/tools.sha256` dan `assets/helm3.sha256`.
+Setiap job memanggil `scripts/verify-pvc-tools.sh`. Checksum tool ada di `assets/tools.sha256` dan `assets/helm.sha256`.
 
 Image controller dengan plugin pinned dibangun dari `assets/images/jenkins-controller/Dockerfile`.

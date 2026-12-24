@@ -7,9 +7,9 @@ PROJECT_DIR="${PROJECT_DIR:-/opt/confluent-permata}"
 REPO_DIR="${REPO_DIR:-$(pwd)}"
 BIN="${PROJECT_DIR}/assets/tools/bin"
 LIB="${PROJECT_DIR}/assets/tools/lib"
-HELM_DIR="${PROJECT_DIR}/assets/tools/helm3"
+HELM_DIR="${PROJECT_DIR}/assets/tools/helm"
 MANIFEST="${REPO_DIR}/assets/tools.sha256"
-HELM_MANIFEST="${REPO_DIR}/assets/helm3.sha256"
+HELM_MANIFEST="${REPO_DIR}/assets/helm.sha256"
 
 export PATH="${BIN}:${HELM_DIR}:${PATH}"
 export LD_LIBRARY_PATH="${LIB}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
@@ -58,16 +58,15 @@ done
   echo "GAGAL TOOLS: kubectl di PVC tidak bisa dijalankan"
   exit 1
 }
+KUBECTL_V=$("${BIN}/kubectl" version --client=true -o json 2>/dev/null | "${BIN}/jq" -r '.clientVersion.gitVersion')
 HELM_V=$("${HELM_DIR}/helm" version --short 2>/dev/null) || {
   echo "GAGAL TOOLS: helm di PVC tidak bisa dijalankan"
   exit 1
 }
-case "${HELM_V}" in
-  v3.*) ;;
-  *) echo "GAGAL TOOLS: helm harus versi 3.x, terbaca ${HELM_V}"; exit 1 ;;
-esac
+HELM_MAJOR=$(printf '%s' "${HELM_V}" | sed -E 's/^v([0-9]+).*/\1/')
+[ "${HELM_MAJOR:-0}" -ge 3 ] 2>/dev/null || { echo "GAGAL TOOLS: helm harus versi minimal 3.x, terbaca ${HELM_V}"; exit 1; }
 "${BIN}/jq" --version >/dev/null 2>&1 || { echo "GAGAL TOOLS: jq di PVC tidak bisa dijalankan"; exit 1; }
 "${BIN}/envsubst" --version >/dev/null 2>&1 || { echo "GAGAL TOOLS: envsubst di PVC tidak bisa dijalankan"; exit 1; }
 "${BIN}/unzip" -v >/dev/null 2>&1 || { echo "GAGAL TOOLS: unzip di PVC tidak bisa dijalankan"; exit 1; }
 
-echo "TOOLS-OK: kubectl, helm ${HELM_V}, jq, envsubst, unzip, libjq, libonig dari ${PROJECT_DIR}/assets/tools"
+echo "TOOLS-OK: kubectl ${KUBECTL_V}, helm ${HELM_V}, jq, envsubst, unzip, libjq, libonig dari ${PROJECT_DIR}/assets/tools"

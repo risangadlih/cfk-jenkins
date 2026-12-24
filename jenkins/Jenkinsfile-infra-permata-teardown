@@ -18,7 +18,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.permata"
   echo "INFRA_TEARDOWN_CONFIRM: ${CONFIRM}"
   withCredentials([file(credentialsId: 'permata-secrets-env', variable: 'PERMATA_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "INFRA_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "INFRA_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Rakit envfile') {
         sh '''

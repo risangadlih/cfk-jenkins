@@ -83,7 +83,7 @@ to_gib() {
 }
 
 # ---------- Stage 0: tooling ----------
-H3="${PROJECT_DIR}/assets/tools/helm3/helm"
+H3="${PROJECT_DIR}/assets/tools/helm/helm"
 HELM_BIN="helm"
 if [ -x "${H3}" ]; then HELM_BIN="${H3}"; fi
 
@@ -92,10 +92,10 @@ for T in kubectl jq curl openssl envsubst unzip tar; do
 done
 
 HELM_VER=$("${HELM_BIN}" version --short 2>/dev/null | sed -E 's/^v([0-9]+)\..*/\1/')
-if [ "${HELM_VER:-0}" = "3" ]; then
-  emit S1-helm CRITICAL PASS "Helm 3 tersedia: $("${HELM_BIN}" version --short) (${HELM_BIN})"
+if [ "${HELM_VER:-0}" -ge 3 ] 2>/dev/null; then
+  emit S1-helm CRITICAL PASS "Helm ${HELM_VER} tersedia: $("${HELM_BIN}" version --short) (${HELM_BIN})"
 else
-  emit S1-helm CRITICAL FAIL "helm major=${HELM_VER:-tidak-dikenal}; doc co-supported-environments mewajibkan Helm 3"
+  emit S1-helm CRITICAL FAIL "helm major=${HELM_VER:-tidak-dikenal}; doc co-supported-environments mewajibkan minimal Helm 3"
 fi
 
 MISSING_VARS=""
@@ -553,7 +553,7 @@ else
 fi
 
 H3_VER=$("${H3}" version --short 2>/dev/null)
-if [ -n "${H3_VER}" ]; then emit_pipe S8-helm3 MAJOR PASS "helm 3 staged: ${H3_VER}"; else emit_pipe S8-helm3 MAJOR FAIL "assets/tools/helm3/helm tidak ada; doc CFK minta Helm 3"; fi
+if [ -n "${H3_VER}" ]; then emit_pipe S8-helm MAJOR PASS "helm staged: ${H3_VER}"; else emit_pipe S8-helm MAJOR FAIL "assets/tools/helm/helm tidak ada; minimal Helm 3"; fi
 
 
 

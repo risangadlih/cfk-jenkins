@@ -34,6 +34,10 @@ controller:
   # local-path menempel PVC ke satu node, jadi ketiganya dipin ke node yang sama.
   nodeSelector:
     kubernetes.io/hostname: ${JENKINS_NODE}
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
   sidecars:
     configAutoReload:
       enabled: false
@@ -291,11 +295,23 @@ agent:
     - cflt-agent
   # Agent memakai SA jenkins; RBAC jenkins-admin sudah terikat ke SA ini.
   serviceAccount: jenkins
-  nodeSelector:
-    kubernetes.io/hostname: ${JENKINS_NODE}
-  # PVC aset project dipasang memakai volume resmi chart.
-  volumes:
-    - type: PVC
-      claimName: confluent-project
-      mountPath: /opt/confluent-permata
-      readOnly: true
+  # Chart tidak merender toleration agent; pod agent didefinisikan lewat yamlTemplate.
+  yamlTemplate: |-
+    apiVersion: v1
+    kind: Pod
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ${JENKINS_NODE}
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: jnlp
+          volumeMounts:
+            - name: project
+              mountPath: /opt/confluent-permata
+      volumes:
+        - name: project
+          persistentVolumeClaim:
+            claimName: confluent-project
