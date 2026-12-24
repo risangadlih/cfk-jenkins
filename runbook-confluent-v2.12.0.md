@@ -315,7 +315,7 @@ read -r -s -p "Password SR_CLIENT_USER: " SR_CLIENT_PASS; echo
 read -r -s -p "Password CONNECT_CLIENT_USER: " CONNECT_CLIENT_PASS; echo
 read -r -s -p "Password KSQL_CLIENT_USER: " KSQL_CLIENT_PASS; echo
 read -r -s -p "Password C3_CLIENT_USER: " C3_CLIENT_PASS; echo
-read -r -s -p "Password admin Jenkins: " JENKINS_ADMIN_PASS; echo
+# Password admin Jenkins dibuat chart saat fresh install; tidak dimasukkan di sini.
 read -r -s -p "Password dashboard Traefik: " TRAEFIK_DASHBOARD_PASS; echo
 read -r -s -p "Password admin Grafana: " GRAFANA_ADMIN_PASS; echo
 # MDS_ADMIN_USER dan LDAP_SEARCH_USER adalah akun AD yang sama (svc-cflt-mds).
@@ -329,7 +329,7 @@ cd /home/cflt_adm/projects/confluent-permata
 chmod 600 .env.permata
 export LDAP_SEARCH_USER REGISTRY_USER LDAP_SEARCH_PASSWORD REGISTRY_PASS \
   KAFKA_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS \
-  JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS MDS_ADMIN_USER MDS_ADMIN_PASS \
+  TRAEFIK_DASHBOARD_PASS MDS_ADMIN_USER MDS_ADMIN_PASS \
   JENKINS_ADMIN_USER TRAEFIK_DASHBOARD_USER
 python3 - <<'PY'
 import os, re
@@ -353,7 +353,6 @@ values = {
     "REGISTRY_LEGACY_USER": os.environ["REGISTRY_USER"],
     "REGISTRY_LEGACY_PASS": os.environ["REGISTRY_PASS"],
     "JENKINS_ADMIN_USER": os.environ["JENKINS_ADMIN_USER"],
-    "JENKINS_ADMIN_PASS": os.environ["JENKINS_ADMIN_PASS"],
     "TRAEFIK_DASHBOARD_USER": os.environ["TRAEFIK_DASHBOARD_USER"],
     "TRAEFIK_DASHBOARD_PASS": os.environ["TRAEFIK_DASHBOARD_PASS"],
     "GRAFANA_ADMIN_USER": os.environ["GRAFANA_ADMIN_USER"],
@@ -1584,6 +1583,16 @@ curl -sk -o /dev/null -w 'jenkins=%{http_code}\n' -u "admin:${ADMIN_PASS}" \
 cd /home/cflt_adm/projects/confluent-permata
 . ./.env.permata
 ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
+# Sinkronkan password admin chart ke .env.permata sebelum merakit credential 13 kunci.
+ADMIN_PASS="${ADMIN_PASS}" python3 - <<'PYENV'
+import os, re
+from pathlib import Path
+p = Path(".env.permata")
+s = p.read_text()
+s = re.sub(r"^export JENKINS_ADMIN_PASS=.*$",
+           "export JENKINS_ADMIN_PASS=" + os.environ["ADMIN_PASS"], s, flags=re.M)
+p.write_text(s)
+PYENV
 [ -s work/permata-secrets.env ] || { echo "GAGAL: work/permata-secrets.env tidak ada"; exit 1; }
 JURL="https://${INGRESS_VIP}"
 JHOST="jenkins.${DOMAIN}"
