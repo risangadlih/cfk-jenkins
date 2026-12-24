@@ -465,9 +465,10 @@ sha256sum -c /home/cflt_adm/projects/confluent-permata/assets/plugins/SHA256SUMS
 
 ```bash
 curl -L -o work/download/tools/helm-v4.3.0-linux-amd64.tar.gz https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz
+curl -L -o work/download/tools/helm-v3.18.4-linux-amd64.tar.gz https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz
 curl -L -o work/download/tools/kubectl-v1.31.4 https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kubectl
 chmod 0755 work/download/tools/kubectl-v1.31.4
-# ekspektasi: tarball helm v4.3.0 dan binary kubectl v1.31.4 ada
+# ekspektasi: dua helm tarball dan binary kubectl v1.31.4 ada
 ```
 
 ```bash
@@ -520,13 +521,13 @@ cp work/download/manifests/calico-v3.33.0.yaml assets/manifests/calico-v3.33.0.y
 cp work/download/manifests/local-path-storage.yaml assets/manifests/local-path-storage.yaml
 cp work/download/plugins/*.zip assets/plugins/
 cp work/download/tools/helm-v4.3.0-linux-amd64.tar.gz assets/tools/
-mkdir -p assets/tools/helm
-tar xzf work/download/tools/helm-v4.3.0-linux-amd64.tar.gz -C work/download/tools
-cp work/download/tools/linux-amd64/helm assets/tools/helm/helm
-chmod 0755 assets/tools/helm/helm
+mkdir -p assets/tools/helm3
+tar xzf work/download/tools/helm-v3.18.4-linux-amd64.tar.gz -C work/download/tools
+cp work/download/tools/linux-amd64/helm assets/tools/helm3/helm
+chmod 0755 assets/tools/helm3/helm
 cp work/download/tools/kubectl-v1.31.4 /usr/local/bin/kubectl
 chmod 0755 /usr/local/bin/kubectl
-# ekspektasi: aset ada di assets, helm v4.3.0 ada di assets/tools/helm/helm, kubectl v1.31.4 dapat dijalankan
+# ekspektasi: aset ada di assets, helm 3 v3.18.4 ada di assets/tools/helm3/helm, kubectl v1.31.4 dapat dijalankan
 ```
 
 ## 0.4 Verifikasi aset
@@ -820,13 +821,13 @@ kubectl get ippools.crd.projectcalico.org -o custom-columns=NAME:.metadata.name,
 
 ```bash
 # Helm 4 untuk chart infra; CFK 3.3.1 minimal Helm 3
-# helm v4.3.0 staged di assets/tools/helm/helm
+# helm 3 staged di assets/tools/helm3/helm
 tar xzf assets/tools/helm-v4.3.0-linux-amd64.tar.gz -C /home/cflt_adm
 sudo mv /home/cflt_adm/linux-amd64/helm /usr/local/bin/helm
 sudo chmod 0755 /usr/local/bin/helm
 helm version --short
-assets/tools/helm/helm version --short
-# ekspektasi: helm host dan staged sama-sama versi 4.3.0
+assets/tools/helm3/helm version --short
+# ekspektasi: helm host versi 4, helm staged versi 3
 ```
 
 ## 0.16 Verifikasi cluster
@@ -1364,16 +1365,16 @@ Langkah:
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata
-mkdir -p assets/tools/bin assets/tools/lib assets/tools/helm
+mkdir -p assets/tools/bin assets/tools/lib assets/tools/helm3
 install -m 0755 work/download/tools/kubectl-v1.31.4 assets/tools/bin/kubectl
 install -m 0755 /usr/bin/jq assets/tools/bin/jq
 install -m 0755 /usr/bin/envsubst assets/tools/bin/envsubst
 install -m 0755 /usr/bin/unzip assets/tools/bin/unzip
 install -m 0644 /usr/lib64/libjq.so.1 assets/tools/lib/libjq.so.1
 install -m 0644 /usr/lib64/libonig.so.5 assets/tools/lib/libonig.so.5
-chmod 0755 assets/tools/helm/helm
+chmod 0755 assets/tools/helm3/helm
 PROJECT_DIR=/home/cflt_adm/projects/confluent-permata REPO_DIR=/home/cflt_adm/projects/confluent-permata bash scripts/verify-pvc-tools.sh
-# ekspektasi: TOOLS-OK: kubectl v1.31.4, helm v4.3.0, jq, envsubst, unzip, libjq, libonig
+# ekspektasi: TOOLS-OK: kubectl, helm v3.18.4, jq, envsubst, unzip, libjq, libonig
 ```
 
 ```bash
@@ -3308,7 +3309,7 @@ getent hosts "${DOMAIN}"
 ```bash
 # S1-k8s dan S6 hanya bisa ditutup dengan mengubah sizing atau versi cluster
 cd /home/cflt_adm/projects/confluent-permata
-assets/tools/helm/helm show chart assets/charts/confluent-for-kubernetes-0.1718.99.tgz | awk '/^appVersion:/'
+assets/tools/helm3/helm show chart assets/charts/confluent-for-kubernetes-0.1718.99.tgz | awk '/^appVersion:/'
 # ekspektasi: appVersion: 3.3.1, artinya rentang k8s 1.28 sampai 1.36
 ```
 

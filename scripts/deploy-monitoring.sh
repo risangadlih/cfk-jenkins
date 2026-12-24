@@ -8,7 +8,7 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 . "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
 
 MON_NS="${MONITORING_NAMESPACE:-monitoring}"
-HELM="${PROJECT_DIR}/assets/tools/helm/helm"
+HELM="${PROJECT_DIR}/assets/tools/helm3/helm"
 CHART_PROM="${PROJECT_DIR}/assets/charts/prometheus-31.0.2.tgz"
 CHART_GRAF="${PROJECT_DIR}/assets/charts/grafana-10.5.15.tgz"
 WORK="${PROJECT_DIR}/work/monitoring"

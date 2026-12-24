@@ -504,7 +504,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
             text = path.read_text()
             self.assertIn("stage('Tools')", text, path.name)
             self.assertIn("verify-pvc-tools.sh", text, path.name)
-            self.assertIn("assets/tools/bin:${PROJECT_DIR}/assets/tools/helm", text, path.name)
+            self.assertIn("assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3", text, path.name)
             self.assertIn("LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", text, path.name)
 
     def test_jenkinsfile_waits_on_cfk_phase_not_ready_condition(self):
@@ -1698,15 +1698,15 @@ class FreshInstallRegressionTests(unittest.TestCase):
                      "kubectl patch", "kubectl edit", "helm upgrade", "helm install"):
             self.assertNotIn(verb, script, f"checklist tidak boleh memakai {verb}")
 
-    def test_pre_deployment_checklist_requires_helm(self):
+    def test_pre_deployment_checklist_requires_helm3(self):
         script = (ROOT / "scripts/pre-deployment-checklist.sh").read_text()
-        self.assertIn("assets/tools/helm/helm", script)
-        self.assertIn('HELM_VER:-0}" -ge 3', script)
-        helm_bin = ROOT / "assets/tools/helm/helm"
-        self.assertTrue(helm_bin.is_file(), "helm harus di-stage di assets/tools/helm/helm")
-        version = subprocess.run([str(helm_bin), "version", "--short"],
+        self.assertIn("assets/tools/helm3/helm", script)
+        self.assertIn('HELM_VER:-0}" = "3"', script)
+        helm3 = ROOT / "assets/tools/helm3/helm"
+        self.assertTrue(helm3.is_file(), "helm 3 harus di-stage di assets/tools/helm3/helm")
+        version = subprocess.run([str(helm3), "version", "--short"],
                                  capture_output=True, text=True).stdout
-        self.assertTrue(version.startswith("v4.3.0"), version)
+        self.assertTrue(version.startswith("v3.18.4"), version)
 
     def test_pre_deployment_checklist_job_is_registered(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
@@ -1728,7 +1728,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         jenkinsfile = (ROOT / "jenkins/Jenkinsfile-confluent-permata-deploy").read_text()
         self.assertIn("Pre-deployment checklist", jenkinsfile)
         self.assertIn('MODE_FLAG="--strict"', jenkinsfile)
-        self.assertIn('/assets/tools/helm:', jenkinsfile)
+        self.assertIn('/assets/tools/helm3:', jenkinsfile)
         self.assertIn('--accept "${ACCEPTED}"', jenkinsfile)
         self.assertIn('S6-broker-disk S4-dns', jenkinsfile)
         self.assertIn('rollout status statefulset/kraftcontroller', jenkinsfile)
@@ -1780,7 +1780,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("kubectl create secret tls traefik-tls -n jenkins", runbook)
         self.assertIn("--resolve \"jenkins.${DOMAIN}:443:${INGRESS_VIP}\"", runbook)
         self.assertIn("kubectl-v1.31.4", runbook)
-        self.assertIn("helm-v4.3.0", runbook)
+        self.assertIn("helm-v3.18.4", runbook)
         self.assertIn("JENKINS_NODE=cp-k8s-01.playground.id",
                       (ROOT / ".env.permata.example").read_text())
         self.assertIn("JENKINS_NODE=cp-k8s-01.playground.id",
@@ -1788,7 +1788,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("node-role.kubernetes.io/control-plane", values)
         self.assertGreaterEqual(values.count("node-role.kubernetes.io/control-plane"), 2)
         self.assertNotIn("cp-k8s-05", (ROOT / "runbook-confluent-v2.12.0.md").read_text().split("## 3.5",1)[1].split("## 4",1)[0])
-        for path in ("assets/tools.sha256", "assets/helm.sha256",
+        for path in ("assets/tools.sha256", "assets/helm3.sha256",
                      "scripts/verify-pvc-tools.sh",
                      "assets/images/jenkins-controller/Dockerfile",
                      "assets/images/jenkins-controller/plugins.txt"):
@@ -1958,7 +1958,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("S7-secrets", script)
         self.assertIn("REQ_GIB=3614", script)
         self.assertIn("SESUAI DOC", script)
-        for env_gate in ("S8-plugins-local", "S8-plugins-anon", "S8-raw", "S8-helm",
+        for env_gate in ("S8-plugins-local", "S8-plugins-anon", "S8-raw", "S8-helm3",
                          "S8-images-list", "S1-runtime", "S5-durability"):
             self.assertIn("emit_pipe " + env_gate, script)
         for doc_gate in ("S1-helm", "S1-chart", "S8-images"):
