@@ -324,10 +324,6 @@ MDS_ADMIN_PASS="${LDAP_SEARCH_PASSWORD}"
 JENKINS_ADMIN_USER="${JENKINS_ADMIN_USER:-admin}"
 TRAEFIK_DASHBOARD_USER="${TRAEFIK_DASHBOARD_USER:-admin}"
 GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-admin}"
-# ekspektasi: semua variabel password terisi, tidak ada yang tercetak
-```
-
-```bash
 cd /home/cflt_adm/projects/confluent-permata
 [ -f .env.permata ] || cp .env.permata.example .env.permata
 chmod 600 .env.permata
@@ -469,7 +465,7 @@ sha256sum -c /home/cflt_adm/projects/confluent-permata/assets/plugins/SHA256SUMS
 
 ```bash
 curl -L -o work/download/tools/helm-v4.3.0-linux-amd64.tar.gz https://get.helm.sh/helm-v4.3.0-linux-amd64.tar.gz
-curl -L -o work/download/tools/helm-v3.22.1-linux-amd64.tar.gz https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz
+curl -L -o work/download/tools/helm-v3.18.4-linux-amd64.tar.gz https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz
 curl -L -o work/download/tools/kubectl-v1.37.1 https://dl.k8s.io/release/v1.37.1/bin/linux/amd64/kubectl
 chmod 0755 work/download/tools/kubectl-v1.37.1
 # ekspektasi: dua helm tarball dan kubectl binary ada
@@ -526,7 +522,7 @@ cp work/download/manifests/local-path-storage.yaml assets/manifests/local-path-s
 cp work/download/plugins/*.zip assets/plugins/
 cp work/download/tools/helm-v4.3.0-linux-amd64.tar.gz assets/tools/
 mkdir -p assets/tools/helm3
-tar xzf work/download/tools/helm-v3.22.1-linux-amd64.tar.gz -C work/download/tools
+tar xzf work/download/tools/helm-v3.18.4-linux-amd64.tar.gz -C work/download/tools
 cp work/download/tools/linux-amd64/helm assets/tools/helm3/helm
 chmod 0755 assets/tools/helm3/helm
 cp work/download/tools/kubectl-v1.37.1 /usr/local/bin/kubectl
@@ -541,7 +537,7 @@ cd /home/cflt_adm/projects/confluent-permata
 . ./.env.permata
 skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/confluentinc/cp-server:8.3.2 | head -n 5
 skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/confluentinc/cp-enterprise-control-center-next-gen:2.6.1 | head -n 5
-skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 | head -n 5
+skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21 | head -n 5
 # ekspektasi: ketiga inspect menampilkan nama image, tanpa error autentikasi
 ```
 
@@ -610,7 +606,6 @@ mkdir -p work/yaml
 mkdir -p work/values
 mkdir -p work/logs
 mkdir -p work/plugins-stage
-mkdir -p work/agent-build
 # ekspektasi: seluruh direktori kerja dibuat
 ```
 
@@ -1357,35 +1352,40 @@ Referensi:
 - https://github.com/jenkinsci/helm-charts/blob/main/charts/jenkins/README.md
 - https://plugins.jenkins.io/kubernetes/
 
-## 3.0 Build image agent
+## 3.0 Image Jenkins dan tool PVC
+
+- Image controller dibangun dari base resmi dengan plugin pinned di `assets/images/jenkins-controller/plugins.txt`; Helm memakai `installPlugins: false`.
+- Image agent memakai `jenkins/inbound-agent` resmi; semua tool pipeline dibaca dari PVC `confluent-project`.
+
+Langkah:
+
+1. Siapkan tool statis di `assets/tools`.
+2. Bangun dan push image controller.
+3. Pastikan image agent resmi ada di Nexus.
 
 ```bash
 cd /home/cflt_adm/projects/confluent-permata
-mkdir -p work/agent-build
-cp work/download/tools/kubectl-v1.37.1 work/agent-build/kubectl
-cp /usr/bin/jq work/agent-build/jq
-cp /usr/bin/envsubst work/agent-build/envsubst
-cp /usr/bin/unzip work/agent-build/unzip
-cp -L /usr/lib64/libjq.so.1 work/agent-build/libjq.so.1
-cp -L /usr/lib64/libonig.so.5 work/agent-build/libonig.so.5
-tar xzf assets/tools/helm-v4.3.0-linux-amd64.tar.gz -C work/agent-build
-mv work/agent-build/linux-amd64/helm work/agent-build/helm
-chmod 0755 work/agent-build/kubectl work/agent-build/helm work/agent-build/jq work/agent-build/envsubst work/agent-build/unzip
-# ekspektasi: lima binary ada di work/agent-build
+mkdir -p assets/tools/bin assets/tools/lib assets/tools/helm3
+install -m 0755 work/download/tools/kubectl-v1.37.1 assets/tools/bin/kubectl
+install -m 0755 /usr/bin/jq assets/tools/bin/jq
+install -m 0755 /usr/bin/envsubst assets/tools/bin/envsubst
+install -m 0755 /usr/bin/unzip assets/tools/bin/unzip
+install -m 0644 /usr/lib64/libjq.so.1 assets/tools/lib/libjq.so.1
+install -m 0644 /usr/lib64/libonig.so.5 assets/tools/lib/libonig.so.5
+chmod 0755 assets/tools/helm3/helm
+PROJECT_DIR=/home/cflt_adm/projects/confluent-permata REPO_DIR=/home/cflt_adm/projects/confluent-permata bash scripts/verify-pvc-tools.sh
+# ekspektasi: TOOLS-OK: kubectl, helm v3.18.4, jq, envsubst, unzip, libjq, libonig
 ```
 
 ```bash
+cd /home/cflt_adm/projects/confluent-permata
 sudo podman login --tls-verify=false --username admin --password "${REGISTRY_PASS}" lb-svr.playground.id:8082
-sudo podman build --tls-verify=false -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 -f assets/images/jenkins-agent/Dockerfile work/agent-build
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2
-# ekspektasi: image cflt-tools-2 dibuild dan dipush
-```
-
-```bash
-sudo podman run --rm --entrypoint kubectl lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 version --client
-sudo podman run --rm --entrypoint helm lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 version --short
-sudo podman run --rm --entrypoint jq lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 --version
-# ekspektasi: kubectl, helm, dan jq merespons
+sudo podman build --tls-verify=false -t lb-svr.playground.id:8082/jenkins/jenkins:2.580.1-jdk21-cflt-plugins-1 -f assets/images/jenkins-controller/Dockerfile assets/images/jenkins-controller
+sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/jenkins:2.580.1-jdk21-cflt-plugins-1
+sudo podman run --rm --entrypoint sh lb-svr.playground.id:8082/jenkins/jenkins:2.580.1-jdk21-cflt-plugins-1 -c 'ls /usr/share/jenkins/ref/plugins | grep -qx job-dsl.jpi && echo PLUGIN-OK'
+skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/jenkins:2.580.1-jdk21-cflt-plugins-1 | head -n 5
+skopeo inspect --tls-verify=false --creds "admin:${REGISTRY_PASS}" docker://lb-svr.playground.id:8082/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21 | head -n 5
+# ekspektasi: PLUGIN-OK, image controller dan image agent resmi ada di Nexus
 ```
 
 ## 3.1 PVC aset
@@ -1413,352 +1413,62 @@ kubectl apply -f work/yaml/jenkins-project-pvc.yaml
 ## 3.2 Values Jenkins
 
 ```bash
-cat > work/values/jenkins-values.yaml <<EOF
-# Values Jenkins untuk offline deployment.
-# Values manual, nilai sudah hardcode.
-global:
-  imagePullSecrets:
-    - name: confluent-registry
-
-controller:
-  installPlugins:
-    - kubernetes:4557.ve746270f672f
-    - workflow-aggregator:608.v67378e9d3db_1
-    - git:5.10.1
-    - git-client:6.5.0
-    - configuration-as-code:2131.vb_a_13ed96f755
-    - timestamper:1.28
-    - ws-cleanup:0.46
-  image:
-    repository: jenkins/jenkins
-    tag: 2.580.1-jdk21
-    pullPolicy: Always
-  serviceType: ClusterIP
-  numExecutors: 0
-  admin:
-    username: admin
-    password: $JENKINS_ADMIN_PASS
-    createSecret: true
-  jenkinsUrl: https://jenkins.permata.playground.id
-  jenkinsUrlProtocol: https
-  ingress:
-    enabled: false
-  resources:
-    requests:
-      cpu: 500m
-      memory: 1Gi
-    limits:
-      cpu: "2"
-      memory: 3Gi
-  # PVC confluent-project RWO dipakai controller, agent, dan project-loader.
-  # local-path menempel PVC ke satu node, jadi ketiganya dipin ke node yang sama.
-  nodeSelector:
-    kubernetes.io/hostname: cp-k8s-05.playground.id
-  sidecars:
-    configAutoReload:
-      enabled: false
-  imagePullSecretName: confluent-registry
-  # securityRealm memakai default chart: user chart-admin-username dengan
-  # password dari /run/secrets/additional. Password admin tidak masuk ConfigMap.
-  JCasC:
-    defaultConfig: true
-    configScripts:
-      # jobs: dibaca SeedJobConfigurator. JCasC adalah sumber kebenaran job;
-      # scripts/setup-jenkins-jobs.sh hanya fallback manual.
-      jobs: |
-        jobs:
-          - script: |
-              pipelineJob('infra-permata-deploy') {
-                description('Deploy infra dasar Permata')
-                parameters {
-                  stringParam('INFRA_CONFIRM', 'PLAN', 'PLAN cek aset dan status. APPLY pasang pull-secret, Calico, cert-manager, local-path, Traefik.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-infra-permata-deploy')
-                    lightweight(true)
-                  }
-                }
-              }
-          - script: |
-              pipelineJob('infra-permata-teardown') {
-                description('Teardown infra dasar Permata')
-                parameters {
-                  stringParam('INFRA_TEARDOWN_CONFIRM', 'DRY-RUN', 'DRY-RUN snapshot. DELETE hapus Traefik dan cert-manager. local-path tetap. DELETE-CNI hapus Calico juga.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-infra-permata-teardown')
-                    lightweight(true)
-                  }
-                }
-              }
-          - script: |
-              pipelineJob('confluent-permata-deploy') {
-                description('Deploy Confluent Permata')
-                parameters {
-                  stringParam('DEPLOY_CONFIRM', 'PLAN', 'PLAN validasi env, CR, dan aset. APPLY deploy operator, Kafka/KRaft, komponen, routing, functional test.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-confluent-permata-deploy')
-                    lightweight(true)
-                  }
-                }
-              }
-          - script: |
-              pipelineJob('confluent-permata-teardown') {
-                description('Teardown Confluent Permata')
-                parameters {
-                  stringParam('TEARDOWN_CONFIRM', 'DRY-RUN', 'DRY-RUN snapshot. DELETE hapus Confluent, namespace, PVC, PV.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-confluent-permata-teardown')
-                    lightweight(true)
-                  }
-                }
-              }
-          - script: |
-              pipelineJob('confluent-permata-akses-testing') {
-                description('Uji akses Confluent Permata')
-                parameters {
-                  stringParam('AKSES_CONFIRM', 'RUN', 'RUN uji akses read-only, tidak mengubah cluster.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-confluent-permata-akses-testing')
-                    lightweight(true)
-                  }
-                }
-              }
-          - script: |
-              pipelineJob('confluent-pre-deployment-checklist') {
-                description('Cek kesiapan deploy CFK sesuai doc Confluent. Read-only, tanpa apply.')
-                parameters {
-                  stringParam('CHECK_MODE', 'REPORT', 'REPORT kumpulkan temuan. STRICT gagal bila ada CRITICAL atau MAJOR gagal.')
-                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
-                }
-                logRotator {
-                  numToKeep(20)
-                  artifactNumToKeep(5)
-                }
-                configure { project ->
-                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
-                    abortPrevious(false)
-                  }
-                }
-                definition {
-                  cpsScm {
-                    scm {
-                      git {
-                        remote {
-                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
-                        }
-                        branch('*/master')
-                      }
-                    }
-                    scriptPath('jenkins/Jenkinsfile-confluent-pre-deployment-checklist')
-                    lightweight(true)
-                  }
-                }
-              }
-
-persistence:
-  enabled: true
-  size: 20Gi
-  storageClass: local-path
-  # Bare repo pipeline harus terbaca controller (checkout Jenkinsfile dari SCM).
-  volumes:
-    - name: project
-      persistentVolumeClaim:
-        claimName: confluent-project
-  mounts:
-    - name: project
-      mountPath: /opt/confluent-permata
-      readOnly: true
-
-agent:
-  enabled: true
-  image:
-    repository: jenkins/inbound-agent
-    tag: cflt-tools-2
-    pullPolicy: Always
-  imagePullSecretName: confluent-registry
-  customJenkinsLabels:
-    - cflt-agent
-  # Agent memakai SA jenkins; RBAC jenkins-admin sudah terikat ke SA ini.
-  serviceAccount: jenkins
-  # PVC aset project: chart, manifest, certs, scripts: dipasang di lokasi pipeline.
-  yamlTemplate: |-
-    apiVersion: v1
-    kind: Pod
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: cp-k8s-05.playground.id
-      containers:
-        - name: jnlp
-          volumeMounts:
-            - name: project
-              mountPath: /opt/confluent-permata
-      volumes:
-        - name: project
-          persistentVolumeClaim:
-            claimName: confluent-project
-EOF
-# ekspektasi: file work/values/jenkins-values.yaml dibuat
+# values/jenkins-values.yaml adalah sumber kebenaran; placeholder diisi envsubst.
+# JCasC configScripts di values/jenkins-values.yaml membuat tujuh pipelineJob dari SCM.
+envsubst < values/jenkins-values.yaml > work/values/jenkins-values.yaml
+grep -q 'installPlugins: false' work/values/jenkins-values.yaml
+grep -q 'existingSecret: jenkins-admin' work/values/jenkins-values.yaml
+grep -q 'claimName: confluent-project' work/values/jenkins-values.yaml
+grep -q 'job-dsl' assets/images/jenkins-controller/plugins.txt
+# ekspektasi: file work/values/jenkins-values.yaml dibuat dengan plugin dari image dan agent PVC
 ```
 
 Referensi:
 - https://www.jenkins.io/doc/book/managing/casc/
-- https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/features/seed-job.md
+- https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/user/seed-jobs.md
 - https://plugins.jenkins.io/job-dsl/
 
 ## 3.3 Install Jenkins
 
 ```bash
-# configScripts jadi ConfigMap jenkins lalu disalin ke casc_configs; ubah berarti restart
-# password admin dari Secret, bukan ConfigMap; jobs memakai Job DSL pipelineJob + cpsScm
-helm upgrade --install jenkins assets/charts/jenkins-5.9.66.tgz --namespace jenkins --set controller.image.registry=lb-svr.playground.id:8082 --set agent.image.registry=lb-svr.playground.id:8082 -f work/values/jenkins-values.yaml
-# ekspektasi: release jenkins deployed
+# Release baru memakai image controller plugin baked, agent resmi, dan admin dari Secret existing.
+helm upgrade --install jenkins assets/charts/jenkins-5.9.66.tgz \
+  --namespace jenkins \
+  --set controller.image.registry=lb-svr.playground.id:8082 \
+  --set agent.image.registry=lb-svr.playground.id:8082 \
+  --wait --timeout 10m \
+  -f work/values/jenkins-values.yaml
+# ekspektasi: release jenkins deployed, jenkins-0 1/1 Ready
 ```
 
 ```bash
-kubectl -n jenkins rollout status statefulset/jenkins --timeout=600s
-kubectl -n jenkins get pods -o wide
-# ekspektasi: jenkins-0 Running
+kubectl -n jenkins get statefulset jenkins -o jsonpath='{.status.readyReplicas}/{.status.replicas}{"\n"}'
+kubectl -n jenkins get pod jenkins-0 -o jsonpath='{.status.containerStatuses[0].ready}{"\n"}'
+kubectl -n jenkins get pod jenkins-0 -o jsonpath='{range .spec.containers[*]}{.image}{"\n"}{end}'
+# ekspektasi: 1/1 dan image jenkins/jenkins:2.580.1-jdk21-cflt-plugins-1
 ```
 
 ```bash
-kubectl -n jenkins exec jenkins-0 -- sh -c 'ls /var/jenkins_home/plugins | grep -qx job-dsl.jpi' || {
-  echo "job-dsl belum ada, restart init agar plugin dipasang"
-  kubectl -n jenkins delete pod jenkins-0 --ignore-not-found
-  kubectl -n jenkins rollout status statefulset/jenkins --timeout=600s
-}
-# ekspektasi: job-dsl.jpi ada sebelum JCasC jobs dinilai
+# Bila release gagal: tampilkan log init dan JCasC, lalu rollback eksplisit.
+kubectl -n jenkins logs jenkins-0 -c init --tail=40 2>&1 || true
+kubectl -n jenkins logs jenkins-0 -c jenkins --tail=80 2>&1 | grep -iE 'Configuration as Code|SEVERE|ERROR' || true
+helm status jenkins -n jenkins
+# ekspektasi: install sukses tanpa error; bila gagal jalankan helm rollback jenkins --namespace jenkins
 ```
 
 ```bash
-# JCasC gagal load membuat pod CrashLoop
-# jalankan blok ini setelah setiap perubahan configScripts
-if ! kubectl -n jenkins rollout status statefulset/jenkins --timeout=300s; then
-  echo "GAGAL: JCasC tidak load, rollback release sebelumnya"
-  helm rollback jenkins --namespace jenkins
-  kubectl -n jenkins delete pod jenkins-0 --ignore-not-found
-  kubectl -n jenkins rollout status statefulset/jenkins --timeout=300s
-fi
-kubectl -n jenkins logs jenkins-0 --tail=20 | grep -i "Configuration as Code" || true
-# ekspektasi: rollout sukses, atau rollback sukses dan jenkins-0 Running
-```
-
-```bash
-# job baru tertulis ke disk saat startup, belum masuk memori Jenkins
-# tanpa restart kedua job tidak muncul di API
-if ! kubectl -n jenkins exec jenkins-0 -c jenkins -- sh -c 'ls -d /var/jenkins_home/jobs/*' | grep -qx '/var/jenkins_home/jobs/confluent-pre-deployment-checklist'; then
-  echo "GAGAL: job baru belum tertulis JCasC"
-fi
-kubectl -n jenkins delete pod jenkins-0 --ignore-not-found
-kubectl -n jenkins rollout status statefulset/jenkins --timeout=600s
-# ekspektasi: jenkins-0 Running
-```
-
-```bash
-curl -sk -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" -H "Host: jenkins.${DOMAIN}" \
-  "https://${INGRESS_VIP}/api/json?tree=jobs%5Bname%5D" | jq -r '.jobs[].name' | sort
-# ekspektasi: enam job termasuk confluent-pre-deployment-checklist
+# Gate startup pertama: plugin baked aktif dan JCasC membuat tujuh job tanpa restart.
+kubectl -n jenkins exec jenkins-0 -- sh -c 'ls /var/jenkins_home/plugins/job-dsl.jpi'
+kubectl -n jenkins exec jenkins-0 -- sh -c 'ls /var/jenkins_home/jobs | sort'
+# ekspektasi: job-dsl.jpi ada dan tujuh job muncul
 ```
 
 ## 3.4 Route Jenkins
+
+```bash
+kubectl create secret tls traefik-tls -n jenkins --cert=certs/traefik-wildcard.crt --key=certs/traefik-wildcard.key --dry-run=client -o yaml | kubectl apply -f -
+# ekspektasi: secret TLS wildcard permata tersedia di namespace jenkins
+```
 
 ```bash
 cat > work/yaml/jenkins-route.yaml <<'EOF'
@@ -1786,14 +1496,15 @@ kubectl apply -f work/yaml/jenkins-route.yaml
 ```
 
 ```bash
-curl -sk -o /dev/null -w '%{http_code}\n' https://jenkins.permata.playground.id/
-# ekspektasi: 200, 302, atau 403
+curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -o /dev/null -w '%{http_code}\n' "https://jenkins.${DOMAIN}/login"
+curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" "https://jenkins.${DOMAIN}/api/json?tree=jobs%5Bname%5D" | jq -r '.jobs[].name' | sort
+# ekspektasi: HTTP 200 dan tujuh job muncul
 ```
 
 ## 3.5 Salin aset ke PVC
 
 ```bash
-kubectl -n jenkins run project-loader --image=lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 --restart=Never --image-pull-policy=IfNotPresent --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"cp-k8s-05.playground.id"},"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"imagePullSecrets":[{"name":"confluent-registry"}],"containers":[{"name":"loader","image":"lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2","command":["sleep","3600"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"volumeMounts":[{"name":"project","mountPath":"/opt/confluent-permata"}]}],"volumes":[{"name":"project","persistentVolumeClaim":{"claimName":"confluent-project"}}]}}'
+kubectl -n jenkins run project-loader --image=lb-svr.playground.id:8082/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21 --restart=Never --image-pull-policy=IfNotPresent --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"cp-k8s-05.playground.id"},"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"imagePullSecrets":[{"name":"confluent-registry"}],"containers":[{"name":"loader","image":"lb-svr.playground.id:8082/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21","command":["sleep","3600"],"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},"volumeMounts":[{"name":"project","mountPath":"/opt/confluent-permata"}]}],"volumes":[{"name":"project","persistentVolumeClaim":{"claimName":"confluent-project"}}]}}'
 # ekspektasi: pod project-loader dibuat di cp-k8s-05, node yang sama dengan jenkins-0
 ```
 
@@ -1821,10 +1532,11 @@ kubectl -n jenkins exec project-loader -- mkdir -p /opt/confluent-permata/pipeli
 kubectl -n jenkins cp jenkins/Jenkinsfile-confluent-permata-deploy project-loader:/opt/confluent-permata/pipeline-work/jenkins/
 kubectl -n jenkins cp jenkins/Jenkinsfile-confluent-permata-teardown project-loader:/opt/confluent-permata/pipeline-work/jenkins/
 kubectl -n jenkins cp jenkins/Jenkinsfile-confluent-permata-akses-testing project-loader:/opt/confluent-permata/pipeline-work/jenkins/
+kubectl -n jenkins cp jenkins/Jenkinsfile-confluent-permata-monitoring project-loader:/opt/confluent-permata/pipeline-work/jenkins/
 kubectl -n jenkins cp jenkins/Jenkinsfile-confluent-pre-deployment-checklist project-loader:/opt/confluent-permata/pipeline-work/jenkins/
 kubectl -n jenkins cp jenkins/Jenkinsfile-infra-permata-deploy project-loader:/opt/confluent-permata/pipeline-work/jenkins/
 kubectl -n jenkins cp jenkins/Jenkinsfile-infra-permata-teardown project-loader:/opt/confluent-permata/pipeline-work/jenkins/
-# ekspektasi: enam Jenkinsfile tersalin
+# ekspektasi: tujuh Jenkinsfile tersalin
 ```
 
 ```bash
@@ -1900,17 +1612,17 @@ kubectl auth can-i list kafkas --as=system:serviceaccount:jenkins:jenkins
 
 ```bash
 curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | python3 -m json.tool
-# ekspektasi: enam job, yaitu infra-permata-deploy, infra-permata-teardown,
+# ekspektasi: tujuh job, yaitu infra-permata-deploy, infra-permata-teardown,
 # confluent-permata-deploy, confluent-permata-teardown, confluent-permata-akses-testing,
-# confluent-pre-deployment-checklist
+# confluent-permata-monitoring, confluent-pre-deployment-checklist
 ```
 
 ```bash
-for J in infra-permata-deploy infra-permata-teardown confluent-permata-deploy confluent-permata-teardown confluent-permata-akses-testing confluent-pre-deployment-checklist; do
+for J in infra-permata-deploy infra-permata-teardown confluent-permata-deploy confluent-permata-teardown confluent-permata-akses-testing confluent-permata-monitoring confluent-pre-deployment-checklist; do
   echo -n "${J}: "
   curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/${J}/config.xml" | grep -o 'CpsScmFlowDefinition' | head -n 1
 done
-# ekspektasi: enam baris CpsScmFlowDefinition
+# ekspektasi: tujuh baris CpsScmFlowDefinition
 ```
 
 ```bash
@@ -1923,7 +1635,7 @@ curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id
 kubectl -n jenkins delete pod jenkins-0
 kubectl -n jenkins rollout status statefulset/jenkins --timeout=300s
 curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | grep -c '"name"'
-# ekspektasi: pod Running, jumlah job tetap 6
+# ekspektasi: pod Running, jumlah job tetap 7
 ```
 
 ### 3.8.2 Metode B: pembuatan manual (fallback)
@@ -1935,6 +1647,7 @@ curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id
 | `confluent-permata-deploy` | `DEPLOY_CONFIRM` | `PLAN` | `jenkins/Jenkinsfile-confluent-permata-deploy` |
 | `confluent-permata-teardown` | `TEARDOWN_CONFIRM` | `DRY-RUN` | `jenkins/Jenkinsfile-confluent-permata-teardown` |
 | `confluent-permata-akses-testing` | `AKSES_CONFIRM` | `RUN` | `jenkins/Jenkinsfile-confluent-permata-akses-testing` |
+| `confluent-permata-monitoring` | `MONITORING_CONFIRM` | `PLAN` | `jenkins/Jenkinsfile-confluent-permata-monitoring` |
 | `confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` |
 
 1. Klik **New Item**.
@@ -1952,7 +1665,7 @@ curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id
 
 Ekspektasi:
 
-- Enam job muncul di daftar dengan dua parameter.
+- Tujuh job muncul di daftar dengan dua parameter.
 - Build dengan parameter default menjalankan PLAN atau DRY-RUN, bukan APPLY atau DELETE.
 
 Referensi:

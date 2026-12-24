@@ -31,7 +31,8 @@ class FreshInstallRegressionTests(unittest.TestCase):
         # Runbook hanya boleh memanggil dua script aset yang terdokumentasi.
         allowed = {"bash scripts/generate-crs.sh", "bash scripts/create-certs.sh",
                    "bash scripts/pre-deployment-checklist.sh",
-                   "bash scripts/verify-registry-images.sh"}
+                   "bash scripts/verify-registry-images.sh",
+                   "bash scripts/verify-pvc-tools.sh"}
         import re as _re
         for call in _re.findall(r"bash scripts/[\w.-]+", runbook):
             self.assertIn(call, allowed, f"script tak terduga di runbook: {call}")
@@ -168,7 +169,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
             for line in (ROOT / "assets/images.txt").read_text().splitlines()
             if line.strip() and not line.startswith("#")
         ]
-        self.assertEqual(len(images), 38)
+        self.assertEqual(len(images), 37)
         self.assertEqual(images.count(""), 0)
         for needed in (
             "quay.io/jetstack/cert-manager-acmesolver:v1.21.2",
@@ -177,8 +178,12 @@ class FreshInstallRegressionTests(unittest.TestCase):
             "quay.io/calico/third-party-cni-plugins:v3.33.0",
             "docker.io/curlimages/curl:8.10.0",
             "docker.io/rancher/local-path-provisioner:v0.0.37",
+            "docker.io/jenkins/jenkins:2.580.1-jdk21",
+            "docker.io/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21",
         ):
             self.assertIn(needed, images)
+        self.assertNotIn("docker.io/jenkins/inbound-agent:cflt-tools-2", images)
+        self.assertNotIn("docker.io/jenkins/inbound-agent:3385.vf1123fb_515da_-1", images)
         self.assertNotIn("quay.io/calico/cni:v3.33.0", images)
         # Rook/Ceph tidak dipakai lagi; jangan kembali ke daftar image.
         self.assertFalse([i for i in images if "rook" in i or "ceph" in i], "image Rook/Ceph masih ada")
@@ -260,14 +265,27 @@ class FreshInstallRegressionTests(unittest.TestCase):
 
     def test_jenkins_values_declare_pull_secret_and_plugins(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
+        plugins = (ROOT / "assets/images/jenkins-controller/plugins.txt").read_text()
         self.assertIn("imagePullSecretName: confluent-registry", values)
         self.assertIn("global:", values)
-        self.assertIn("kubernetes:", values)
-        self.assertIn("workflow-aggregator:", values)
-        self.assertIn("configuration-as-code:", values)
+        self.assertIn("installPlugins: false", values)
+        self.assertIn("existingSecret: jenkins-admin", values)
+        self.assertIn("claimName: confluent-project", values)
         self.assertIn("cflt-agent", values)
-        # JCasC jobs butuh job-dsl di image; JCasC tidak bisa memasang plugin.
-        self.assertIn("job-dsl:3752.vb_199526b_20c3", values)
+        self.assertNotIn("yamlTemplate", values)
+        self.assertNotIn("${JENKINS_ADMIN_PASS}", values)
+        for plugin in ("kubernetes:4568.v451eb_61b_83ea_",
+                       "workflow-aggregator:608.v67378e9d3db_1",
+                       "git:5.11.1",
+                       "git-client:6.7.3",
+                       "configuration-as-code:2165.vcf993974c8eb_",
+                       "job-dsl:3761.va_3c6516b_0739",
+                       "timestamper:1042.v7996c05c9c96",
+                       "ws-cleanup:0.49"):
+            self.assertIn(plugin, plugins)
+        dockerfile = (ROOT / "assets/images/jenkins-controller/Dockerfile").read_text()
+        self.assertIn("jenkins-plugin-cli --plugin-file", dockerfile)
+        self.assertIn("2.580.1-jdk21-cflt-plugins-1", values)
 
     def test_jcasc_jobs_define_seven_pipelines_from_scm(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
@@ -419,7 +437,8 @@ class FreshInstallRegressionTests(unittest.TestCase):
         # Hanya dua script aset yang boleh dipanggil runbook; sisanya inline.
         allowed = {"bash scripts/generate-crs.sh", "bash scripts/create-certs.sh",
                    "bash scripts/pre-deployment-checklist.sh",
-                   "bash scripts/verify-registry-images.sh"}
+                   "bash scripts/verify-registry-images.sh",
+                   "bash scripts/verify-pvc-tools.sh"}
         import re as _re
         for call in _re.findall(r"bash scripts/[\w.-]+", runbook):
             self.assertIn(call, allowed, f"script tak terduga di runbook: {call}")
@@ -475,10 +494,17 @@ class FreshInstallRegressionTests(unittest.TestCase):
 
     def test_jenkins_agent_values_use_toolchain_image_and_service_account(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
-        self.assertIn("cflt-tools-2", values)
+        self.assertIn("repository: jenkins/inbound-agent", values)
+        self.assertIn("tag: 3398.v6017b_7079644-1-jdk21", values)
         self.assertIn("serviceAccount: jenkins", values)
-        self.assertIn("confluent-project", values)
-        self.assertIn("/opt/confluent-permata", values)
+        self.assertIn("type: PVC", values)
+        self.assertIn("readOnly: true", values)
+        for path in sorted((ROOT / "jenkins").glob("Jenkinsfile-*")):
+            text = path.read_text()
+            self.assertIn("stage('Tools')", text, path.name)
+            self.assertIn("verify-pvc-tools.sh", text, path.name)
+            self.assertIn("assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3", text, path.name)
+            self.assertIn("LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", text, path.name)
 
     def test_jenkinsfile_waits_on_cfk_phase_not_ready_condition(self):
         pipeline = (ROOT / "jenkins/Jenkinsfile-confluent-permata-deploy").read_text()
@@ -704,10 +730,12 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("kubectl -n \"${NAMESPACE}\" get pvc -o name", td)
         self.assertIn('delete "${p}"', td)
 
-    def test_jenkins_agent_pull_policy_is_always(self):
+    def test_jenkins_images_use_pinned_tags_and_if_not_present(self):
         values = (ROOT / "values/jenkins-values.yaml").read_text()
-        self.assertIn("pullPolicy: Always", values)
-        self.assertIn("cflt-tools-2", values)
+        self.assertIn("pullPolicy: IfNotPresent", values)
+        self.assertIn("tag: 2.580.1-jdk21-cflt-plugins-1", values)
+        self.assertIn("tag: 3398.v6017b_7079644-1-jdk21", values)
+        self.assertNotIn("cflt-tools-2", (ROOT / "assets/images.txt").read_text())
 
 
     def test_jenkinsfile_no_groovy_comments_inside_shell_blocks(self):
@@ -1734,6 +1762,26 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertEqual(repeat.count("**Add deploy key**"), 2)
         self.assertIn("git push origin master", repeat)
         self.assertIn("write-probe", repeat)
+
+    def test_jenkins_fresh_install_plan_a_gates(self):
+        runbook = (ROOT / "runbook-confluent-v2.12.0.md").read_text()
+        values = (ROOT / "values/jenkins-values.yaml").read_text()
+        bootstrap = (ROOT / "scripts/bootstrap-jenkins.sh").read_text()
+        self.assertIn("--wait --timeout 10m", runbook)
+        self.assertIn("helm rollback jenkins --namespace jenkins", runbook)
+        self.assertNotIn("job-dsl.jpi' || {", runbook)
+        self.assertIn("https://github.com/jenkinsci/helm-charts/blob/main/charts/jenkins/README.md", runbook)
+        self.assertIn("https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/user/seed-jobs.md", runbook)
+        self.assertIn("--wait --timeout 10m", bootstrap)
+        self.assertIn("existingSecret: jenkins-admin", values)
+        self.assertIn("installPlugins: false", values)
+        self.assertIn("kubectl create secret tls traefik-tls -n jenkins", runbook)
+        self.assertIn("--resolve \"jenkins.${DOMAIN}:443:${INGRESS_VIP}\"", runbook)
+        for path in ("assets/tools.sha256", "assets/helm3.sha256",
+                     "scripts/verify-pvc-tools.sh",
+                     "assets/images/jenkins-controller/Dockerfile",
+                     "assets/images/jenkins-controller/plugins.txt"):
+            self.assertTrue((ROOT / path).is_file(), path)
 
     def test_runbook_structure_matches_rules(self):
         result = subprocess.run(

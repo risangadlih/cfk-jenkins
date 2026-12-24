@@ -55,3 +55,6 @@ certs/*
 assets/charts/*.tgz
 assets/plugins/*.zip
 assets/tools/
+
+# Worktree dev berada di dalam direktori project
+/dev/

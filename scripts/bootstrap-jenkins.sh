@@ -22,9 +22,20 @@ kubectl -n "${JENKINS_NAMESPACE}" get secret confluent-registry >/dev/null 2>&1 
   echo "GAGAL: pull-secret confluent-registry belum ada. Jalankan infra deploy lebih dulu."
   exit 1
 }
+[ -n "${JENKINS_ADMIN_USER:-}" ] && [ -n "${JENKINS_ADMIN_PASS:-}" ] || {
+  echo "GAGAL: JENKINS_ADMIN_USER atau JENKINS_ADMIN_PASS kosong"
+  exit 1
+}
 
 envsubst < "${PROJECT_DIR}/crs/jenkins-project-pvc.yaml" | kubectl apply -f -
-envsubst < "${PROJECT_DIR}/values/jenkins-values.yaml" > /tmp/jenkins-values.yaml
+kubectl -n "${JENKINS_NAMESPACE}" create secret generic jenkins-admin \
+  --from-literal=jenkins-admin-user="${JENKINS_ADMIN_USER}" \
+  --from-literal=jenkins-admin-password="${JENKINS_ADMIN_PASS}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
+TMP_VALUES=$(mktemp)
+trap 'rm -f "${TMP_VALUES}"' EXIT
+envsubst < "${PROJECT_DIR}/values/jenkins-values.yaml" > "${TMP_VALUES}"
 
 CHART=$(ls "${PROJECT_DIR}"/assets/charts/jenkins-*.tgz | head -n 1)
 [ -n "${CHART}" ] || { echo "GAGAL: chart Jenkins tidak ada"; exit 1; }
@@ -33,7 +44,8 @@ helm upgrade --install jenkins "${CHART}" \
   --namespace "${JENKINS_NAMESPACE}" \
   --set controller.image.registry="${REGISTRY}" \
   --set agent.image.registry="${REGISTRY}" \
-  -f /tmp/jenkins-values.yaml
+  --wait --timeout 10m \
+  -f "${TMP_VALUES}"
 
 kubectl -n "${JENKINS_NAMESPACE}" rollout status statefulset/jenkins --timeout=600s
 kubectl -n "${JENKINS_NAMESPACE}" get pods -o wide

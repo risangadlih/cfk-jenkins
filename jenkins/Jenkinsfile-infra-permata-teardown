@@ -14,10 +14,11 @@ node('cflt-agent') {
   def CONFIRM = env.INFRA_TEARDOWN_CONFIRM ?: 'DRY-RUN'
   if (!(CONFIRM in ['DRY-RUN', 'DELETE', 'DELETE-CNI'])) { error("INFRA_TEARDOWN_CONFIRM harus DRY-RUN, DELETE, atau DELETE-CNI, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
   def ENVFILE = "${WORKSPACE}/.env.permata"
   echo "INFRA_TEARDOWN_CONFIRM: ${CONFIRM}"
   withCredentials([file(credentialsId: 'permata-secrets-env', variable: 'PERMATA_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "INFRA_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "INFRA_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Rakit envfile') {
         sh '''
@@ -35,6 +36,15 @@ set +x
         '''
       }
 
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
+        '''
+      }
       stage('Pre-flight') {
         sh '''
 set +x

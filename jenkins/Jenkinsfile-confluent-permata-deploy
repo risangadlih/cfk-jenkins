@@ -2,7 +2,7 @@
 // Disimpan di folder projects/confluent-permata/jenkins/Jenkinsfile-confluent-permata-deploy
 // Prerequisite:
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
-//   - Agent image cflt-tools-2: kubectl, helm, curl, openssl, envsubst terinstall
+//   - Agent image resmi jenkins/inbound-agent; tool dibaca dari PVC confluent-project
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
 //   - Variabel non-rahasia di values/permata-config.env (PVC, tracked).
 //     12 kunci rahasia di Jenkins Secret file credential permata-secrets-env.
@@ -22,6 +22,7 @@ node('cflt-agent') {
   def CONFIRM = env.DEPLOY_CONFIRM ?: 'PLAN'
   if (!(CONFIRM in ['PLAN', 'APPLY'])) { error("DEPLOY_CONFIRM harus PLAN atau APPLY, dapat: ${CONFIRM}") }
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
+  def REPO_DIR = "${WORKSPACE}"
   def ENVFILE = "${WORKSPACE}/.env.permata"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
@@ -29,7 +30,7 @@ node('cflt-agent') {
   // 12 kunci rahasia di Jenkins Secret file credential permata-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([file(credentialsId: 'permata-secrets-env', variable: 'PERMATA_SECRETS')]) {
-  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/helm3:${env.PATH}"]) {
+  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Rakit envfile') {
         sh '''
@@ -49,6 +50,15 @@ set +x
         '''
       }
 
+
+      stage('Tools') {
+        sh '''
+set +x
+          set -eu
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
+        '''
+      }
       stage('Deploy guard') {
         sh '''
 set +x

@@ -5,24 +5,19 @@ global:
     - name: confluent-registry
 
 controller:
-  installPlugins:
-    - kubernetes:4557.ve746270f672f
-    - workflow-aggregator:608.v67378e9d3db_1
-    - git:5.10.1
-    - git-client:6.5.0
-    - configuration-as-code:2131.vb_a_13ed96f755
-    - job-dsl:3752.vb_199526b_20c3
-    - timestamper:1.28
-    - ws-cleanup:0.46
+  # Plugin dibangun ke image controller; Helm tidak mengunduh plugin saat install.
+  installPlugins: false
+  overwritePluginsFromImage: false
   image:
     repository: jenkins/jenkins
-    tag: 2.580.1-jdk21
-    pullPolicy: Always
+    tag: 2.580.1-jdk21-cflt-plugins-1
+    pullPolicy: IfNotPresent
   serviceType: ClusterIP
   numExecutors: 0
   admin:
-    username: ${JENKINS_ADMIN_USER}
-    password: ${JENKINS_ADMIN_PASS}
+    # Secret jenkins-admin dibuat terpisah dari .env.permata; createSecret true
+    # membuat chart memakai existingSecret tanpa membuat Secret baru.
+    existingSecret: jenkins-admin
     createSecret: true
   jenkinsUrl: ${JENKINS_URL}
   jenkinsUrlProtocol: https
@@ -43,8 +38,8 @@ controller:
     configAutoReload:
       enabled: false
   imagePullSecretName: confluent-registry
-  # securityRealm memakai default chart: user chart-admin-username dengan
-  # password dari /run/secrets/additional. Password admin tidak masuk ConfigMap.
+  # Kredensial admin dibaca chart dari Secret jenkins-admin (existingSecret).
+  # Password admin tidak masuk values, ConfigMap, atau release Helm.
   JCasC:
     defaultConfig: true
     configScripts:
@@ -289,26 +284,18 @@ agent:
   enabled: true
   image:
     repository: jenkins/inbound-agent
-    tag: cflt-tools-2
-    pullPolicy: Always
+    tag: 3398.v6017b_7079644-1-jdk21
+    pullPolicy: IfNotPresent
   imagePullSecretName: confluent-registry
   customJenkinsLabels:
     - cflt-agent
   # Agent memakai SA jenkins; RBAC jenkins-admin sudah terikat ke SA ini.
   serviceAccount: jenkins
-  # PVC aset project: chart, manifest, certs, scripts: dipasang di lokasi pipeline.
-  yamlTemplate: |-
-    apiVersion: v1
-    kind: Pod
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: ${JENKINS_NODE}
-      containers:
-        - name: jnlp
-          volumeMounts:
-            - name: project
-              mountPath: /opt/confluent-permata
-      volumes:
-        - name: project
-          persistentVolumeClaim:
-            claimName: confluent-project
+  nodeSelector:
+    kubernetes.io/hostname: ${JENKINS_NODE}
+  # PVC aset project dipasang memakai volume resmi chart.
+  volumes:
+    - type: PVC
+      claimName: confluent-project
+      mountPath: /opt/confluent-permata
+      readOnly: true

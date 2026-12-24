@@ -1,43 +1,13 @@
-# Image agent Jenkins cflt-tools
+# Image agent Jenkins Permata
 
-Image ini dipakai pod agent Jenkins untuk pipeline Confluent Permata.
+Pod agent memakai image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` dari Nexus. Tidak ada image agent kustom.
 
-Isi tambahan:
+Semua tool pipeline dibaca dari PVC `confluent-project`:
 
-- kubectl
-- helm
-- jq
-- envsubst
-- unzip
+- `assets/tools/bin`: `kubectl`, `jq`, `envsubst`, `unzip`
+- `assets/tools/lib`: `libjq.so.1`, `libonig.so.5`
+- `assets/tools/helm3`: `helm` v3.18.4
 
-Base image sudah membawa git, curl, tar, dan openssl.
+Setiap job memanggil `scripts/verify-pvc-tools.sh`. Checksum tool ada di `assets/tools.sha256` dan `assets/helm3.sha256`.
 
-## Build offline
-
-Siapkan build context di `work/agent-build/`:
-
-```bash
-mkdir -p work/agent-build
-cp /usr/bin/kubectl work/agent-build/kubectl
-cp /usr/bin/jq work/agent-build/jq
-cp /usr/bin/envsubst work/agent-build/envsubst
-cp /usr/bin/unzip work/agent-build/unzip
-tar xzf assets/tools/helm-v4.3.0-linux-amd64.tar.gz -C work/agent-build
-mv work/agent-build/linux-amd64/helm work/agent-build/helm
-chmod 0755 work/agent-build/kubectl work/agent-build/helm work/agent-build/jq work/agent-build/envsubst work/agent-build/unzip
-```
-
-Build dan push:
-
-```bash
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 -f assets/images/jenkins-agent/Dockerfile work/agent-build
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2
-```
-
-Verifikasi:
-
-```bash
-sudo podman run --rm --entrypoint kubectl lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 version --client
-sudo podman run --rm --entrypoint helm lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 version --short
-sudo podman run --rm --entrypoint jq lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools-2 --version
-```
+Image controller dengan plugin pinned dibangun dari `assets/images/jenkins-controller/Dockerfile`.

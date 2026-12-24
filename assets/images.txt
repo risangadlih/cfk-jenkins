@@ -16,8 +16,7 @@ docker.io/confluentinc/confluent-observer-container:3.3.1
 
 # Jenkins
 docker.io/jenkins/jenkins:2.580.1-jdk21
-docker.io/jenkins/inbound-agent:3385.vf1123fb_515da_-1
-docker.io/jenkins/inbound-agent:cflt-tools-2
+docker.io/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21
 
 # Kubernetes control plane v1.37.1
 registry.k8s.io/kube-apiserver:v1.37.1
