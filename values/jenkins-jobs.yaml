@@ -1,0 +1,226 @@
+# Job proyek diterapkan setelah gate fresh install, bukan saat instalasi awal.
+controller:
+  JCasC:
+    configScripts:
+      # jobs: dibaca SeedJobConfigurator. JCasC adalah sumber kebenaran job;
+      # scripts/setup-jenkins-jobs.sh hanya fallback manual.
+      jobs: |
+        jobs:
+          - script: |
+              pipelineJob('infra-permata-deploy') {
+                description('Deploy infra dasar Permata')
+                parameters {
+                  stringParam('INFRA_CONFIRM', 'PLAN', 'PLAN cek aset dan status. APPLY pasang pull-secret, Calico, cert-manager, local-path, Traefik.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-infra-permata-deploy')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: |
+              pipelineJob('infra-permata-teardown') {
+                description('Teardown infra dasar Permata')
+                parameters {
+                  stringParam('INFRA_TEARDOWN_CONFIRM', 'DRY-RUN', 'DRY-RUN snapshot. DELETE hapus Traefik dan cert-manager. local-path tetap. DELETE-CNI hapus Calico juga.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-infra-permata-teardown')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: |
+              pipelineJob('confluent-permata-deploy') {
+                description('Deploy Confluent Permata')
+                parameters {
+                  stringParam('DEPLOY_CONFIRM', 'PLAN', 'PLAN validasi env, CR, dan aset. APPLY deploy operator, Kafka/KRaft, komponen, routing, functional test.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-confluent-permata-deploy')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: |
+              pipelineJob('confluent-permata-teardown') {
+                description('Teardown Confluent Permata')
+                parameters {
+                  stringParam('TEARDOWN_CONFIRM', 'DRY-RUN', 'DRY-RUN snapshot. DELETE hapus Confluent, namespace, PVC, PV.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-confluent-permata-teardown')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: |
+              pipelineJob('confluent-permata-akses-testing') {
+                description('Uji akses Confluent Permata')
+                parameters {
+                  stringParam('AKSES_CONFIRM', 'RUN', 'RUN uji akses read-only, tidak mengubah cluster.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-confluent-permata-akses-testing')
+                    lightweight(true)
+                  }
+                }
+              }
+          - script: |
+              pipelineJob('confluent-permata-monitoring') {
+                description('Prometheus dan Grafana untuk Confluent Permata. Terpisah dari Prometheus Control Center.')
+                parameters {
+                  stringParam('MONITORING_CONFIRM', 'PLAN', 'PLAN render dan validasi. APPLY pasang Prometheus, Grafana, dan route.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-confluent-permata-monitoring')
+                    lightweight(true)
+                  }
+                }
+              }
+
+          - script: |
+              pipelineJob('confluent-pre-deployment-checklist') {
+                description('Cek kesiapan deploy CFK sesuai doc Confluent. Read-only, tanpa apply.')
+                parameters {
+                  stringParam('CHECK_MODE', 'REPORT', 'REPORT kumpulkan temuan. STRICT gagal bila ada CRITICAL atau MAJOR gagal.')
+                  stringParam('PROJECT_DIR', '/opt/confluent-permata', 'Lokasi aset di PVC Jenkins.')
+                }
+                logRotator {
+                  numToKeep(20)
+                  artifactNumToKeep(5)
+                }
+                configure { project ->
+                  project / 'properties' / 'org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty' {
+                    abortPrevious(false)
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('file:///opt/confluent-permata/pipeline-repo/confluent-permata.git')
+                        }
+                        branch('*/master')
+                      }
+                    }
+                    scriptPath('jenkins/Jenkinsfile-confluent-pre-deployment-checklist')
+                    lightweight(true)
+                  }
+                }
+              }

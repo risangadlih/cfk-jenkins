@@ -269,8 +269,14 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("imagePullSecretName: confluent-registry", values)
         self.assertIn("global:", values)
         self.assertIn("installPlugins: false", values)
-        self.assertIn("existingSecret: jenkins-admin", values)
+        self.assertIn("defaultConfig: true", values)
         self.assertIn("claimName: confluent-project", values)
+        self.assertNotIn("pipelineJob", values)
+        self.assertNotIn("existingSecret", values)
+        self.assertNotIn("JENKINS_ADMIN_PASS", values)
+        jobs_values = (ROOT / "values/jenkins-jobs.yaml").read_text()
+        self.assertIn("configScripts:", jobs_values)
+        self.assertEqual(jobs_values.count("pipelineJob("), 7)
         self.assertIn("cflt-agent", values)
         self.assertNotIn("${JENKINS_ADMIN_PASS}", values)
         self.assertIn("yamlTemplate: |-", values)
@@ -289,9 +295,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("2.580.1-jdk21-cflt-plugins-1", values)
 
     def test_jcasc_jobs_define_seven_pipelines_from_scm(self):
-        values = (ROOT / "values/jenkins-values.yaml").read_text()
-        start = values.find("configScripts:")
-        jobs = values[start:values.find("\npersistence:", start)]
+        jobs = (ROOT / "values/jenkins-jobs.yaml").read_text()
         self.assertEqual(jobs.count("pipelineJob("), 7, "harus ada tujuh pipelineJob")
         for name, script in (
             ("infra-permata-deploy", "jenkins/Jenkinsfile-infra-permata-deploy"),
@@ -1709,7 +1713,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertTrue(version.startswith("v3.18.4"), version)
 
     def test_pre_deployment_checklist_job_is_registered(self):
-        values = (ROOT / "values/jenkins-values.yaml").read_text()
+        values = (ROOT / "values/jenkins-jobs.yaml").read_text()
         self.assertIn("pipelineJob('confluent-pre-deployment-checklist')", values)
         self.assertIn("scriptPath('jenkins/Jenkinsfile-confluent-pre-deployment-checklist')", values)
         jenkinsfile = (ROOT / "jenkins/Jenkinsfile-confluent-pre-deployment-checklist").read_text()
@@ -1775,7 +1779,11 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertIn("https://github.com/jenkinsci/helm-charts/blob/main/charts/jenkins/README.md", runbook)
         self.assertIn("https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/docs/user/seed-jobs.md", runbook)
         self.assertIn("--wait --timeout 10m", bootstrap)
-        self.assertIn("existingSecret: jenkins-admin", values)
+        self.assertNotIn("existingSecret", values)
+        self.assertNotIn("create secret generic jenkins-admin", bootstrap)
+        self.assertIn("chart-admin-password", bootstrap)
+        self.assertIn("FRESH-GATE-OK", runbook)
+        self.assertIn("values/jenkins-jobs.yaml", runbook)
         self.assertIn("installPlugins: false", values)
         self.assertIn("kubectl create secret tls traefik-tls -n jenkins", runbook)
         self.assertIn("--resolve \"jenkins.${DOMAIN}:443:${INGRESS_VIP}\"", runbook)
@@ -1867,7 +1875,7 @@ class FreshInstallRegressionTests(unittest.TestCase):
         self.assertNotIn("reset --hard", adopt)
 
     def test_monitoring_pipeline_and_assets(self):
-        values = (ROOT / "values/jenkins-values.yaml").read_text()
+        values = (ROOT / "values/jenkins-jobs.yaml").read_text()
         self.assertIn("pipelineJob('confluent-permata-monitoring')", values)
         self.assertIn("scriptPath('jenkins/Jenkinsfile-confluent-permata-monitoring')", values)
         self.assertIn("monitoring_confirm", values.lower())

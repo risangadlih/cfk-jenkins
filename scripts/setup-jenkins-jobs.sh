@@ -9,10 +9,10 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
 . "${PROJECT_DIR}/.env.permata"
 JENKINS_URL="${JENKINS_URL_OVERRIDE:-$JENKINS_URL}"
+JENKINS_ADMIN_USER="admin"
+JENKINS_ADMIN_PASS="$(kubectl -n "${JENKINS_NAMESPACE:-jenkins}" exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)"
 
 : "${JENKINS_URL:?JENKINS_URL wajib diisi}"
-: "${JENKINS_ADMIN_USER:?JENKINS_ADMIN_USER wajib diisi}"
-: "${JENKINS_ADMIN_PASS:?JENKINS_ADMIN_PASS wajib diisi}"
 
 SCM_BASE="${PIPELINE_SCM_DIR:-/opt/confluent-permata}"
 SCM_URL="file://${SCM_BASE}/pipeline-repo/confluent-permata.git"

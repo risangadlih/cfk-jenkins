@@ -1413,14 +1413,15 @@ kubectl apply -f work/yaml/jenkins-project-pvc.yaml
 ## 3.2 Values Jenkins
 
 ```bash
-# values/jenkins-values.yaml adalah sumber kebenaran; placeholder diisi envsubst.
-# JCasC configScripts di values/jenkins-values.yaml membuat tujuh pipelineJob dari SCM.
+# values/jenkins-values.yaml adalah sumber kebenaran instalasi dasar; placeholder diisi envsubst.
+# Gate fresh install tidak membuat job atau credential proyek; password admin dibuat chart.
 envsubst < values/jenkins-values.yaml > work/values/jenkins-values.yaml
 grep -q 'installPlugins: false' work/values/jenkins-values.yaml
-grep -q 'existingSecret: jenkins-admin' work/values/jenkins-values.yaml
+grep -q 'defaultConfig: true' work/values/jenkins-values.yaml
 grep -q 'claimName: confluent-project' work/values/jenkins-values.yaml
+! grep -q 'pipelineJob\|existingSecret\|JENKINS_ADMIN_PASS' work/values/jenkins-values.yaml
 grep -q 'job-dsl' assets/images/jenkins-controller/plugins.txt
-# ekspektasi: file work/values/jenkins-values.yaml dibuat dengan plugin dari image dan agent PVC
+# ekspektasi: file work/values/jenkins-values.yaml dibuat tanpa job/credential proyek
 ```
 
 Referensi:
@@ -1431,7 +1432,7 @@ Referensi:
 ## 3.3 Install Jenkins
 
 ```bash
-# Release baru memakai image controller plugin baked, agent resmi, dan admin dari Secret existing.
+# Release baru memakai image controller plugin baked, agent resmi, dan password admin acak dari chart.
 helm upgrade --install jenkins assets/charts/jenkins-5.9.66.tgz \
   --namespace jenkins \
   --set controller.image.registry=lb-svr.playground.id:8082 \
@@ -1457,10 +1458,17 @@ helm status jenkins -n jenkins
 ```
 
 ```bash
-# Gate startup pertama: plugin baked aktif dan JCasC membuat tujuh job tanpa restart.
-kubectl -n jenkins exec jenkins-0 -- sh -c 'ls /var/jenkins_home/plugins/job-dsl.jpi'
-kubectl -n jenkins exec jenkins-0 -- sh -c 'ls /var/jenkins_home/jobs | sort'
-# ekspektasi: job-dsl.jpi ada dan tujuh job muncul
+# Gate fresh install: password admin acak dari chart, plugin baked, pod template, tanpa job/credential.
+kubectl -n jenkins exec jenkins-0 -c jenkins -- sh -c '
+set -eu
+PASS=$(cat /run/secrets/additional/chart-admin-password)
+curl -fsS -u "admin:${PASS}" "http://127.0.0.1:8080/api/json?tree=jobs%5Bname%5D" | grep -q "\"jobs\":\[\]"
+curl -fsS -u "admin:${PASS}" "http://127.0.0.1:8080/credentials/store/system/domain/_/api/json?tree=credentials%5Bid%5D" | grep -q "\"credentials\":\[\]"
+ls /var/jenkins_home/plugins/job-dsl.jpi >/dev/null
+grep -q "cflt-agent" /var/jenkins_home/casc_configs/jcasc-default-config.yaml
+echo "FRESH-GATE-OK: jobs=0 credentials=0 admin=chart-generated plugins=ok pod-template=ok"
+'
+# ekspektasi: FRESH-GATE-OK, tidak ada job dan tidak ada credential proyek
 ```
 
 ## 3.4 Route Jenkins
@@ -1496,9 +1504,11 @@ kubectl apply -f work/yaml/jenkins-route.yaml
 ```
 
 ```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -o /dev/null -w '%{http_code}\n' "https://jenkins.${DOMAIN}/login"
-curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" "https://jenkins.${DOMAIN}/api/json?tree=jobs%5Bname%5D" | jq -r '.jobs[].name' | sort
-# ekspektasi: HTTP 200 dan tujuh job muncul
+curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -u "admin:${ADMIN_PASS}" "https://jenkins.${DOMAIN}/api/json?tree=jobs%5Bname%5D" | jq '.jobs | length'
+curl -sk --resolve "jenkins.${DOMAIN}:443:${INGRESS_VIP}" -u "admin:${ADMIN_PASS}" "https://jenkins.${DOMAIN}/credentials/store/system/domain/_/api/json?tree=credentials%5Bid%5D" | jq '.credentials | length'
+# ekspektasi: HTTP 200, jobs=0, credentials=0
 ```
 
 ## 3.5 Salin aset ke PVC
@@ -1558,13 +1568,14 @@ kubectl -n jenkins delete pod project-loader --ignore-not-found
 ### 3.6.1 Daftarkan credential Jenkins
 
 ```bash
-# jalankan setelah Jenkins dan route aktif
-# memakai work/permata-secrets.env dari Section 0.1.2
+# jalankan setelah gate fresh install dan route aktif
+# memakai password admin acak yang dibuat chart, bukan JENKINS_ADMIN_PASS di .env.permata
 cd /home/cflt_adm/projects/confluent-permata
 . ./.env.permata
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 JURL="https://${INGRESS_VIP}"
 JHOST="jenkins.${DOMAIN}"
-curl -sk -o /dev/null -w 'jenkins=%{http_code}\n' -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" \
+curl -sk -o /dev/null -w 'jenkins=%{http_code}\n' -u "admin:${ADMIN_PASS}" \
   -H "Host: ${JHOST}" "${JURL}/api/json"
 # ekspektasi: jenkins=200 sebelum credential didaftarkan
 ```
@@ -1572,17 +1583,44 @@ curl -sk -o /dev/null -w 'jenkins=%{http_code}\n' -u "${JENKINS_ADMIN_USER}:${JE
 ```bash
 cd /home/cflt_adm/projects/confluent-permata
 . ./.env.permata
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 [ -s work/permata-secrets.env ] || { echo "GAGAL: work/permata-secrets.env tidak ada"; exit 1; }
 JURL="https://${INGRESS_VIP}"
 JHOST="jenkins.${DOMAIN}"
 rm -f /tmp/permata-jar.txt
-CRUMB=$(curl -sk -c /tmp/permata-jar.txt -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" -H "Host: ${JHOST}" "${JURL}/crumbIssuer/api/json" | jq -r '.crumb')
+CRUMB=$(curl -sk -c /tmp/permata-jar.txt -u "admin:${ADMIN_PASS}" -H "Host: ${JHOST}" "${JURL}/crumbIssuer/api/json" | jq -r '.crumb')
 B64=$(base64 -w0 work/permata-secrets.env)
 printf '<org.jenkinsci.plugins.plaincredentials.impl.FileCredentialsImpl><scope>GLOBAL</scope><id>permata-secrets-env</id><description>Rahasia Confluent Permata: 13 kunci</description><fileName>permata-secrets.env</fileName><secretBytes>%s</secretBytes></org.jenkinsci.plugins.plaincredentials.impl.FileCredentialsImpl>' "${B64}" > /tmp/permata-cred.xml
-curl -sk -o /dev/null -w 'create=%{http_code}\n' -b /tmp/permata-jar.txt -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" -H "Host: ${JHOST}" -H "Jenkins-Crumb: ${CRUMB}" -H 'Content-Type: application/xml' --data-binary @/tmp/permata-cred.xml "${JURL}/credentials/store/system/domain/_/createCredentials"
+curl -sk -o /dev/null -w 'create=%{http_code}\n' -b /tmp/permata-jar.txt -u "admin:${ADMIN_PASS}" -H "Host: ${JHOST}" -H "Jenkins-Crumb: ${CRUMB}" -H 'Content-Type: application/xml' --data-binary @/tmp/permata-cred.xml "${JURL}/credentials/store/system/domain/_/createCredentials"
 rm -f work/permata-secrets.env /tmp/permata-cred.xml /tmp/permata-jar.txt
-curl -sk -u "${JENKINS_ADMIN_USER}:${JENKINS_ADMIN_PASS}" -H "Host: ${JHOST}" "${JURL}/credentials/store/system/domain/_/api/json?tree=credentials%5Bid%2CtypeName%5D" | jq -r '.credentials[] | "\(.id) \(.typeName)"'
+curl -sk -u "admin:${ADMIN_PASS}" -H "Host: ${JHOST}" "${JURL}/credentials/store/system/domain/_/api/json?tree=credentials%5Bid%2CtypeName%5D" | jq -r '.credentials[] | "\(.id) \(.typeName)"'
 # ekspektasi: create=200 dan daftar memuat permata-secrets-env Secret file
+```
+
+### 3.6.2 Pasang job proyek dari JCasC
+
+- Job proyek tidak dipasang saat fresh install. Helm menggabungkan `values/jenkins-values.yaml` dan `values/jenkins-jobs.yaml`; perubahan `configScripts` memicu restart controller agar JCasC memproses job.
+
+```bash
+cd /home/cflt_adm/projects/confluent-permata
+. ./.env.permata
+envsubst < values/jenkins-values.yaml > work/values/jenkins-values.yaml
+cp values/jenkins-jobs.yaml work/values/jenkins-jobs.yaml
+helm upgrade jenkins assets/charts/jenkins-5.9.66.tgz \
+  --namespace jenkins \
+  --set controller.image.registry=lb-svr.playground.id:8082 \
+  --set agent.image.registry=lb-svr.playground.id:8082 \
+  --wait --timeout 10m \
+  -f work/values/jenkins-values.yaml -f work/values/jenkins-jobs.yaml
+# ekspektasi: release jenkins deployed, jenkins-0 1/1 Ready
+```
+
+```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
+curl -sk -u "admin:${ADMIN_PASS}" \
+  -H "Host: jenkins.${DOMAIN}" "https://${INGRESS_VIP}/api/json?tree=jobs%5Bname%5D" \
+  | jq '.jobs | length'
+# ekspektasi: 7
 ```
 
 ## 3.7 RBAC agent Jenkins
@@ -1611,30 +1649,34 @@ kubectl auth can-i list kafkas --as=system:serviceaccount:jenkins:jenkins
 ### 3.8.1 Metode A: verifikasi job dari JCasC
 
 ```bash
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | python3 -m json.tool
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | python3 -m json.tool
 # ekspektasi: tujuh job, yaitu infra-permata-deploy, infra-permata-teardown,
 # confluent-permata-deploy, confluent-permata-teardown, confluent-permata-akses-testing,
 # confluent-permata-monitoring, confluent-pre-deployment-checklist
 ```
 
 ```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 for J in infra-permata-deploy infra-permata-teardown confluent-permata-deploy confluent-permata-teardown confluent-permata-akses-testing confluent-permata-monitoring confluent-pre-deployment-checklist; do
   echo -n "${J}: "
-  curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/${J}/config.xml" | grep -o 'CpsScmFlowDefinition' | head -n 1
+  curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/job/${J}/config.xml" | grep -o 'CpsScmFlowDefinition' | head -n 1
 done
 # ekspektasi: tujuh baris CpsScmFlowDefinition
 ```
 
 ```bash
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-akses-testing/api/json?tree=property[parameterDefinitions[name,defaultValue]]" | python3 -m json.tool
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-akses-testing/api/json?tree=property[parameterDefinitions[name,defaultValue]]" | python3 -m json.tool
 # ekspektasi: parameter AKSES_CONFIRM default RUN dan PROJECT_DIR
 ```
 
 ```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 # gate restart: bukti JCasC yang menulis job
 kubectl -n jenkins delete pod jenkins-0
 kubectl -n jenkins rollout status statefulset/jenkins --timeout=300s
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | grep -c '"name"'
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/api/json?tree=jobs[name]" | grep -c '"name"'
 # ekspektasi: pod Running, jumlah job tetap 7
 ```
 
@@ -3201,9 +3243,10 @@ Ekspektasi:
 - Status build `Success`.
 
 ```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 # buka Jenkins, login admin; Tab Clients C3 terisi setelah telemetri broker aktif
 # pre-flight membuat ulang pod test-client bila tidak ada atau fase bukan Running
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-akses-testing/lastBuild/api/json?tree=result"
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-akses-testing/lastBuild/api/json?tree=result"
 # ekspektasi: {"result":"SUCCESS"}
 ```
 
@@ -3248,7 +3291,8 @@ bash scripts/pre-deployment-checklist.sh --strict --accept "S1-k8s S3-disk S6-to
 ```
 
 ```bash
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-pre-deployment-checklist/lastBuild/api/json?tree=result"
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-pre-deployment-checklist/lastBuild/api/json?tree=result"
 # ekspektasi: {"result":"SUCCESS"} pada mode REPORT
 ```
 
@@ -3357,9 +3401,10 @@ Ekspektasi:
 - `APPLY` memasang monitoring dan route.
 
 ```bash
+ADMIN_PASS=$(kubectl -n jenkins exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)
 # Prometheus bawaan C3 tidak bisa dipakai Grafana
 # job monitoring memasang Prometheus dan Grafana terpisah di namespace monitoring
-curl -sk -u "admin:${JENKINS_ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-monitoring/lastBuild/api/json?tree=result"
+curl -sk -u "admin:${ADMIN_PASS}" "https://jenkins.permata.playground.id/job/confluent-permata-monitoring/lastBuild/api/json?tree=result"
 # ekspektasi: {"result":"SUCCESS"}
 ```
 

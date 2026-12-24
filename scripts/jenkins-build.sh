@@ -8,6 +8,8 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
 . "${PROJECT_DIR}/.env.permata"
 JENKINS_URL="${JENKINS_URL_OVERRIDE:-$JENKINS_URL}"
+JENKINS_ADMIN_USER="admin"
+JENKINS_ADMIN_PASS="$(kubectl -n "${JENKINS_NAMESPACE:-jenkins}" exec jenkins-0 -c jenkins -- cat /run/secrets/additional/chart-admin-password)"
 
 JOB="${1:?job wajib}"
 PARAM="${2:-}"
