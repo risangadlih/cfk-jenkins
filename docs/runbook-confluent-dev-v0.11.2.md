@@ -101,7 +101,7 @@ Referensi:
 - Root repo GitLab adalah isi direktori `dev/`. `jenkins/` tetap di root repo agar **Script Path** tetap `jenkins/Jenkinsfile-...`.
 - Jangan menaruh binary tool, chart, atau zip plugin di GitLab. Binary dan chart masuk Nexus, lalu di-seed ke PVC oleh job `dev-seed`.
 
-- Unggah ke GitLab: `jenkins/`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, `assets/*.sha256`, `assets/images.txt`, `assets/plugins/SHA256SUMS-connectors.txt`, `.gitignore`.
+- Unggah ke GitLab: `jenkins/`, `scripts/`, `crds/`, `values/`, `docs/`, `env/.env.dev.template`, `assets/*.sha256`, `assets/images.txt`, `assets/plugins/SHA256SUMS-connectors.txt`, `.gitignore`.
 - Jangan unggah: `env/dev-secrets.env`, `certs/`, `assets/tools/`, `assets/charts/*.tgz`, `assets/plugins/*.zip`, `work/`.
 
 Langkah:

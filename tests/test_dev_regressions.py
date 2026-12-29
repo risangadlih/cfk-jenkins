@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.11.2.md"
+RUNBOOK = ROOT / "docs/runbook-confluent-dev-v0.11.2.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -38,16 +38,16 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("# Runbook Confluent Dev: v0.11.2", t)
 
     def test_versioning_dan_backup_runbook(self):
-        aktif = sorted(p.name for p in ROOT.glob("runbook-confluent-dev-v*.md"))
+        aktif = sorted(p.name for p in (ROOT / "docs").glob("runbook-confluent-dev-v*.md"))
         self.assertEqual(aktif, ["runbook-confluent-dev-v0.11.2.md"])
-        backup = ROOT / "backup-runbook"
+        backup = ROOT / "docs" / "backup-runbook"
         self.assertTrue(backup.is_dir())
         self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.11.1.md-*")))
         gi = (ROOT / ".gitignore").read_text()
         self.assertIn("backup-*/", gi)
 
     def test_penjelasan_file_pki(self):
-        t = (ROOT / "runbook-confluent-dev-v0.11.2.md").read_text()
+        t = (ROOT / "docs/runbook-confluent-dev-v0.11.2.md").read_text()
         self.assertIn("`fullchain.pem` berisi sertifikat server lalu sertifikat intermediate CA", t)
         self.assertIn("`cacerts.pem` berisi sertifikat root CA", t)
         self.assertIn("`privkey.pem` adalah private key pasangan `fullchain.pem`", t)
@@ -101,7 +101,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("2>/dev/null", (ROOT / "scripts/verify-pki.sh").read_text())
 
     def test_checker_lulus(self):
-        r = subprocess.run(["python3", "scripts/check-runbook-structure.py", RUNBOOK.name],
+        r = subprocess.run(["python3", "scripts/check-runbook-structure.py", str(RUNBOOK.relative_to(ROOT))],
                            cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -171,7 +171,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("${REGISTRY}", dep)
         self.assertNotIn('NS="${TEARDOWN_NS', tea)
         self.assertIn("TEARDOWN_NS tidak didukung", tea)
-        rb = (ROOT / "runbook-confluent-dev-v0.11.2.md").read_text()
+        rb = (ROOT / "docs/runbook-confluent-dev-v0.11.2.md").read_text()
         self.assertNotIn("TEARDOWN_NS:-", rb)
         self.assertIn("Job menolak `TEARDOWN_NS`", rb)
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
