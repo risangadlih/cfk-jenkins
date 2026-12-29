@@ -37,7 +37,7 @@ set +x
           chmod 600 "${ENVFILE}"
           NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
           [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
-          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+          if grep -qE "=['\\"]?<[A-Za-z0-9_-]+>['\\"]?$" "${ENVFILE}"; then
             echo "GAGAL: envfile memuat placeholder"; exit 1
           fi
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
@@ -50,7 +50,7 @@ set +x
           set -euo pipefail
           . "${ENVFILE}"
           export NEXUS_UPLOAD_USER NEXUS_UPLOAD_PASS
-          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" NEXUS_URL="${NEXUS_URL}" \
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" NEXUS_URL="${NEXUS_URL}" \\
             bash "${REPO_DIR}/scripts/seed-nexus-pvc.sh"
         '''
       }
