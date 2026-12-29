@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.11.1
+# Runbook Confluent Dev: v0.11.2
 
 # Section 0 Persiapan
 
@@ -22,7 +22,7 @@ Ekspektasi:
 - `fullchain.pem` berisi sertifikat server lalu sertifikat intermediate CA. File ini dipakai sebagai sertifikat TLS server.
 - `cacerts.pem` berisi sertifikat root CA, dan intermediate CA bila perlu, untuk memverifikasi penerbit sertifikat. File ini tidak berisi private key.
 - `privkey.pem` adalah private key pasangan `fullchain.pem`. File ini dibuat bersama CSR dan tidak dikirim ke PKI.
-- Satu sertifikat dipakai semua komponen. Delapan nama Secret komponen berbeda karena tiap CR merujuk nama berbeda.
+- Satu sertifikat dipakai semua komponen. Enam nama Secret TLS komponen berbeda, ditambah `rootca` dan `traefik-tls`.
 
 Langkah:
 
@@ -56,8 +56,8 @@ Referensi:
 - Binary Helm dan chart Traefik diverifikasi terhadap `assets/helm3.sha256` dan `assets/charts.sha256`.
 
 Ekspektasi:
-- Repo Nexus `raw-hosted` dan `helm-hosted` ada, credential Jenkins `nexus-uploader` lolos gate awal, dan job `dev-seed` mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
-- PVC berisi tiga tool statis, Helm v3.18.4, empat chart, dan tujuh plugin connector.
+- Repo Nexus `raw-hosted` dan `helm-hosted` tersedia.
+- Job `dev-seed` di 0.7d mengisi PVC dan mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
 
 Referensi:
 - https://help.sonatype.com/en/components-api.html
@@ -65,7 +65,6 @@ Referensi:
 
 ## 0.2b Mirror image agent ke Nexus
 
-- Sumber resmi: https://hub.docker.com/r/jenkins/inbound-agent
 - Versi `3398.v6017b_7079644-1-jdk21` dipilih karena JDK 21 dan multi-arch. Tag versi dipakai agar reproducible.
 - Tim platform memirror image resmi ke Nexus docker-hosted sebelum pod template `cflt-agent` dipakai. Operator tidak menjalankan perintah mirror.
 - Jalur live memakai image resmi tanpa tool tambahan.
@@ -102,24 +101,8 @@ Referensi:
 - Root repo GitLab adalah isi direktori `dev/`. `jenkins/` tetap di root repo agar **Script Path** tetap `jenkins/Jenkinsfile-...`.
 - Jangan menaruh binary tool, chart, atau zip plugin di GitLab. Binary dan chart masuk Nexus, lalu di-seed ke PVC oleh job `dev-seed`.
 
-- Berkas yang diunggah ke GitLab:
-- `jenkins/`
-- `scripts/`
-- `crds/`
-- `values/`
-- `env/.env.dev.template`
-- `assets/*.sha256`
-- `assets/images.txt`
-- `assets/plugins/SHA256SUMS-connectors.txt`
-- `.gitignore`
-
-- Berkas yang tidak diunggah ke GitLab:
-- `env/dev-secrets.env`
-- `certs/`
-- `assets/tools/`
-- `assets/charts/*.tgz`
-- `assets/plugins/*.zip`
-- `work/`
+- Unggah ke GitLab: `jenkins/`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, `assets/*.sha256`, `assets/images.txt`, `assets/plugins/SHA256SUMS-connectors.txt`, `.gitignore`.
+- Jangan unggah: `env/dev-secrets.env`, `certs/`, `assets/tools/`, `assets/charts/*.tgz`, `assets/plugins/*.zip`, `work/`.
 
 Langkah:
 
@@ -137,41 +120,37 @@ Referensi:
 
 ## 0.5 Credential GitLab dan Nexus uploader
 
+### GitLab token
+
 Langkah:
 
 1. Login GitLab sebagai service account `<GITLAB-SERVICE-ACCOUNT>`.
 2. Buka **Preferences > Access Tokens**.
-3. Isi **Token name** `cfk-jenkins-dev-read`, **Expiration** 90 hari.
-4. Pada **Select scopes**, centang **read_repository** saja.
-5. Klik **Create personal access token**.
-6. Salin nilai token ke tempat aman; token tidak bisa dilihat lagi.
+3. Isi **Token name** `cfk-jenkins-dev-read`, **Expiration** 90 hari, dan centang scope **read_repository**.
+4. Klik **Create personal access token**, lalu salin nilai token.
+
+### Credential Jenkins GitLab
 
 Langkah:
 
-1. Buka Jenkins, klik **Manage Jenkins > Credentials > System > Global**.
-2. Klik **Add Credentials**.
-3. Pada **Select a type of credential**, pilih **Username with password**, klik **Next**.
-4. Pada **Scope**, pilih **Global**.
-5. Isi **Username** `<GITLAB-SERVICE-ACCOUNT>`.
-6. Isi **Password** dengan personal access token service account.
-7. Isi **ID** `gitlab-cfk-read`.
-8. Isi **Description** `Service account read_repository untuk checkout GitLab`.
-9. Klik **Create**.
+1. Buka **Manage Jenkins > Credentials > System > Global > Add Credentials**.
+2. Pilih **Username with password**, klik **Next**, lalu **Scope** = **Global**.
+3. Isi **Username** `<GITLAB-SERVICE-ACCOUNT>`, **Password** token GitLab, **ID** `gitlab-cfk-read`, dan **Description** `Service account read_repository untuk checkout GitLab`.
+4. Klik **Create**.
+
+### Credential Jenkins Nexus uploader
 
 Langkah:
 
 1. Pada halaman yang sama, klik **Add Credentials**.
 2. Pilih **Username with password**, klik **Next**.
-3. Isi **Username** `<NEXUS-UPLOAD-USER>` dan **Password** akun uploader Nexus yang boleh menulis ke `raw-hosted` dan `helm-hosted`.
-4. Isi **ID** `nexus-uploader`.
-5. Isi **Description** `Uploader dev-seed ke Nexus`.
-6. Klik **Create**.
+3. Isi **Username** `<NEXUS-UPLOAD-USER>`, **Password** akun uploader Nexus, **ID** `nexus-uploader`, dan **Description** `Uploader dev-seed ke Nexus`.
+4. Klik **Create**.
 
-- Akun uploader Nexus adalah prasyarat platform. Akun wajib punya privilege `nx-component-upload`, `nx-repository-view-raw-hosted-*-edit`, `nx-repository-view-helm-hosted-*-edit`, ditambah `browse` dan `read` pada kedua repo hosted.
+- Akun uploader Nexus wajib punya privilege `nx-component-upload`, `nx-repository-view-raw-hosted-*-edit`, `nx-repository-view-helm-hosted-*-edit`, `browse`, dan `read` pada kedua repo hosted.
 
 Ekspektasi:
-- Credential `gitlab-cfk-read` dan `nexus-uploader` tampil di daftar; token GitLab hanya punya scope `read_repository`; tanggal kedaluwarsa token dicatat untuk rotasi.
-- Akun uploader Nexus punya privilege tulis ke `raw-hosted` dan `helm-hosted`.
+- Credential `gitlab-cfk-read` dan `nexus-uploader` tampil; token GitLab hanya `read_repository`; akun uploader bisa menulis ke `raw-hosted` dan `helm-hosted`.
 
 Referensi:
 - https://docs.gitlab.com/user/profile/personal_access_tokens/
@@ -182,7 +161,7 @@ Referensi:
 
 1. Buka `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
-3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, versi, dan nama node.
+3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, `LDAP_HOST`, `CLUSTER_NODES`, `KAFKA_NODE_*`, `KRAFT_NODE_*`, `CONNECT_NODE_*`, `SR_NODE_*`, `KSQL_NODE_*`, dan `C3_NODE`.
 4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
@@ -218,7 +197,7 @@ Ekspektasi:
 
 ## 0.7b Credential PKI
 
-- Tiga file PKI disimpan sebagai **Secret file**, bukan di repo. Ulangi langkah 2 sampai 7 di 0.7 untuk setiap file.
+- Tiga file PKI disimpan sebagai **Secret file**, bukan di repo. Ulangi langkah 3 sampai 10 di 0.7 untuk setiap file.
 
 | File | ID credential |
 |------|---------------|
@@ -243,7 +222,7 @@ Referensi:
 
 ## 0.7d Job bootstrap dev-seed
 
-- Job `dev-seed` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan enam credential Jenkins tersedia: `dev-secrets-env`, `dev-pki-fullchain`, `dev-pki-privkey`, `dev-pki-cacerts`, `gitlab-cfk-read`, `nexus-uploader`.
+- Job `dev-seed` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan tiga credential Jenkins tersedia untuk job ini: `dev-secrets-env`, `gitlab-cfk-read`, `nexus-uploader`. Credential PKI disiapkan di 0.7b.
 
 1. Buka **Jenkins > New Item**, isi nama `dev-seed`, pilih **Pipeline**, klik **OK**.
 2. Centang **This project is parameterized**, tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
@@ -272,21 +251,14 @@ Ekspektasi:
 
 ## 0.8 Buat 7 job dev
 
-1. Buka **Jenkins > New Item**.
-2. Isi **Enter an item name** sesuai tabel.
-3. Pilih **Pipeline**, klik **OK**.
-4. Centang **This project is parameterized**.
-5. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `SECRETS_ID`, **Default Value** `dev-secrets-env`.
-6. Klik **Add Parameter**, tambah **String Parameter** dengan **Name** `PROJECT_DIR`, **Default Value** `/opt/confluent-permata`.
-7. Klik **Add Parameter**, tambah **Choice Parameter** untuk setiap nama di kolom parameter, **Choices** sesuai kolom nilai satu per baris.
-8. Klik **Save**.
-9. Pada **Pipeline**, pilih **Pipeline script from SCM**.
-10. Pilih **SCM** = **Git**, isi **Repository URL** `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git`.
-11. Pilih **Credentials** `gitlab-cfk-read`, **Branch** `*/dev`.
-12. Isi **Script Path** sesuai tabel.
-13. Klik **Save**.
-14. Ulangi untuk setiap baris tabel. Job `dev-seed` dibuat terpisah di 0.7d dan tidak termasuk tujuh job ini.
-15. Untuk job lama, buka **Configure**, hapus parameter Choice yang tidak ada di tabel, lalu klik **Save**.
+Langkah:
+
+1. Buka **Jenkins > New Item**, isi nama sesuai tabel, pilih **Pipeline**, klik **OK**.
+2. Centang **This project is parameterized**. Tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
+3. Tambah Choice Parameter sesuai kolom Parameter dan Nilai pada tabel.
+4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git`, **Credentials** `gitlab-cfk-read`, **Branch** `*/dev`, dan **Script Path** sesuai tabel.
+5. Klik **Save**. Ulangi untuk tujuh baris tabel. Job `dev-seed` dibuat terpisah di 0.7d.
+6. Untuk job lama, buka **Configure**, hapus parameter Choice yang tidak ada di tabel, lalu klik **Save**.
 
 | Job | Script Path | Parameter | Nilai |
 |---|---|---|---|
@@ -368,7 +340,7 @@ Ekspektasi:
 2. Klik **Build with Parameters**, isi `CHECK_MODE` = `REPORT`, klik **Build**.
 3. Buka **Console Output** dan artifact `precheck/pre-deployment-checklist.md`; cek ringkasan total, pass, fail, dan warn.
 4. Ulangi dengan `CHECK_MODE` = `STRICT`; job gagal bila ada temuan critical atau major.
-5. Baru lanjut ke Section 4 setelah checklist sesuai keputusan operator.
+5. Baru lanjut ke Section 3 setelah checklist sesuai keputusan operator.
 
 Ekspektasi:
 - `REPORT` menghasilkan artifact checklist tanpa mengubah cluster.
@@ -460,7 +432,7 @@ Referensi:
 ## 5.1 Teardown Confluent
 
 - Teardown Confluent menghapus resource Confluent, route Traefik milik Confluent, dan PVC. Bila release `traefik` masih terpasang di `epslog`, namespace `epslog` dipertahankan; Traefik teardown yang menghapus namespace setelahnya.
-- Urutan teardown: 6.1 Confluent harus selesai sebelum 6.2 Traefik dev.
+- Urutan teardown: 5.1 Confluent harus selesai sebelum 5.2 Traefik dev.
 
 1. Buka job `confluent-dev-teardown`.
 2. Klik **Build with Parameters**, isi `TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
