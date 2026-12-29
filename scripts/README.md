@@ -15,7 +15,6 @@
 | `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
 | `render-dev-env.sh` | `scripts/` | Semua job Jenkins, rakit envfile |
 | `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `dev-seed`; unduh, verifikasi, unggah Nexus, seed PVC |
-| `sync-pipeline-repo.sh` | `scripts/` | Sinkron Jenkinsfile ke repo pipeline lokal |
 | `verify-pki.sh` | `scripts/` | Job deploy mode APPLY, verifikasi Secret TLS |
 | `verify-pvc-tools.sh` | `scripts/` | Semua job pipeline, cek tool dan Helm di PVC |
 | `verify-registry-images.sh` | `scripts/` | Job deploy, cek image di Nexus |

@@ -390,10 +390,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("curl -sk -u \"admin:", t)
         self.assertIn("New Item", t.split("# Section 1")[0])
         self.assertNotIn("New Item", t.split("# Section 1")[1])
-        sync = (ROOT / "scripts/sync-pipeline-repo.sh").read_text()
-        for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-dev-seed"):
-            self.assertIn(name, sync, name)
-        self.assertNotIn("infra-permata", sync)
+        self.assertFalse((ROOT / "scripts/sync-pipeline-repo.sh").exists())
         self.assertIn("FUNCTIONAL_CONFIRM", t)
         self.assertNotIn("MONITORING_TEARDOWN_CONFIRM", t)
         self.assertNotIn("confluentrolebinding", (ROOT / "tests/functional-test.sh").read_text())
@@ -440,7 +437,7 @@ class DevRegressionTests(unittest.TestCase):
         seed_genv = (ROOT / "scripts/render-dev-env.sh").read_text()
         self.assertIn("GAGAL: envfile memuat placeholder", seed_genv)
         self.assertIn("seed-nexus-pvc.sh", (ROOT / "scripts/README.md").read_text())
-        self.assertIn("Jenkinsfile-dev-seed", (ROOT / "scripts/sync-pipeline-repo.sh").read_text())
+        self.assertFalse((ROOT / "scripts/sync-pipeline-repo.sh").exists())
         charts = (ROOT / "assets/charts.sha256").read_text()
         for c in ("traefik-41.7.1.tgz", "confluent-for-kubernetes-0.1718.99.tgz"):
             self.assertIn(c, charts, c)
