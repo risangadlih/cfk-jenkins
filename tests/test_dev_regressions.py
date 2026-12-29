@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "runbook-confluent-dev-v0.8.0.md"
+RUNBOOK = ROOT / "runbook-confluent-dev-v0.10.1.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,20 +34,20 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.8.0.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.8.0", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.10.1.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.10.1", t)
 
     def test_versioning_dan_backup_runbook(self):
         aktif = sorted(p.name for p in ROOT.glob("runbook-confluent-dev-v*.md"))
-        self.assertEqual(aktif, ["runbook-confluent-dev-v0.8.0.md"])
+        self.assertEqual(aktif, ["runbook-confluent-dev-v0.10.1.md"])
         backup = ROOT / "backup-runbook"
         self.assertTrue(backup.is_dir())
-        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.7.0.md-*")))
+        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.10.0.md-*")))
         gi = (ROOT / ".gitignore").read_text()
         self.assertIn("backup-*/", gi)
 
     def test_penjelasan_file_pki(self):
-        t = (ROOT / "runbook-confluent-dev-v0.8.0.md").read_text()
+        t = (ROOT / "runbook-confluent-dev-v0.10.1.md").read_text()
         self.assertIn("`fullchain.pem` berisi sertifikat server lalu sertifikat intermediate CA", t)
         self.assertIn("`cacerts.pem` berisi sertifikat root CA", t)
         self.assertIn("`privkey.pem` adalah private key pasangan `fullchain.pem`", t)
@@ -65,7 +65,7 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn(f, tracked, f)
         self.assertNotIn("certs/rootca.key", tracked, "root CA key harus tetap di-ignore")
         for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-confluent-dev-deploy",
-                     "Jenkinsfile-confluent-dev-monitoring-deploy"):
+                     "Jenkinsfile-confluent-pre-deployment-checklist"):
             t = (ROOT / "jenkins" / name).read_text()
             self.assertIn("dev-pki-fullchain", t, name)
             self.assertIn("dev-pki-privkey", t, name)
@@ -74,7 +74,7 @@ class DevRegressionTests(unittest.TestCase):
 
     def test_traefik_tls_ownership(self):
         t = RUNBOOK.read_text()
-        self.assertIn("`create-secrets.sh` membuat Secret TLS dengan prefix `-tls` untuk delapan komponen", t)
+        self.assertIn("`create-secrets.sh` membuat Secret TLS dengan prefix `-tls` untuk enam komponen", t)
         self.assertNotIn("salinan `traefik-tls` di `jenkins`", t)
         self.assertNotIn("JENKINS_NAMESPACE", t)
         tr = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
@@ -87,16 +87,15 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("namespaces:", tv)
         self.assertNotIn("- ${TRAEFIK_NAMESPACE}", tv)
         self.assertIn("- ${NAMESPACE}", tv)
-        self.assertIn("- ${MONITORING_NAMESPACE}", tv)
+        self.assertNotIn("MONITORING_NAMESPACE", tv)
         self.assertEqual(tv.count("- ${NAMESPACE}"), 1, "namespace bersama tidak boleh duplikat")
-        self.assertIn("${MONITORING_NAMESPACE}", tr)
+        self.assertNotIn("MONITORING_NAMESPACE", tr)
         self.assertNotIn("JENKINS_NAMESPACE", (ROOT / "scripts/create-secrets.sh").read_text())
         self.assertNotIn("JENKINS_NAMESPACE", (ROOT / "scripts/generate-crds.sh").read_text())
         self.assertNotIn("JENKINS_NAMESPACE", (ROOT / "env/.env.dev.template").read_text())
         self.assertNotIn("JENKINS_NAMESPACE", (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text())
         self.assertNotIn("jenkins", [h for h in (ROOT / "jenkins/Jenkinsfile-confluent-dev-functional-testing").read_text().split("for H in ")[1].split(";")[0].split()])
-        mon = (ROOT / "scripts/deploy-monitoring.sh").read_text()
-        self.assertIn("disinkronkan dari sertifikat platform", mon)
+        self.assertFalse((ROOT / "scripts/deploy-monitoring.sh").exists())
         csr = (ROOT / "scripts/create-csr.sh").read_text()
         self.assertNotIn("restproxy", csr)
         self.assertIn("2>/dev/null", (ROOT / "scripts/verify-pki.sh").read_text())
@@ -124,7 +123,6 @@ class DevRegressionTests(unittest.TestCase):
         t = (ROOT / "env/.env.dev.template").read_text()
         for k in ("NAMESPACE=epslog", "DOMAIN=epslog.playground.id",
                   "INGRESS_VIP=192.168.0.81", "TRAEFIK_NAMESPACE=epslog",
-                  "MONITORING_NAMESPACE=monitoring-dev",
                   "PKI_CN=cp-k8s-01.playground.id",
                   "KAFKA_NODE_3=cp-k8s-05.playground.id",
                   "PKI_COMPONENTS=\"kafka kraftcontroller schemaregistry connect ksqldb controlcenter restproxy\""):
@@ -138,12 +136,13 @@ class DevRegressionTests(unittest.TestCase):
                  "cp-ksqldb-server:8.3.2", "cp-enterprise-control-center-next-gen:2.6.1",
                  "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
                  "confluent-observer-container:3.3.1", "inbound-agent:3398.v6017b_7079644-1-jdk21",
-                 "library/traefik:v3.7.13", "prometheus:v3.16.0", "grafana:12.3.1",
-                 "curl:8.10.0"]
+                 "library/traefik:v3.7.13", "cp-enterprise-prometheus:2.6.1",
+                 "cp-enterprise-alertmanager:2.6.1", "curl:8.10.0"]
         for i in wajib:
             self.assertIn(i, t, i)
         for i in ("kube-apiserver", "calico", "local-path-provisioner", "coredns",
-                  "cert-manager", "bats"):
+                  "cert-manager", "bats", "prometheus:v3.16.0", "grafana:12.3.1",
+                  "busybox"):
             self.assertNotIn(i, t, i)
 
     def test_jenkinsfile_dev(self):
@@ -172,19 +171,14 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("${REGISTRY}", dep)
         self.assertNotIn('NS="${TEARDOWN_NS', tea)
         self.assertIn("TEARDOWN_NS tidak didukung", tea)
-        rb = (ROOT / "runbook-confluent-dev-v0.8.0.md").read_text()
+        rb = (ROOT / "runbook-confluent-dev-v0.10.1.md").read_text()
         self.assertNotIn("TEARDOWN_NS:-", rb)
         self.assertIn("Job menolak `TEARDOWN_NS`", rb)
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertIn("crds/test-client.yaml.template", dep2)
         self.assertNotIn("crds/test-client.yaml\n", dep2)
-        mon = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").read_text()
-        self.assertNotIn("monitoring-namespace.yaml", mon)
-        self.assertIn('kubectl -n "${MONITORING_NAMESPACE}"', mon)
-        mt = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-teardown").read_text()
-        self.assertIn("MONITORING_TEARDOWN_CONFIRM", mt)
-        self.assertIn("helm uninstall", mt)
-        self.assertIn("VERIFIKASI TEARDOWN MONITORING DEV SELESAI.", mt)
+        self.assertFalse((ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").exists())
+        self.assertFalse((ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-teardown").exists())
 
     def test_traefik_teardown_target_terkunci(self):
         t = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
@@ -209,7 +203,7 @@ class DevRegressionTests(unittest.TestCase):
         dep = (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text()
         self.assertIn("TRAEFIK_NAMESPACE harus epslog", dep)
         self.assertIn("TRAEFIK_NAMESPACE (${TRAEFIK_NAMESPACE}) harus sama dengan NAMESPACE", dep)
-        self.assertIn('grep -xc "      - ${NSW}"', dep)
+        self.assertIn('grep -xc "      - ${NAMESPACE}"', dep)
         tea = (ROOT / "jenkins/Jenkinsfile-traefik-dev-teardown").read_text()
         self.assertIn("(dependensi masih ada)", tea)
         self.assertIn("doesn't have a resource type", tea)
@@ -266,7 +260,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("KafkaRestClass TIDAK dihapus", tea)
         self.assertIn("patch manual finalizer", tea)
         # Teardown lain juga wajib PATH tool
-        for name in ("Jenkinsfile-traefik-dev-teardown", "Jenkinsfile-confluent-dev-monitoring-teardown"):
+        for name in ("Jenkinsfile-traefik-dev-teardown", "Jenkinsfile-confluent-dev-teardown"):
             t = (ROOT / "jenkins" / name).read_text()
             self.assertIn("assets/tools/bin", t, name)
 
@@ -276,8 +270,7 @@ class DevRegressionTests(unittest.TestCase):
                     "confluent-dev-deploy", "confluent-dev-teardown",
                     "confluent-dev-functional-testing",
                     "confluent-pre-deployment-checklist",
-                    "confluent-dev-monitoring-deploy",
-                    "confluent-dev-monitoring-teardown"):
+                    ):
             self.assertIn(job, t, job)
         self.assertIn("TRAEFIK_CONFIRM", t)
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
@@ -285,8 +278,8 @@ class DevRegressionTests(unittest.TestCase):
                 "## 0.2b Mirror image agent ke Nexus", "## 0.3 Pod template", "## 0.4 Repo GitLab",
                 "## 0.5 Credential GitLab dan Nexus uploader",
                 "## 0.6 Nilai environment dev lewat GitLab", "## 0.7 Credential dev-secrets-env",
-                "## 0.7d Job bootstrap dev-seed", "## 0.8 Buat 9 job dev",
-                "## 0.9 Verifikasi sembilan job dev", "## 0.10 Job pertama: preflight"]
+                "## 0.7d Job bootstrap dev-seed", "## 0.8 Buat 7 job dev",
+                "## 0.9 Verifikasi tujuh job dev", "## 0.10 Job pertama: preflight"]
         pos = [t.find(h) for h in urut]
         self.assertNotIn(-1, pos, [h for h, p2 in zip(urut, pos) if p2 == -1])
         self.assertEqual(pos, sorted(pos), "urutan Section 0 salah")
@@ -294,23 +287,23 @@ class DevRegressionTests(unittest.TestCase):
         for key in ("NEXUS_PASS", "REGISTRY_PASS", "REGISTRY_LEGACY_PASS",
                     "LDAP_SEARCH_PASSWORD", "KAFKA_PASS", "MDS_ADMIN_PASS",
                     "SR_CLIENT_PASS", "CONNECT_CLIENT_PASS", "KSQL_CLIENT_PASS",
-                    "C3_CLIENT_PASS", "JENKINS_ADMIN_PASS", "TRAEFIK_DASHBOARD_PASS",
-                    "GRAFANA_ADMIN_PASS"):
+                    "C3_CLIENT_PASS", "JENKINS_ADMIN_PASS", "TRAEFIK_DASHBOARD_PASS"):
             self.assertIn(key, t, key)
         self.assertIn("dev-secrets-env", t)
         self.assertNotIn("Rahasia environment dev Confluent", t)
         self.assertIn("memakai placeholder", t)
         self.assertIn("grep -c '^export'", t)
         self.assertIn("Secret file", t)
-        self.assertIn("13 baris", t)
+        self.assertIn("12 baris", t)
         self.assertNotIn("Nilai divalidasi job pertama di 0.5", t)
         self.assertNotIn("JENKINS_NAMESPACE", t)
         self.assertNotIn("ENVFILE_PATH", t)
-        for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`, `K8S_MATRIX`",
-                  "Envfile dirakit: 63 variabel",
-                  "`CHECK_MODE` | `REPORT`, `STRICT`",
-                  "`MONITORING_TEARDOWN_CONFIRM` | `DRY-RUN`, `DELETE`"):
+        for w in ("Choice Parameter", "`TRAEFIK_CONFIRM`",
+                  "Envfile dirakit: 54 variabel",
+                  "`CHECK_MODE` | `REPORT`, `STRICT`"):
             self.assertIn(w, t, w)
+        self.assertNotIn("GRAFANA_ADMIN_PASS", t)
+        self.assertNotIn("MONITORING_TEARDOWN_CONFIRM", t)
         self.assertIn("tool statis, chart, plugin, dan aset lain dari `${PROJECT_DIR}/assets`", t)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             j = f.read_text()
@@ -321,8 +314,8 @@ class DevRegressionTests(unittest.TestCase):
             self.assertNotIn("ENVFILE_PATH", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/scripts/", j, f.name)
             self.assertNotIn("${PROJECT_DIR}/certs", j, f.name)
-        self.assertIn("CERT_DIR:-", (ROOT / "scripts/deploy-monitoring.sh").read_text())
-        self.assertIn("## 0.9 Verifikasi sembilan job dev", t)
+        self.assertFalse((ROOT / "scripts/deploy-monitoring.sh").exists())
+        self.assertIn("## 0.9 Verifikasi tujuh job dev", t)
         self.assertIn("## 2.1 Jalankan job APPLY", t)
         # Operator tanpa terminal: 0.1 hanya UI Jenkins, tanpa perintah CLI.
         sec01 = t.split("## 0.1 Sertifikat PKI", 1)[1].split("## 0.2", 1)[0]
@@ -342,6 +335,8 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("PKI-VERIFY-SELESAI", t)
         self.assertIn("fullchain.pem", t)
         self.assertNotIn("rootca.key", t.split("## 0.1 Sertifikat PKI",1)[1].split("## 0.2",1)[0])
+        self.assertFalse((ROOT / "certs/cacerts.pem.20261223-121339.der.bak").exists())
+        self.assertFalse((ROOT / "certs/playground-root-ca.pem").exists())
         self.assertNotIn("TLS_MODE", t)
         for f in ("scripts/create-csr.sh","scripts/verify-pki.sh"):
             self.assertTrue((ROOT / f).exists(), f)
@@ -356,11 +351,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("mountedVolumes", cr)
         self.assertNotIn("mountedVolumes", kk)
         self.assertIn("url: http://controlcenter", kk)
-        self.assertIn("`create-secrets.sh` membuat Secret TLS dengan prefix `-tls` untuk delapan komponen", t)
+        self.assertIn("`create-secrets.sh` membuat Secret TLS dengan prefix `-tls` untuk enam komponen", t)
         self.assertNotIn("salinan `traefik-tls` di `jenkins`", t)
         vp = (ROOT / "scripts/verify-pki.sh").read_text()
         self.assertIn("env/.env.dev tidak ada, memakai env/.env.dev.template", vp)
-        for w in ("traefik-only", "monitoring-only", "ca\\.crt"):
+        for w in ("traefik-only", "ca\\.crt"):
             self.assertIn(w, vp, w)
         env = (ROOT / "env/.env.dev.template").read_text()
         self.assertNotIn("TLS_MODE", env)
@@ -375,8 +370,10 @@ class DevRegressionTests(unittest.TestCase):
                   "gitlab-cfk-read", "nexus-uploader", "gitlab.com",
                   "raw-hosted/tools/<name>", "helm-hosted/<name>.tgz",
                   "raw-hosted/connectors/<zip>", "dev-seed", "v3.18.4",
-                  "MONITORING_CONFIRM` = `PLAN", "21 rolebinding terkelola"):
+                  "21 rolebinding terkelola"):
             self.assertIn(w, t, w)
+        self.assertNotIn("MONITORING_CONFIRM", t)
+        self.assertNotIn("GRAFANA_ADMIN_PASS", t)
         self.assertNotIn("Fine-grained tokens", t)
         self.assertIn("personal_access_tokens", t)
         self.assertIn("plugins.jenkins.io/credentials", t)
@@ -388,22 +385,22 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("New Item", t.split("# Section 1")[0])
         self.assertNotIn("New Item", t.split("# Section 1")[1])
         sync = (ROOT / "scripts/sync-pipeline-repo.sh").read_text()
-        for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-confluent-dev-monitoring-teardown"):
+        for name in ("Jenkinsfile-traefik-dev-deploy", "Jenkinsfile-dev-seed"):
             self.assertIn(name, sync, name)
         self.assertNotIn("infra-permata", sync)
         self.assertIn("FUNCTIONAL_CONFIRM", t)
-        self.assertIn("MONITORING_TEARDOWN_CONFIRM", t)
+        self.assertNotIn("MONITORING_TEARDOWN_CONFIRM", t)
         self.assertNotIn("confluentrolebinding", (ROOT / "tests/functional-test.sh").read_text())
         self.assertIn("get confluentrolebinding", (ROOT / "tests/run-functional-test.sh").read_text())
         self.assertNotIn("confluent-permata.svc", (ROOT / "tests/functional-test.sh").read_text())
         self.assertNotRegex(t, r"(?m)^\s*ssh\s")
         self.assertIn("Langkah:", t)
-        self.assertIn("helm uninstall", t.split("# Section 7")[1])
+        self.assertIn("helm uninstall", t.split("# Section 6")[1])
 
     def test_gitlab_nexus_dev_seed_dan_placeholder(self):
         t = RUNBOOK.read_text()
         for lst in ("`jenkins/`", "`scripts/`", "`crds/`", "`values/`", "`env/.env.dev.template`",
-                    "`assets/*.sha256`", "`assets/images.txt`", "`assets/dashboards/`",
+                    "`assets/*.sha256`", "`assets/images.txt`",
                     "`assets/plugins/SHA256SUMS-connectors.txt`", "`.gitignore`",
                     "`env/dev-secrets.env`", "`certs/`", "`assets/tools/`",
                     "`assets/charts/*.tgz`", "`assets/plugins/*.zip`", "`work/`"):
@@ -438,9 +435,10 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("seed-nexus-pvc.sh", (ROOT / "scripts/README.md").read_text())
         self.assertIn("Jenkinsfile-dev-seed", (ROOT / "scripts/sync-pipeline-repo.sh").read_text())
         charts = (ROOT / "assets/charts.sha256").read_text()
-        for c in ("traefik-41.7.1.tgz", "confluent-for-kubernetes-0.1718.99.tgz",
-                  "prometheus-31.0.2.tgz", "grafana-10.5.15.tgz"):
+        for c in ("traefik-41.7.1.tgz", "confluent-for-kubernetes-0.1718.99.tgz"):
             self.assertIn(c, charts, c)
+        for c in ("prometheus-31.0.2.tgz", "grafana-10.5.15.tgz"):
+            self.assertNotIn(c, charts, c)
         self.assertIn("84d06a0f5ba17fd9c4d9912613453cdaa95a4f59c8baf20c195b74310b009ea6",
                       (ROOT / "assets/tools/helm3/SHA256SUM").read_text())
         self.assertIn("v3.18.4", (ROOT / "docs/DEPENDENCIES.md").read_text())
@@ -473,10 +471,8 @@ class DevRegressionTests(unittest.TestCase):
             self.assertEqual(t.count("{"), t.count("}"), f"{f.name} kurung tidak seimbang")
 
     def test_urutan_pipeline_dukung_prasyarat(self):
-        mon = (ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").read_text()
-        self.assertIn("stage('Certs')", mon)
-        self.assertIn("CERTS-OK", mon)
-        self.assertLess(mon.find("stage('Certs')"), mon.find("stage('Pasang monitoring')"))
+        self.assertFalse((ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-deploy").exists())
+        self.assertFalse((ROOT / "jenkins/Jenkinsfile-confluent-dev-monitoring-teardown").exists())
         dep = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
         self.assertNotIn("GAGAL PRERFLT: ${CERT_DIR}", dep)
         self.assertNotIn("tidak ada plugin zip di ${PROJECT_DIR}/assets/plugins", dep)
@@ -522,7 +518,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("deployment traefik tidak ada", d)
         self.assertNotIn("stage('Traefik-guard')", d)
         # runbook 49 variabel
-        self.assertIn("Envfile dirakit: 63 variabel", RUNBOOK.read_text())
+        self.assertIn("Envfile dirakit: 54 variabel", RUNBOOK.read_text())
 
     def test_jenkinsfile_env_template_dan_secret_file(self):
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
@@ -537,9 +533,16 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("PRE-FLIGHT OK", dep)
         self.assertIn("kubectl auth can-i ${C}", dep)
         self.assertIn("tool ${T} tidak ada di image agent", dep)
-        self.assertIn("K8S_MATRIX", dep)
-        self.assertIn("ALLOW-LAB", dep)
-        self.assertIn("MATRIX-OK", dep)
+        self.assertNotIn("K8S_" + "MATRIX", dep)
+        self.assertIn("K8S-OK", dep)
+        self.assertIn("1.28", dep)
+        self.assertIn("1.36", dep)
+        self.assertNotIn('= "v1.31.4"', dep)
+        checklist = (ROOT / "scripts/pre-deployment-checklist.sh").read_text()
+        self.assertIn('3.3.*) K8S_RANGE="1.28 1.36"', checklist)
+        cj = (ROOT / "jenkins/Jenkinsfile-confluent-pre-deployment-checklist").read_text()
+        self.assertIn("pre-deployment-checklist.sh", cj)
+        self.assertNotIn("v1.31.4", cj)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             t = f.read_text()
             self.assertTrue("NSEC" in t or "kunci rahasia hilang atau ganda" in t, f.name)
@@ -646,8 +649,7 @@ class DevRegressionTests(unittest.TestCase):
         # Definisi template: kerangka dengan variabel, tanpa komentar, tanpa nilai lab.
         for f in list((ROOT / "crds").glob("*.template")) + [
                 ROOT / "values/traefik-values.yaml",
-                ROOT / "values/monitoring/grafana-values.yaml",
-                ROOT / "values/monitoring/prometheus-values.yaml"]:
+                ]:
             t = f.read_text()
             for line in t.splitlines():
                 self.assertFalse(line.strip().startswith("#"), f"{f.name}: {line}")
@@ -664,9 +666,12 @@ class DevRegressionTests(unittest.TestCase):
         # create-secrets tetap punya semua kunci yang ia butuh.
         cs = (ROOT / "scripts/create-secrets.sh").read_text()
         for key in ("LOCAL_PATH_NAMESPACE", "CERT_MANAGER_NAMESPACE",
-                    "SR_CLIENT_USER", "CONNECT_CLIENT_USER", "KSQL_CLIENT_USER",
                     "fullchain.pem", "cacerts.pem", "privkey.pem", "ca.crt"):
             self.assertIn(key, cs, key)
+        for key in ("KAFKA_USER", "MDS_ADMIN_USER", "SR_CLIENT_USER",
+                    "CONNECT_CLIENT_USER", "KSQL_CLIENT_USER", "C3_CLIENT_USER"):
+            self.assertNotIn(key, tml, key)
+            self.assertNotIn(key, cs, key)
 
     def test_runbook_tanpa_ssh_dan_tanpa_env_lab(self):
         t = RUNBOOK.read_text()

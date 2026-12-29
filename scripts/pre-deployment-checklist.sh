@@ -224,14 +224,14 @@ else
   esac
 fi
 
-REQ_GIB=890
+REQ_GIB=880
 AVAIL_GIB=0
 while IFS= read -r Q; do
   [ -n "${Q}" ] || continue
   AVAIL_GIB=$(( AVAIL_GIB + $(to_gib "${Q}") ))
 done < <(kubectl get nodes -o jsonpath='{range .items[*]}{.status.allocatable.ephemeral-storage}{"\n"}{end}' 2>/dev/null)
 if [ "${AVAIL_GIB}" -ge "${REQ_GIB}" ] 2>/dev/null; then
-  emit S3-disk CRITICAL PASS "ephemeral-storage total ${AVAIL_GIB}GiB, kebutuhan minimum ${REQ_GIB}GiB (4x150GiB broker + 3x20GiB controller + 100GiB ksqlDB + 100GiB C3 + 20GiB Connect + 10GiB monitoring)"
+  emit S3-disk CRITICAL PASS "ephemeral-storage total ${AVAIL_GIB}GiB, kebutuhan minimum ${REQ_GIB}GiB (4x150GiB broker + 3x20GiB controller + 100GiB ksqlDB + 100GiB C3 + 20GiB Connect"
 else
   emit S3-disk CRITICAL FAIL "ephemeral-storage total ${AVAIL_GIB:-?}GiB, kebutuhan minimum ${REQ_GIB}GiB"
 fi

@@ -4,7 +4,7 @@
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
 //   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
-//     13 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
+//     12 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
 //     Pipeline merakit keduanya ke ${WORKSPACE}/.env.dev lalu menghapusnya.
 //   - Traefik dev dipasang job traefik-dev-deploy sebelum job ini
 //   - Ruang lingkup: operator CFK, Kafka/KRaft, plugin Connect, komponen, dan routing.
@@ -25,7 +25,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
-  // 13 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
+  // 12 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([
     file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),
@@ -51,14 +51,14 @@ set +x
           if [ -z "${DEV_SECRETS:-}" ]; then
             echo "GAGAL: credential dev-secrets-env kosong"; exit 1
           fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
-          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
+          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS'
+          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
-          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
-          [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
+          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${ENVFILE}" || true)
+          [ "${NSEC}" -eq 12 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 12. Unggah berkas dev-secrets.env berisi 12 baris export."; exit 1; }
           # Sisa .env.permata lama di PVC memuat rahasia: hapus.
           rm -f "${PROJECT_DIR}/.env.permata"
-          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+          if grep -qE "<[A-Za-z0-9_-]+>$" "${ENVFILE}"; then
             echo "GAGAL: envfile memuat placeholder"; exit 1
           fi
           echo "Envfile build dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
@@ -109,7 +109,7 @@ set +x
           CHARTS="${PROJECT_DIR}/assets/charts"
           WS_CHARTS="${REPO_DIR}/assets/charts"
           mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins" "${WS_CHARTS}"
-          for C in confluent-for-kubernetes-0.1718.99 grafana-10.5.15 prometheus-31.0.2 traefik-41.7.1; do
+          for C in confluent-for-kubernetes-0.1718.99 traefik-41.7.1; do
             test -s "${CHARTS}/${C}.tgz" || \
               curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -fsSk -o "${CHARTS}/${C}.tgz" \
                 "${NEXUS_URL}/repository/helm-hosted/${C}.tgz"
@@ -128,7 +128,7 @@ set +x
           cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
           ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
           cp -rn "${PROJECT_DIR}/assets/tools" "${REPO_DIR}/assets/" 2>/dev/null || true
-          echo "ASSETS-OK: 4 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
+          echo "ASSETS-OK: 2 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
         '''
       }
 

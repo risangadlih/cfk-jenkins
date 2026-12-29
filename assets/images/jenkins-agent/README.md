@@ -9,7 +9,7 @@ Tool statis, Helm v3.18.4, chart, dan plugin connector disiapkan job bootstrap
 
 - `assets/tools/bin`: kubectl, jq (static 1.7.1), envsubst (GNU gettext 0.23.1)
 - `assets/tools/helm3/helm`: Helm v3.18.4
-- `assets/charts`: traefik, confluent-for-kubernetes, prometheus, grafana
+- `assets/charts`: traefik, confluent-for-kubernetes
 - `assets/plugins`: 7 zip connector dan SHA256SUMS-connectors.txt
 
 Verifikasi tool lewat job pipeline atau:

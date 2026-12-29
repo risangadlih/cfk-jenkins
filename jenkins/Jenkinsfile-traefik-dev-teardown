@@ -32,8 +32,8 @@ set +x
           if grep -qE '[$][(]|`' "${DEV_SECRETS}"; then
             echo "GAGAL: credential dev-secrets-env memuat substitusi perintah"; exit 1
           fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS'
-          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
+          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS'
+          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
           chmod 600 "${ENVFILE}"
           BAD=$(grep -vE '^(#.*|[[:space:]]*|export [A-Za-z_][A-Za-z0-9_]*=.*)$' "${ENVFILE}" | head -5)
           [ -z "${BAD}" ] || { echo "GAGAL: baris tidak dikenal di envfile: ${BAD}"; exit 1; }
@@ -43,8 +43,8 @@ set +x
           for K in $(printf '%s' "${SECRETS}" | tr '|' ' '); do
             [ "$(grep -cE "^export ${K}=" "${ENVFILE}")" -eq 1 ] || MISSING="${MISSING} ${K}"
           done
-          [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 13 baris export."; exit 1; }
-          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+          [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 12 baris export."; exit 1; }
+          if grep -qE "<[A-Za-z0-9_-]+>$" "${ENVFILE}"; then
             echo "GAGAL: envfile memuat placeholder"; exit 1
           fi
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
@@ -78,7 +78,7 @@ set +x
           echo "Target teardown: ${NS}"
           check_consumers() {
             BLOCK=""
-            for C in "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
+            for C in "${NAMESPACE}"; do
               kubectl get namespace "${C}" >/dev/null 2>&1 || continue
               OUT=$(kubectl -n "${C}" get ingressroutes.traefik.io,ingressroutetcps.traefik.io \
                 -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.metadata.labels.app\\.kubernetes\\.io/managed-by}{" "}{.metadata.labels.app\\.kubernetes\\.io/name}{"\\n"}{end}' 2>&1) || {
@@ -177,7 +177,7 @@ set +x
           RC=$?
           set -e
           [ "${RC}" -eq 0 ] || { echo "GAGAL: kubectl gagal memeriksa namespace tersisa: ${OUT}"; exit 1; }
-          SISA=$(printf '%s\n' "${OUT}" | grep -E 'epslog|monitoring-dev|traefik-dev' || true)
+          SISA=$(printf '%s\n' "${OUT}" | grep -E 'epslog|traefik-dev' || true)
           if [ -n "${SISA}" ]; then
             echo "SISA-NS-DEV:"
             printf '%s\n' "${SISA}"

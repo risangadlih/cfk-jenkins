@@ -5,20 +5,19 @@
 | `apply-ftest-rolebindings.sh` | `scripts/` | Job functional testing, rolebinding ftest |
 | `apply-rolebindings.sh` | `scripts/` | Job `confluent-dev-rbac`, mode APPLY |
 | `check-runbook-structure.py` | `scripts/` | Validasi struktur runbook |
-| `create-csr.sh` | `scripts/` | Runbook 0.1, buat CSR PKI |
+| `create-csr.sh` | `scripts/` | Helper manual/lab, buat CSR PKI |
 | `create-secrets.sh` | `scripts/` | Pipeline deploy dan runbook 0.1; principal dari `RBAC_PRINCIPAL` |
 | `delete-functional-artifacts.sh` | `scripts/` | Job functional testing, mode DELETE |
 | `delete-rolebindings-ftest.sh` | `scripts/` | Cleanup rolebinding ftest |
 | `delete-rolebindings-managed.sh` | `scripts/` | Job `confluent-dev-rbac`, mode DELETE |
-| `deploy-monitoring.sh` | `scripts/` | Job monitoring deploy, mode APPLY |
 | `dev-lock.sh` | `scripts/` | Kunci lintas job pipeline |
 | `generate-crds.sh` | `scripts/` | Pipeline deploy dan runbook, render CR |
 | `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
 | `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `dev-seed`; unduh, verifikasi, unggah Nexus, seed PVC |
 | `sync-pipeline-repo.sh` | `scripts/` | Sinkron Jenkinsfile ke repo pipeline lokal |
-| `verify-pki.sh` | `scripts/` | Runbook 0.1, verifikasi PKI |
+| `verify-pki.sh` | `scripts/` | Job deploy mode APPLY, verifikasi Secret TLS |
 | `verify-pvc-tools.sh` | `scripts/` | Semua job pipeline, cek tool dan Helm di PVC |
-| `verify-registry-images.sh` | `scripts/` | Pipeline deploy dan infra, cek image di Nexus |
+| `verify-registry-images.sh` | `scripts/` | Job deploy, cek image di Nexus |
 
 Script di `scripts/` dipanggil pipeline atau runbook. Job bootstrap `dev-seed` memakai
 `seed-nexus-pvc.sh` dengan credential Jenkins `nexus-uploader` lewat netrc, tanpa

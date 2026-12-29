@@ -2,7 +2,7 @@
 # probe-mds.sh - cek token login + akses MDS REST dari dalam cluster.
 # Pakai: kubectl -n NS exec -i schemaregistry-0 -c schemaregistry -- sh -s < tests/probe-mds.sh
 P="$1"
-U="${MDS_ADMIN_USER:-cflt_adm}"
+U="${RBAC_PRINCIPAL:-cflt_adm}"
 NS="${NAMESPACE:-epslog}"
 K="https://kafka.${NS}.svc.cluster.local:8090"
 echo "login-mds: $(curl -sk -o /tmp/tok.json -w '%{http_code}' -u "${U}:${P}" -X POST "${K}/tokens")"

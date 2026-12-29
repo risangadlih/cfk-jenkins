@@ -12,9 +12,7 @@ SR="${SR_URL:-https://schemaregistry.${NS}.svc.cluster.local:8081}"
 CT="${CONNECT_URL:-https://connect.${NS}.svc.cluster.local:8083}"
 KS="${KSQL_URL:-https://ksqldb.${NS}.svc.cluster.local:8088}"
 
-U_SR="${SR_CLIENT_USER:?SR_CLIENT_USER wajib diisi}"
-U_CT="${CONNECT_CLIENT_USER:?CONNECT_CLIENT_USER wajib diisi}"
-U_KS="${KSQL_CLIENT_USER:?KSQL_CLIENT_USER wajib diisi}"
+U="${RBAC_PRINCIPAL:-cflt_adm}"
 P_SR="${SR_CLIENT_PASS:?SR_CLIENT_PASS wajib diisi}"
 P_CT="${CONNECT_CLIENT_PASS:?CONNECT_CLIENT_PASS wajib diisi}"
 P_KS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi}"
@@ -43,9 +41,9 @@ ksql_req() { # $1=statement
 }
 
 echo "================ FUNCTIONAL DELETE: MDS token ================"
-T_SR=$(tok "${U_SR}" "${P_SR}"); [ -n "$T_SR" ] && ok "token ${U_SR}" || bad "token ${U_SR}"
-T_CT=$(tok "${U_CT}" "${P_CT}"); [ -n "$T_CT" ] && ok "token ${U_CT}" || bad "token ${U_CT}"
-T_KS=$(tok "${U_KS}" "${P_KS}"); [ -n "$T_KS" ] && ok "token ${U_KS}" || bad "token ${U_KS}"
+T_SR=$(tok "${U}" "${P_SR}"); [ -n "$T_SR" ] && ok "token ${U}" || bad "token ${U}"
+T_CT=$(tok "${U}" "${P_CT}"); [ -n "$T_CT" ] && ok "token ${U}" || bad "token ${U}"
+T_KS=$(tok "${U}" "${P_KS}"); [ -n "$T_KS" ] && ok "token ${U}" || bad "token ${U}"
 
 echo "================ DELETE Connect: connector ftest-datagen ================"
 CODE=$(${CURL} -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T_CT" \

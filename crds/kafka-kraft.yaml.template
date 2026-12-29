@@ -16,8 +16,7 @@ spec:
   authorization:
     type: rbac
     superUsers:
-      - User:${MDS_ADMIN_USER}
-      - User:${KAFKA_USER}
+      - User:${RBAC_PRINCIPAL}
   podTemplate:
     securityContext:
       runAsNonRoot: true
@@ -128,8 +127,7 @@ spec:
   authorization:
     type: rbac
     superUsers:
-      - User:${MDS_ADMIN_USER}
-      - User:${KAFKA_USER}
+      - User:${RBAC_PRINCIPAL}
   metricReporter:
     enabled: false
   listeners:
@@ -192,7 +190,7 @@ spec:
   configOverrides:
     server:
       - listener.name.controller.plain.sasl.jaas.config=${file:/mnt/secrets/credential-plain/plain-jaas.conf:sasl.jaas.config}
-      - confluent.metadata.init.cluster.admins=User:${MDS_ADMIN_USER},User:${KAFKA_USER}
+      - confluent.metadata.init.cluster.admins=User:${RBAC_PRINCIPAL}
       - inter.broker.protocol.version=4.3
       - min.insync.replicas=2
       - unclean.leader.election.enable=false

@@ -113,24 +113,17 @@ PRINCIPAL_PW_VARS=" KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS
 same_principal_var() {
   case "${PRINCIPAL_PW_VARS}" in *" $1 "*) ;; *) return 1 ;; esac
   case "$1" in
-    KAFKA_PASS) U="${KAFKA_USER:-}" ;;
-    MDS_ADMIN_PASS) U="${MDS_ADMIN_USER:-}" ;;
-    SR_CLIENT_PASS) U="${SR_CLIENT_USER:-}" ;;
-    CONNECT_CLIENT_PASS) U="${CONNECT_CLIENT_USER:-}" ;;
-    KSQL_CLIENT_PASS) U="${KSQL_CLIENT_USER:-}" ;;
-    C3_CLIENT_PASS) U="${C3_CLIENT_USER:-}" ;;
     LDAP_SEARCH_PASSWORD)
       case "${LDAP_SEARCH_USER:-}" in
         *"CN=${RBAC_PRINCIPAL:-cflt_adm},"*) return 0 ;;
         *) return 1 ;;
       esac ;;
-    *) return 1 ;;
+    *) return 0 ;;
   esac
-  [ "${U}" = "${RBAC_PRINCIPAL:-cflt_adm}" ]
 }
 declare -A PW_SEEN=()
 pw_dup=0
-for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS GRAFANA_ADMIN_PASS; do
+for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS; do
   PW_VAL="${!PW_VAR:-}"
   if [ -z "${PW_VAL}" ]; then
     continue
@@ -168,23 +161,14 @@ done
 
 # 2. LDAP Bind + inter-broker plain credentials (contoh resmi kraft_sasl_ldap).
 # Inter-controller credentials for KRaft controller listener (CFK operator expects these in 'credential' secret).
-KAFKA_USER="${KAFKA_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-SR_USER="${SR_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-CONNECT_USER="${CONNECT_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-KSQL_USER="${KSQL_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-C3_USER="${C3_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-MDS_USER="${MDS_ADMIN_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
-for U in KAFKA_USER SR_USER CONNECT_USER KSQL_USER C3_USER MDS_USER; do
-  [ "${!U}" = "${RBAC_PRINCIPAL:-cflt_adm}" ] || {
-    echo "PERINGATAN: ${U}=${!U} berbeda dari RBAC_PRINCIPAL=${RBAC_PRINCIPAL:-cflt_adm}; mode satu principal dev tidak aktif untuk akun ini." >&2; }
-done
+PRINCIPAL="${RBAC_PRINCIPAL:-cflt_adm}"
 kubectl create secret generic credential \
   --namespace="${NAMESPACE}" \
   --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
-  --from-literal=plain-users.json="{\"${KAFKA_USER}\":\"${KAFKA_PASS}\"}" \
-  --from-literal=plain.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-interbroker.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=kafka-server-listener-replication-plain-interbroker.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${KAFKA_PASS}\"}" \
+  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=kafka-server-listener-replication-plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic c3-ldap \
@@ -195,23 +179,23 @@ kubectl create secret generic c3-ldap \
 # 2b. Plain JAAS untuk listener LDAP/PLAIN (referensi confluent-deploy).
 kubectl create secret generic credential-plain \
   --namespace="${NAMESPACE}" \
-  --from-literal=plain-users.json="{\"${KAFKA_USER}\":\"${KAFKA_PASS}\"}" \
-  --from-literal=plain.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-interbroker.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-jaas.conf="sasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${KAFKA_USER}\" password=\"${KAFKA_PASS}\" user_${KAFKA_USER}=\"${KAFKA_PASS}\";" \
-  --from-literal=kafka-server-listener-internal-plain-metrics.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${KAFKA_PASS}\"}" \
+  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-jaas.conf="sasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${PRINCIPAL}\" password=\"${KAFKA_PASS}\" user_${PRINCIPAL}=\"${KAFKA_PASS}\";" \
+  --from-literal=kafka-server-listener-internal-plain-metrics.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 2c. MDS bearer (kafkaRest) dan kredensial KafkaRestClass default.
 kubectl create secret generic mds-client \
   --namespace="${NAMESPACE}" \
-  --from-literal=bearer.txt="username=${KAFKA_USER}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic rest-credential \
   --namespace="${NAMESPACE}" \
-  --from-literal=bearer.txt="username=${MDS_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
-  --from-literal=basic.txt="username=${MDS_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
+  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
+  --from-literal=basic.txt="username=${PRINCIPAL}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 3. MDS Token KeyPair
@@ -253,11 +237,11 @@ create_user_secret() {
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
-create_user_secret "client-kafka" "${MDS_ADMIN_USER}" "${MDS_ADMIN_PASS}"
-create_user_secret "client-sr" "${SR_USER}" "${SR_CLIENT_PASS}"
-create_user_secret "client-connect" "${CONNECT_USER}" "${CONNECT_CLIENT_PASS}"
-create_user_secret "client-ksql" "${KSQL_USER}" "${KSQL_CLIENT_PASS}"
-create_user_secret "client-c3" "${C3_USER}" "${C3_CLIENT_PASS}"
+create_user_secret "client-kafka" "${PRINCIPAL}" "${MDS_ADMIN_PASS}"
+create_user_secret "client-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
+create_user_secret "client-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
+create_user_secret "client-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
+create_user_secret "client-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
 
 # 4c. Client SASL/PLAIN secrets untuk autentikasi komponen ke Kafka (listener ldap).
 # Format: plain.txt = username=... / password=... (JAAS key plain.txt).
@@ -271,19 +255,19 @@ create_plain_secret() {
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
-create_plain_secret "plain-sr" "${SR_USER}" "${SR_CLIENT_PASS}"
-create_plain_secret "plain-connect" "${CONNECT_USER}" "${CONNECT_CLIENT_PASS}"
-create_plain_secret "plain-ksql" "${KSQL_USER}" "${KSQL_CLIENT_PASS}"
-create_plain_secret "plain-c3" "${C3_USER}" "${C3_CLIENT_PASS}"
+create_plain_secret "plain-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
+create_plain_secret "plain-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
+create_plain_secret "plain-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
+create_plain_secret "plain-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
 
 # 4b. Secret MDS bearer untuk referensi LDAP (mds-client-*), pola confluent-deploy.
-create_user_secret "mds-client-kafka" "${KAFKA_USER}" "${KAFKA_PASS}"
-create_user_secret "mds-client-sr" "${SR_USER}" "${SR_CLIENT_PASS}"
-create_user_secret "mds-client-connect" "${CONNECT_USER}" "${CONNECT_CLIENT_PASS}"
-create_user_secret "mds-client-ksql" "${KSQL_USER}" "${KSQL_CLIENT_PASS}"
-create_user_secret "mds-client-c3" "${C3_USER}" "${C3_CLIENT_PASS}"
+create_user_secret "mds-client-kafka" "${PRINCIPAL}" "${KAFKA_PASS}"
+create_user_secret "mds-client-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
+create_user_secret "mds-client-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
+create_user_secret "mds-client-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
+create_user_secret "mds-client-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
 
-# 5. Secret TLS komponen. Delapan komponen memakai sertifikat yang sama dari platform.
+# 5. Secret TLS komponen. Enam komponen memakai sertifikat yang sama dari platform.
 # Nama Secret berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikat berbeda.
 create_tls_secret() {
   local NAME=$1
@@ -301,8 +285,6 @@ create_tls_secret "schemaregistry"
 create_tls_secret "connect"
 create_tls_secret "ksqldb"
 create_tls_secret "controlcenter"
-create_tls_secret "prometheus"
-create_tls_secret "alertmanager"
 
 # Secret rootca untuk verifikasi backend HTTPS Traefik (ServersTransport rootCAsSecrets).
 kubectl create secret generic rootca \

@@ -17,7 +17,7 @@ source "${ENV_FILE}"
 : "${TRAEFIK_NAMESPACE:?Set TRAEFIK_NAMESPACE}"
 
 MODE="${1:-full}"
-SERVER_SECRETS="kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls"
+SERVER_SECRETS="kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls ksqldb-tls controlcenter-tls"
 TMP=$(mktemp -d)
 trap 'rm -rf "${TMP}"' EXIT
 
@@ -50,8 +50,6 @@ check_traefik_tls() {
 case "${MODE}" in
   traefik-only)
     check_traefik_tls "${TRAEFIK_NAMESPACE}" ;;
-  monitoring-only)
-    check_traefik_tls "${MONITORING_NAMESPACE:?Set MONITORING_NAMESPACE}" ;;
   *)
     check_traefik_tls "${NAMESPACE}"
     if ! kubectl -n "${NAMESPACE}" get secret rootca -o jsonpath='{.data.ca\.crt}' 2>/dev/null | grep -q .; then

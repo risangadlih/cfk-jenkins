@@ -23,11 +23,6 @@ docker.io/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21
 # Ingress
 docker.io/library/traefik:v3.7.13
 
-# Monitoring
-quay.io/prometheus/prometheus:v3.16.0
-quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
-docker.io/grafana/grafana:12.3.1
-docker.io/library/busybox:1.31.1
 
 # Utilitas
 docker.io/curlimages/curl:8.10.0

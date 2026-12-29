@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # seed-nexus-pvc.sh - Unduh, verifikasi, unggah ke Nexus, unduh ulang, lalu isi PVC.
-# Dijalankan job bootstrap dev-seed sebelum sembilan job pipeline.
+# Dijalankan job bootstrap dev-seed sebelum tujuh job pipeline.
 # Kredensial Nexus masuk lewat env NEXUS_UPLOAD_USER/NEXUS_UPLOAD_PASS dan netrc 0600.
 set -euo pipefail
 
@@ -174,8 +174,6 @@ ITEMS=(
   "raw|tools/helm3|helm|assets/tools/helm3/helm|assets/helm3.sha256|https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz|helm-tgz"
   "helm|.|traefik-41.7.1.tgz|assets/charts/traefik-41.7.1.tgz|assets/charts.sha256|https://traefik.github.io/charts/traefik/traefik-41.7.1.tgz|none"
   "helm|.|confluent-for-kubernetes-0.1718.99.tgz|assets/charts/confluent-for-kubernetes-0.1718.99.tgz|assets/charts.sha256|https://packages.confluent.io/helm/confluent-for-kubernetes-0.1718.99.tgz|none"
-  "helm|.|prometheus-31.0.2.tgz|assets/charts/prometheus-31.0.2.tgz|assets/charts.sha256|https://prometheus-community.github.io/helm-charts/prometheus-31.0.2.tgz|none"
-  "helm|.|grafana-10.5.15.tgz|assets/charts/grafana-10.5.15.tgz|assets/charts.sha256|https://grafana.github.io/helm-charts/grafana-10.5.15.tgz|none"
   "raw|connectors|confluentinc-kafka-connect-datagen-0.7.4.zip|assets/plugins/confluentinc-kafka-connect-datagen-0.7.4.zip|assets/plugins/SHA256SUMS-connectors.txt|https://hub-downloads.confluent.io/api/plugins/confluentinc/kafka-connect-datagen/versions/0.7.4/confluentinc-kafka-connect-datagen-0.7.4.zip|none"
   "raw|connectors|confluentinc-kafka-connect-http-source-1.0.7.zip|assets/plugins/confluentinc-kafka-connect-http-source-1.0.7.zip|assets/plugins/SHA256SUMS-connectors.txt|https://hub-downloads.confluent.io/api/plugins/confluentinc/kafka-connect-http-source/versions/1.0.7/confluentinc-kafka-connect-http-source-1.0.7.zip|none"
   "raw|connectors|confluentinc-kafka-connect-jdbc-10.9.10.zip|assets/plugins/confluentinc-kafka-connect-jdbc-10.9.10.zip|assets/plugins/SHA256SUMS-connectors.txt|https://hub-downloads.confluent.io/api/plugins/confluentinc/kafka-connect-jdbc/versions/10.9.10/confluentinc-kafka-connect-jdbc-10.9.10.zip|none"
@@ -192,4 +190,4 @@ done
 
 mkdir -p "${PROJECT_DIR}/assets/plugins"
 install -m 644 "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
-echo "SEED-OK: 3 tool, 4 chart, 7 plugin connector siap di Nexus dan ${PROJECT_DIR}/assets"
+echo "SEED-OK: 3 tool, 2 chart, 7 plugin connector siap di Nexus dan ${PROJECT_DIR}/assets"

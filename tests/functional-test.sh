@@ -15,10 +15,7 @@ CT="${CONNECT_URL:-https://connect.${NS}.svc.cluster.local:8083}"
 KS="${KSQL_URL:-https://ksqldb.${NS}.svc.cluster.local:8088}"
 C3="${C3_URL:-https://controlcenter.${NS}.svc.cluster.local:9021}"
 
-U_SR="${SR_CLIENT_USER:?SR_CLIENT_USER wajib diisi}"
-U_CT="${CONNECT_CLIENT_USER:?CONNECT_CLIENT_USER wajib diisi}"
-U_KS="${KSQL_CLIENT_USER:?KSQL_CLIENT_USER wajib diisi}"
-U_C3="${C3_CLIENT_USER:?C3_CLIENT_USER wajib diisi}"
+U="${RBAC_PRINCIPAL:-cflt_adm}"
 P_MDS="${MDS_ADMIN_PASS:?MDS_ADMIN_PASS wajib diisi}"
 P_SR="${SR_CLIENT_PASS:?SR_CLIENT_PASS wajib diisi}"
 P_CT="${CONNECT_CLIENT_PASS:?CONNECT_CLIENT_PASS wajib diisi}"
@@ -40,10 +37,10 @@ tok() { # $1=user $2=password
 }
 
 echo "================ FUNCTIONAL TEST: MDS token ================"
-T_SR=$(tok "${U_SR}" "${P_SR}"); [ -n "$T_SR" ] && ok "token ${U_SR}" || bad "token ${U_SR}"
-T_CT=$(tok "${U_CT}" "${P_CT}"); [ -n "$T_CT" ] && ok "token ${U_CT}" || bad "token ${U_CT}"
-T_KS=$(tok "${U_KS}" "${P_KS}"); [ -n "$T_KS" ] && ok "token ${U_KS}" || bad "token ${U_KS}"
-T_C3=$(tok "${U_C3}" "${P_C3}"); [ -n "$T_C3" ] && ok "token ${U_C3}" || bad "token ${U_C3}"
+T_SR=$(tok "${U}" "${P_SR}"); [ -n "$T_SR" ] && ok "token ${U}" || bad "token ${U}"
+T_CT=$(tok "${U}" "${P_CT}"); [ -n "$T_CT" ] && ok "token ${U}" || bad "token ${U}"
+T_KS=$(tok "${U}" "${P_KS}"); [ -n "$T_KS" ] && ok "token ${U}" || bad "token ${U}"
+T_C3=$(tok "${U}" "${P_C3}"); [ -n "$T_C3" ] && ok "token ${U}" || bad "token ${U}"
 
 echo "================ TEST SR: subject CRUD ================"
 SUBJ="ftest-value"
