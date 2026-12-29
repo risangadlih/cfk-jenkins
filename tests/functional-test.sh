@@ -16,11 +16,7 @@ KS="${KSQL_URL:-https://ksqldb.${NS}.svc.cluster.local:8088}"
 C3="${C3_URL:-https://controlcenter.${NS}.svc.cluster.local:9021}"
 
 U="${RBAC_PRINCIPAL:-cflt_adm}"
-P_MDS="${MDS_ADMIN_PASS:?MDS_ADMIN_PASS wajib diisi}"
-P_SR="${SR_CLIENT_PASS:?SR_CLIENT_PASS wajib diisi}"
-P_CT="${CONNECT_CLIENT_PASS:?CONNECT_CLIENT_PASS wajib diisi}"
-P_KS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi}"
-P_C3="${C3_CLIENT_PASS:?C3_CLIENT_PASS wajib diisi}"
+: "${NEXUS_PASS:?NEXUS_PASS wajib diisi}"
 
 # TLS server diverifikasi CA; client cert tidak wajib (diuji: tanpa cert tetap
 # sampai HTTP 401, bukan gagal handshake). Hanya cacerts.pem yang dipasang.
@@ -37,10 +33,10 @@ tok() { # $1=user $2=password
 }
 
 echo "================ FUNCTIONAL TEST: MDS token ================"
-T_SR=$(tok "${U}" "${P_SR}"); [ -n "$T_SR" ] && ok "token ${U}" || bad "token ${U}"
-T_CT=$(tok "${U}" "${P_CT}"); [ -n "$T_CT" ] && ok "token ${U}" || bad "token ${U}"
-T_KS=$(tok "${U}" "${P_KS}"); [ -n "$T_KS" ] && ok "token ${U}" || bad "token ${U}"
-T_C3=$(tok "${U}" "${P_C3}"); [ -n "$T_C3" ] && ok "token ${U}" || bad "token ${U}"
+T_SR=$(tok "${U}" "${NEXUS_PASS}"); [ -n "$T_SR" ] && ok "token ${U}" || bad "token ${U}"
+T_CT=$(tok "${U}" "${NEXUS_PASS}"); [ -n "$T_CT" ] && ok "token ${U}" || bad "token ${U}"
+T_KS=$(tok "${U}" "${NEXUS_PASS}"); [ -n "$T_KS" ] && ok "token ${U}" || bad "token ${U}"
+T_C3=$(tok "${U}" "${NEXUS_PASS}"); [ -n "$T_C3" ] && ok "token ${U}" || bad "token ${U}"
 
 echo "================ TEST SR: subject CRUD ================"
 SUBJ="ftest-value"

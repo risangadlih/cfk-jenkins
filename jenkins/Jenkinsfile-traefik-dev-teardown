@@ -22,32 +22,8 @@ node('cflt-agent') {
       stage('Rakit envfile') {
         sh '''
 set +x
-          set -eu
-          umask 077
-          TPL="${REPO_DIR}/env/.env.dev.template"
-          [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
-          if [ -z "${DEV_SECRETS:-}" ]; then
-            echo "GAGAL: credential dev-secrets-env kosong"; exit 1
-          fi
-          if grep -qE '[$][(]|`' "${DEV_SECRETS}"; then
-            echo "GAGAL: credential dev-secrets-env memuat substitusi perintah"; exit 1
-          fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS'
-          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
-          chmod 600 "${ENVFILE}"
-          BAD=$(grep -vE '^(#.*|[[:space:]]*|export [A-Za-z_][A-Za-z0-9_]*=.*)$' "${ENVFILE}" | head -5)
-          [ -z "${BAD}" ] || { echo "GAGAL: baris tidak dikenal di envfile: ${BAD}"; exit 1; }
-          DUP=$(sed -nE 's/^export ([A-Za-z_][A-Za-z0-9_]*)=.*/\\1/p' "${ENVFILE}" | sort | uniq -d)
-          [ -z "${DUP}" ] || { echo "GAGAL: variabel ganda di envfile: ${DUP}"; exit 1; }
-          MISSING=""
-          for K in $(printf '%s' "${SECRETS}" | tr '|' ' '); do
-            [ "$(grep -cE "^export ${K}=" "${ENVFILE}")" -eq 1 ] || MISSING="${MISSING} ${K}"
-          done
-          [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 12 baris export."; exit 1; }
-          if grep -qE "<[A-Za-z0-9_-]+>$" "${ENVFILE}"; then
-            echo "GAGAL: envfile memuat placeholder"; exit 1
-          fi
-          echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" ENVFILE="${ENVFILE}" DEV_SECRETS="${DEV_SECRETS}" \
+            bash "${REPO_DIR}/scripts/render-dev-env.sh"
         '''
       }
 

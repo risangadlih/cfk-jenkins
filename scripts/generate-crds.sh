@@ -38,7 +38,7 @@ done
 # keduanya di-substitusi saat apply di Jenkins (KAFKA_CLUSTER_ID dari
 # .status.clusterID Kafka yang sudah Ready; bukan secret tapi dinamis).
 # shellcheck disable=SC2086
-SECRET_VARS='KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|LDAP_SEARCH_PASSWORD|REGISTRY_PASS|KAFKA_CLUSTER_ID'
+SECRET_VARS='NEXUS_PASS|REGISTRY_PASS|KAFKA_CLUSTER_ID'
 if grep -qE '\$\{[A-Z_0-9]+\}' ${RENDERED}; then
   # shellcheck disable=SC2086
   REMAINING=$(grep -nE '\$\{[A-Z_0-9]+\}' ${RENDERED} | grep -vE "${SECRET_VARS}" || true)

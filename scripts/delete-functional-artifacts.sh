@@ -30,13 +30,10 @@ kubectl -n "${NS}" cp "${SCRIPT_DIR}/../tests/delete-functional-test.sh" test-cl
 RC=0
 # Rahasia dikirim lewat stdin, bukan argumen proses kubectl exec.
 printf '%s\n' \
-  "${RBAC_PRINCIPAL:-cflt_adm}" \
-  "${SR_CLIENT_PASS:?}" "${CONNECT_CLIENT_PASS:?}" "${KSQL_CLIENT_PASS:?}" \
+  "${RBAC_PRINCIPAL:-cflt_adm}" "${NEXUS_PASS:?}" \
   | kubectl -n "${NS}" exec -i test-client -- env NAMESPACE="${NS}" sh -c '
   IFS= read -r RBAC_PRINCIPAL; export RBAC_PRINCIPAL
-  IFS= read -r SR_CLIENT_PASS; export SR_CLIENT_PASS
-  IFS= read -r CONNECT_CLIENT_PASS; export CONNECT_CLIENT_PASS
-  IFS= read -r KSQL_CLIENT_PASS; export KSQL_CLIENT_PASS
+  IFS= read -r NEXUS_PASS; export NEXUS_PASS
   sh /tmp/delete-functional-test.sh' || RC=$?
 if [ "${RC}" -ne 0 ]; then
   echo "GAGAL: cleanup artifak fungsional gagal (rc=${RC})"

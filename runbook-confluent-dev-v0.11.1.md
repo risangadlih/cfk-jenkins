@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.10.1
+# Runbook Confluent Dev: v0.11.1
 
 # Section 0 Persiapan
 
@@ -123,37 +123,13 @@ Referensi:
 
 Langkah:
 
-1. Buat project GitLab di `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>`.
-2. Buat branch `dev` bila project belum memilikinya.
-3. Dari direktori `dev/`, arahkan origin ke repo GitLab dan dorong branch `dev`.
-
-```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
-git remote add origin "https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git" 2>/dev/null || true
-git remote set-url origin "https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git"
-git status --short
-git add -A
-git commit -m "feat(dev): runbook dan aset environment dev" || echo "TIDAK-ADA-PERUBAHAN"
-if [ "${OFFLINE:-0}" = "1" ]; then
-  echo "MODE OFFLINE: fetch dan push GitLab dilewati; commit tersimpan lokal"
-else
-  git fetch origin
-  git push -u origin dev
-fi
-# ekspektasi: branch dev terkirim ke GitLab, tanpa berkas di daftar larangan, atau MODE OFFLINE jika OFFLINE=1
-```
-
-```bash
-if [ "${OFFLINE:-0}" = "1" ]; then
-  echo "MODE OFFLINE: ls-remote dilewati"
-else
-  git ls-remote --heads origin | grep -c 'refs/heads/dev'
-fi
-# ekspektasi: 1, artinya branch dev ada di remote GitLab, atau MODE OFFLINE jika OFFLINE=1
-```
+1. Buka GitLab, buat project baru atau import repo yang ada ke `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>`.
+2. Pastikan branch `dev` ada. Bila belum, buat lewat **Repository > Branches > New branch**.
+3. Upload atau edit file repo lewat GitLab Web IDE sesuai daftar unggah dan daftar larangan di atas.
+4. Bila repo sudah ada di tempat lain, gunakan **Import project > Repo by URL** atau **Repository mirroring** di GitLab UI.
 
 Ekspektasi:
-- Branch `dev` ada di GitLab; `jenkins/Jenkinsfile-...`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, checksum, dashboard, dan checksum connector ada di root repo.
+- Branch `dev` ada di GitLab; `jenkins/Jenkinsfile-...`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, checksum, dan checksum connector ada di root repo.
 - `env/dev-secrets.env`, `certs/`, `assets/tools/`, chart `.tgz`, zip plugin, dan `work/` tidak ada di repo.
 
 Referensi:
@@ -222,28 +198,23 @@ Referensi:
 
 ## 0.7 Credential dev-secrets-env
 
-1. Buat file `dev-secrets.env`, isi 12 baris di bawah, ganti `<ISI-DI-SINI>` dengan nilai nyata. Untuk dev satu principal, semua baris password principal (`LDAP_SEARCH_PASSWORD`, `KAFKA_PASS`, `MDS_ADMIN_PASS`, `SR_CLIENT_PASS`, `CONNECT_CLIENT_PASS`, `KSQL_CLIENT_PASS`, `C3_CLIENT_PASS`) wajib sama dengan `NEXUS_PASS`, yaitu password akun `RBAC_PRINCIPAL`. `JENKINS_ADMIN_PASS` dan `TRAEFIK_DASHBOARD_PASS` tetap unik.
+Langkah:
 
-```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
-grep -E "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" env/.env.dev.template > env/dev-secrets.env
-chmod 600 env/dev-secrets.env
-grep -c '^export' env/dev-secrets.env
-# ekspektasi: 12
-```
+1. Buat file teks `dev-secrets.env` lewat editor teks, berisi dua baris: `export REGISTRY_PASS=<ISI-DI-SINI>` dan `export TRAEFIK_DASHBOARD_PASS=<ISI-DI-SINI>`.
+2. Isi kedua placeholder dengan nilai nyata. `TRAEFIK_DASHBOARD_PASS` harus berbeda dari `REGISTRY_PASS`.
+3. Buka Jenkins, klik **Manage Jenkins > Credentials > System > Global**.
+4. Klik **Add Credentials**.
+5. Pada **Select a type of credential**, pilih **Secret file**, klik **Next**.
+6. Pada **Scope**, pilih **Global**.
+7. Pada **File**, klik **Choose File**, pilih `dev-secrets.env`.
+8. Isi **ID** dengan `dev-secrets-env`.
+9. Isi **Description** `Development environment credentials for the Confluent Platform deployment pipeline`.
+10. Klik **Create**.
+11. Hapus `env/dev-secrets.env` setelah upload.
 
-2. Buka Jenkins, klik **Manage Jenkins**.
-3. Klik **Credentials**.
-4. Klik **System**.
-5. Klik **Global**.
-6. Klik **Add Credentials**.
-7. Pada **Select a type of credential**, pilih **Secret file**, klik **Next**.
-8. Pada **Scope**, pilih **Global**.
-9. Pada **File**, klik **Choose File**, pilih `dev-secrets.env`.
-10. Isi **ID** dengan `dev-secrets-env`.
-11. Isi **Description** `Development environment credentials for the Confluent Platform deployment pipeline`.
-12. Klik **Create**.
-13. Hapus `env/dev-secrets.env` setelah upload.
+Ekspektasi:
+- Credential `dev-secrets-env` bertipe Secret file dan berisi tepat 2 baris export.
+- Jangan memakai Secret text karena Jenkins hanya membaca 1 baris.
 
 ## 0.7b Credential PKI
 
@@ -263,11 +234,11 @@ Referensi:
 
 ## 0.7c Satu principal dev
 
-- Dev memakai `RBAC_PRINCIPAL=cflt_adm` untuk admin, test client, rolebinding `ftest`, runtime SR/Connect/ksqlDB/C3, akun bootstrap Kafka, MDS, dan bind LDAP.
-- `LDAP_SEARCH_USER` diisi `CN=cflt_adm,OU=Confluent,DC=playground,DC=id`. Akun ini harus bisa bind dan search ke LDAP.
+- Dev memakai satu principal layanan LDAP, `RBAC_PRINCIPAL=cflt_adm`, untuk admin, test client, rolebinding `ftest`, runtime SR/Connect/ksqlDB/C3, akun bootstrap Kafka, MDS, dan bind LDAP.
+- `LDAP_SEARCH_USER` diisi `CN=cflt_adm,OU=Confluent,DC=playground,DC=id`. Akun ini harus ada di LDAP, bisa bind dan search, dan terdaftar di role LDAP `cflt-admins` untuk Control Center.
 - Tidak ada variabel akun per komponen. CR, script, dan test memakai `RBAC_PRINCIPAL` langsung.
-- Pola ini hanya untuk dev. Dev permata nanti memakai service account tunggal lewat `RBAC_PRINCIPAL` dan tidak memakai akun manusia `cflt_adm`.
-- Password principal sama dengan `NEXUS_PASS` dan diisi lewat `dev-secrets-env`. `scripts/create-secrets.sh` mengizinkan password sama hanya untuk variabel milik principal tunggal.
+- `cflt_adm` adalah principal layanan LDAP (`principal.type: user`), bukan Kubernetes ServiceAccount. Dev permata memakai principal layanan sendiri lewat `RBAC_PRINCIPAL`.
+- Password principal memakai `NEXUS_PASS`. Hanya `TRAEFIK_DASHBOARD_PASS` yang harus berbeda dan unik.
 - Untuk fresh install, tidak ada binding lama yang perlu dimigrasikan. Setelah Jenkins credential diunggah ulang, jalankan deploy dari nol lalu `RBAC_CONFIRM=APPLY`.
 
 ## 0.7d Job bootstrap dev-seed
@@ -347,7 +318,7 @@ Ekspektasi:
 4. Pastikan `PROJECT_DIR` = `/opt/confluent-permata` dan `SECRETS_ID` = `dev-secrets-env`.
 5. Klik **Build**.
 6. Klik **Console Output**, cek baris `Checkout`.
-7. Cek baris `Envfile dirakit: 54 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 12 baris di 0.7. Bila muncul `GAGAL: envfile memuat placeholder`, ganti placeholder di `env/.env.dev.template` atau credential `dev-secrets-env`.
+7. Cek baris `Envfile dirakit: 44 variabel`. Bila muncul `GAGAL: credential dev-secrets-env berisi N baris`, upload ulang file 2 baris di 0.7. Bila muncul `GAGAL: envfile memuat placeholder`, ganti placeholder di `env/.env.dev.template` atau credential `dev-secrets-env`.
 8. Cek baris `K8S-OK: v1.31.4 (didukung 1.28-1.36)`.
 9. Cek baris `PRE-FLIGHT OK`.
 10. Pastikan baris itu memuat namespace `epslog`.
@@ -355,50 +326,14 @@ Ekspektasi:
 Ekspektasi:
 - Job `Success`; `PRE-FLIGHT OK` memuat versi Kubernetes v1.31.4 dalam rentang didukung 1.28 sampai 1.36, node Ready, Helm 3.x, image agent standar, image Traefik dari Nexus, RBAC ServiceAccount, dan namespace `epslog`; tanpa perintah terminal.
 
-# Section 1 Bersihkan Lab
-
-Referensi:
-- https://kubernetes.io/docs/concepts/architecture/garbage-collection/
-
-## 1.1 Teardown Confluent lab
-
-- Khusus lab: section ini memakai terminal lab dan tidak dijalankan di permata.
-
-```bash
-# BEFORE: namespace confluent-permata masih ada dan dipakai lab
-# ACTION: uninstall release helm dan hapus namespace
-cd /home/cflt_adm/projects/confluent-permata/dev
-for R in $(./assets/tools/helm3/helm list -n confluent-permata -q 2>/dev/null); do
-  ./assets/tools/helm3/helm uninstall "$R" -n confluent-permata
-done
-kubectl delete namespace confluent-permata --ignore-not-found --timeout=600s
-# ekspektasi: namespace confluent-permata hilang, Traefik lab tetap ada
-```
-
-Ekspektasi:
-- Namespace confluent-permata hilang; Jenkins masih bisa dibuka di `https://jenkins.permata.playground.id`.
-
-## 1.3 Sisa PV dan kapasitas
-
-```bash
-kubectl get pv --no-headers | awk '$5=="Released"{print $1}' | xargs -r kubectl delete pv
-kubectl get pvc -A | grep -E 'confluent-permata' || echo "PVC-BERSIH"
-# ekspektasi: PVC-BERSIH
-```
-
-```bash
-kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu,MEM:.status.allocatable.memory
-# ekspektasi: kapasitas cukup untuk 3 broker Kafka, SR, Connect, ksqlDB, C3
-```
-
-# Section 2 Traefik Dev
+# Section 1 Traefik Dev
 
 Referensi:
 - https://doc.traefik.io/traefik/routing/providers/kubernetes-crd/
 - https://doc.traefik.io/traefik/middlewares/http/basicauth/
 - https://kubernetes.io/docs/concepts/services-networking/service/#external-ips
 
-## 2.1 Jalankan job APPLY
+## 1.1 Jalankan job APPLY
 
 1. Buka job `traefik-dev-deploy`.
 2. Klik **Build with Parameters**, isi `TRAEFIK_CONFIRM` = `APPLY`.
@@ -408,14 +343,14 @@ Referensi:
 Ekspektasi:
 - Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `epslog`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `epslog`; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
 
-# Section 3 Confluent for Kubernetes
+# Section 2 Confluent for Kubernetes
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-deploy-cfk.html
 - https://docs.confluent.io/operator/3.3/co-custom-registry.html
 - https://github.com/helm/helm/releases/tag/v3.18.4
 
-## 3.1 Jalankan job PLAN
+## 2.1 Jalankan job PLAN
 
 1. Buka job `confluent-dev-deploy`.
 2. Klik **Build with Parameters**.
@@ -427,7 +362,7 @@ Referensi:
 Ekspektasi:
 - Job `Success`; console memuat verifikasi Secret TLS, render CRD, dan status CRD operator; PLAN tidak membuat secret dan tidak install operator. Pemeriksaan S0 sampai S8 dijalankan lewat job `confluent-pre-deployment-checklist`, bukan di job ini.
 
-## 3.2 Jalankan pre-deployment checklist
+## 2.2 Jalankan pre-deployment checklist
 
 1. Buka job `confluent-pre-deployment-checklist`.
 2. Klik **Build with Parameters**, isi `CHECK_MODE` = `REPORT`, klik **Build**.
@@ -440,14 +375,14 @@ Ekspektasi:
 - Hasil checklist memuat `S1-k8s` PASS untuk Kubernetes dalam rentang 1.28 sampai 1.36; di luar rentang menjadi critical fail.
 - `STRICT` `Success` hanya bila tidak ada critical/major fail; acceptance yang disengaja dicatat di `CHECK_ACCEPTED`.
 
-# Section 4 Deploy Confluent
+# Section 3 Deploy Confluent
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-deploy-kafka.html
 - https://docs.confluent.io/operator/3.3/co-kraft.html
 - https://docs.confluent.io/operator/3.3/co-rbac.html
 
-## 4.1 Apply lewat Jenkins
+## 3.1 Apply lewat Jenkins
 
 1. Buka job `confluent-dev-deploy`.
 2. Klik **Build with Parameters**, isi `DEPLOY_CONFIRM` = `APPLY`.
@@ -460,7 +395,7 @@ Referensi:
 Ekspektasi:
 - Console memuat `ASSETS-OK`, `Pre-flight OK`, `PKI-OK` untuk 6 secret komponen, `CERTS-DEPLOY-OK` setelah Secret lengkap, apply Kafka, KRaft, Schema Registry, Connect, ksqlDB, Control Center, lalu `CR-READY-OK`; Secret TLS, credential, mds-token, dan pull secret dibuat pipeline dari credential PKI; `KAFKA_CLUSTER_ID` diisi dari status Kafka saat apply; plugin Connect diunduh dari Nexus dengan checksum SHA512; tanpa kredensial tercetak di console. Rolebinding dan uji C3/functional dijalankan job `confluent-dev-rbac` dan `confluent-dev-functional-testing`, bukan di job ini.
 
-## 4.2 Jalankan job RBAC
+## 3.2 Jalankan job RBAC
 
 1. Buka job `confluent-dev-rbac`.
 2. Klik **Build with Parameters**, isi `RBAC_CONFIRM` = `DRY-RUN`, klik **Build**.
@@ -475,7 +410,7 @@ Ekspektasi:
 - Mode `APPLY`: `KAFKA_CLUSTER_ID` tercetak; 21 binding template CREATED; total 30 binding dengan 9 `internal-*`. Semua principal rolebinding memakai `RBAC_PRINCIPAL=cflt_adm`, termasuk SystemAdmin, C3, dan enam binding `suite-*`. Binding `internal-*` dibuat operator dari principal CR yang sama.
 - Mode `DELETE`: 21 binding terkelola dihapus; 9 binding `internal-*`, binding `ftest`, dan `KafkaRestClass default` tetap. Job menolak DELETE bila binding `-ftest-` masih ada; jalankan functional DELETE dulu.
 
-## 4.3 Gate CR ready
+## 3.3 Gate CR ready
 
 1. Buka build terakhir job `confluent-dev-deploy`.
 2. Buka **Console Output**, cek baris `CR-READY-OK`.
@@ -483,19 +418,19 @@ Ekspektasi:
 Ekspektasi:
 - Baris `CR-READY-OK: lima CR cluster-ready, semua pod READY dan Running`.
 
-## 4.4 Routing
+## 3.4 Routing
 
 1. Buka **Console Output** build terakhir, cari baris apply `traefik-routes.yaml` dan `bootstrap-service.yaml`.
 
 Ekspektasi:
 - Route Kafka TCP dan HTTP Control Center diterapkan ke `epslog` memakai secret `traefik-tls`.
 
-# Section 5 Validasi
+# Section 4 Validasi
 
 Referensi:
 - https://docs.confluent.io/platform/8.3/
 
-## 5.1 Jalankan functional testing
+## 4.1 Jalankan functional testing
 
 1. Buka job `confluent-dev-functional-testing`.
 2. Klik **Build with Parameters**, isi `FUNCTIONAL_CONFIRM` = `DRY-RUN` (default), klik **Build**.
@@ -516,13 +451,13 @@ Ekspektasi:
 - `DELETE`: cleanup artifak suite fungsional. Script membuat `test-client` sementara bila pod belum ada, menjalankan `tests/delete-functional-test.sh` in-pod, menghapus `/tmp/cli.properties` di `ksqldb-0`, menghapus pod `test-client`, lalu menghapus 10 rolebinding ftest. Stage URL/C3/status dilewati. Bila `DROP STREAM ... DELETE TOPIC` gagal karena timeout controller KRaft, script mengulang sampai 4 percobaan sebelum menyatakan gagal. Build `Success` hanya bila connector, stream/topik, subject, pod, dan rolebinding ftest terverifikasi hilang.
 - Hapus subject SR `ftest-value` wajib dua langkah: soft delete (`DELETE /subjects/ftest-value`) lalu permanent (`?permanent=true`); butuh role `ResourceOwner` pada Subject `ftest` (`sr-ftest-resourceowner-subject`), karena `DeveloperManage` tidak punya izin Delete.
 
-# Section 6 Teardown Dev
+# Section 5 Teardown Dev
 
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-delete-deployment.html
 - https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/
 
-## 6.1 Teardown Confluent
+## 5.1 Teardown Confluent
 
 - Teardown Confluent menghapus resource Confluent, route Traefik milik Confluent, dan PVC. Bila release `traefik` masih terpasang di `epslog`, namespace `epslog` dipertahankan; Traefik teardown yang menghapus namespace setelahnya.
 - Urutan teardown: 6.1 Confluent harus selesai sebelum 6.2 Traefik dev.
@@ -541,9 +476,9 @@ Ekspektasi:
 - Section 10 mencetak `VERIFIKASI BERSIH: resource Confluent, PVC, dan PV tidak tersisa; namespace dipertahankan untuk Traefik.` saat Traefik masih ada, atau `Namespace <ns> masih ada: TIDAK` bila Traefik tidak ada.
 - Gate Section 10 gagal bila kubectl tidak berfungsi atau masih ada PVC/CR/PV Confluent; tidak pernah mencetak `VERIFIKASI BERSIH` tanpa memeriksa kubectl.
 
-## 6.2 Teardown Traefik dev
+## 5.2 Teardown Traefik dev
 
-1. Pastikan 6.1 sudah selesai; job Traefik menolak DELETE bila `epslog` masih berisi resource Confluent atau release selain `traefik`. Route dashboard Traefik milik Helm diabaikan.
+1. Pastikan 5.1 sudah selesai; job Traefik menolak DELETE bila `epslog` masih berisi resource Confluent atau release selain `traefik`. Route dashboard Traefik milik Helm diabaikan.
 2. Buka job `traefik-dev-teardown`.
 3. Klik **Build with Parameters**, isi `TRAEFIK_TEARDOWN_CONFIRM` = `DRY-RUN`, klik **Build**.
 4. Cek baris `MODE DRY-RUN: tidak ada resource dihapus. Target namespace epslog.`
@@ -554,14 +489,3 @@ Ekspektasi:
 - Namespace bersama `epslog` hilang setelah Confluent selesai; Traefik platform di `traefik` tetap ada.
 - Target tetap `epslog`. Job menolak `TEARDOWN_NS` dan namespace lain. Hanya release `traefik` yang di-uninstall.
 - Mode DELETE menolak berjalan bila `epslog` masih berisi IngressRoute/IngressRouteTCP, resource Confluent, atau release Helm selain `traefik`.
-
-Langkah:
-
-1. Alternatif manual hanya untuk lab yang punya akses terminal.
-
-```bash
-cd /home/cflt_adm/projects/confluent-permata/dev
-./assets/tools/helm3/helm uninstall traefik -n epslog --wait --timeout=300s
-kubectl delete namespace epslog --ignore-not-found --timeout=600s
-# ekspektasi: namespace epslog hilang, Traefik platform di traefik tetap ada
-```

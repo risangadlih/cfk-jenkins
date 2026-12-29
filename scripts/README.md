@@ -13,6 +13,7 @@
 | `dev-lock.sh` | `scripts/` | Kunci lintas job pipeline |
 | `generate-crds.sh` | `scripts/` | Pipeline deploy dan runbook, render CR |
 | `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
+| `render-dev-env.sh` | `scripts/` | Semua job Jenkins, rakit envfile |
 | `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `dev-seed`; unduh, verifikasi, unggah Nexus, seed PVC |
 | `sync-pipeline-repo.sh` | `scripts/` | Sinkron Jenkinsfile ke repo pipeline lokal |
 | `verify-pki.sh` | `scripts/` | Job deploy mode APPLY, verifikasi Secret TLS |

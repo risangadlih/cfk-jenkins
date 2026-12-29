@@ -14,7 +14,7 @@ PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 NS="${NAMESPACE}"
 KSQ_POD="${KSQL_POD:-ksqldb-0}"
 KSQL_USER="${RBAC_PRINCIPAL:-cflt_adm}"
-KSQL_PASS="${KSQL_CLIENT_PASS:?KSQL_CLIENT_PASS wajib diisi di .env.permata}"
+KSQL_PASS="${NEXUS_PASS:?NEXUS_PASS wajib diisi di .env.permata}"
 KS_URL="https://ksqldb.${NS}.svc.cluster.local:8088"
 
 echo "### 1/3 Siapkan ksql CLI config di ${KSQ_POD} (selalu ditulis ulang)"
@@ -38,16 +38,10 @@ kubectl -n "${NS}" cp "${SCRIPT_DIR}/functional-test.sh" test-client:/tmp/functi
 SUITE_RC=0
 # Rahasia dikirim lewat stdin, bukan argumen proses kubectl exec.
 SUITE_OUT=$(printf '%s\n' \
-  "${RBAC_PRINCIPAL:-cflt_adm}" "${MDS_ADMIN_PASS:?}" \
-  "${SR_CLIENT_PASS:?}" "${CONNECT_CLIENT_PASS:?}" \
-  "${KSQL_CLIENT_PASS:?}" "${C3_CLIENT_PASS:?}" \
+  "${RBAC_PRINCIPAL:-cflt_adm}" "${NEXUS_PASS:?}" \
   | kubectl -n "${NS}" exec -i test-client -- sh -c '
   IFS= read -r RBAC_PRINCIPAL; export RBAC_PRINCIPAL
-  IFS= read -r MDS_ADMIN_PASS; export MDS_ADMIN_PASS
-  IFS= read -r SR_CLIENT_PASS; export SR_CLIENT_PASS
-  IFS= read -r CONNECT_CLIENT_PASS; export CONNECT_CLIENT_PASS
-  IFS= read -r KSQL_CLIENT_PASS; export KSQL_CLIENT_PASS
-  IFS= read -r C3_CLIENT_PASS; export C3_CLIENT_PASS
+  IFS= read -r NEXUS_PASS; export NEXUS_PASS
   sh /tmp/functional-test.sh') || SUITE_RC=$?
 echo "${SUITE_OUT}"
 SUMMARY=$(echo "${SUITE_OUT}" | sed -n 's/^\(PASS=[0-9]* FAIL=[0-9]*\).*/\1/p')

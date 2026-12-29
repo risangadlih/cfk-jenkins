@@ -3,10 +3,8 @@
 # Mode external-pki: Secret TLS dibuat dari CERT_FULLCHAIN, CERT_CACERTS, CERT_PRIVKEY
 # (credential dev-pki-fullchain, dev-pki-cacerts, dev-pki-privkey).
 #
-# Keamanan produksi: setiap service account mendapat password unik.
-# Password untuk service account (MDS, Schema Registry, Connect, ksqlDB,
-# Control Center) wajib berbeda dari LDAP bind password dan antar akun
-# juga berbeda agar satu kebocoran tidak membongkar seluruh cluster.
+# Dev memakai satu principal layanan LDAP. Semua password layanan memakai
+# NEXUS_PASS; hanya TRAEFIK_DASHBOARD_PASS yang harus berbeda dan unik.
 set -euo pipefail
 umask 077
 
@@ -88,65 +86,11 @@ fi
 # (oleh runbook maupun oleh blok source di atas). Tidak ada prompt.
 : "${REGISTRY_USER:?Set REGISTRY_USER in .env.permata}"
 : "${REGISTRY_PASS:?Set REGISTRY_PASS in .env.permata}"
-: "${LDAP_SEARCH_PASSWORD:?Set LDAP_SEARCH_PASSWORD in .env.permata}"
-
-# Password tiap service account harus sudah ada di LDAP. Password acak akan
-# membuat komponen gagal autentikasi ke MDS, jadi nilai wajib diisi.
-missing_pass=""
-for VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS; do
-  if [ -z "${!VAR:-}" ]; then
-    missing_pass="${missing_pass} ${VAR}"
-  fi
-done
-if [ -n "${missing_pass}" ]; then
-  echo "HILANG: password service account belum diisi:${missing_pass}" >&2
-  echo "Isi variabel tersebut di .env.permata agar cocok dengan password LDAP." >&2
+: "${NEXUS_PASS:?Set NEXUS_PASS in .env.permata}"
+: "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in .env.permata}"
+if [ "${TRAEFIK_DASHBOARD_PASS}" = "${NEXUS_PASS}" ]; then
+  echo "GAGAL: TRAEFIK_DASHBOARD_PASS harus berbeda dari NEXUS_PASS." >&2
   exit 1
-fi
-
-# Gate unik: dua kredensial tidak boleh sama satu dengan yang lain, kecuali
-# keduanya milik principal tunggal dev (RBAC_PRINCIPAL). Hanya nama variabel
-# yang dicetak; nilai tidak pernah ditulis ke disk/log.
-# NEXUS_PASS dan REGISTRY_PASS sengaja tidak masuk daftar: pull-secret boleh
-# memakai kredensial registry yang sama.
-PRINCIPAL_PW_VARS=" KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD "
-same_principal_var() {
-  case "${PRINCIPAL_PW_VARS}" in *" $1 "*) ;; *) return 1 ;; esac
-  case "$1" in
-    LDAP_SEARCH_PASSWORD)
-      case "${LDAP_SEARCH_USER:-}" in
-        *"CN=${RBAC_PRINCIPAL:-cflt_adm},"*) return 0 ;;
-        *) return 1 ;;
-      esac ;;
-    *) return 0 ;;
-  esac
-}
-declare -A PW_SEEN=()
-pw_dup=0
-for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS; do
-  PW_VAL="${!PW_VAR:-}"
-  if [ -z "${PW_VAL}" ]; then
-    continue
-  fi
-  if [ -n "${PW_SEEN[${PW_VAL}]+x}" ]; then
-    PREV_VAR="${PW_SEEN[${PW_VAL}]}"
-    if same_principal_var "${PW_VAR}" && same_principal_var "${PREV_VAR}"; then
-      echo "OK: ${PW_VAR} dan ${PREV_VAR} memakai password principal ${RBAC_PRINCIPAL:-tunggal}."
-    else
-      echo "KONFLIK: ${PW_VAR} nilainya sama dengan ${PREV_VAR}." >&2
-      pw_dup=1
-    fi
-  else
-    PW_SEEN["${PW_VAL}"]="${PW_VAR}"
-  fi
-done
-if [ "${pw_dup}" = "1" ]; then
-  if [ "${ALLOW_DUPLICATE_PASSWORDS:-0}" = "1" ]; then
-    echo "PERINGATAN: password sama diizinkan eksplisit lewat ALLOW_DUPLICATE_PASSWORDS=1; lanjut." >&2
-  else
-    echo "WAJIB UNIK: perbaiki password yang bentrok di .env.permata, lalu jalankan ulang script." >&2
-    exit 1
-  fi
 fi
 
 kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
@@ -164,38 +108,38 @@ done
 PRINCIPAL="${RBAC_PRINCIPAL:-cflt_adm}"
 kubectl create secret generic credential \
   --namespace="${NAMESPACE}" \
-  --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
-  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${KAFKA_PASS}\"}" \
-  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=kafka-server-listener-replication-plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${NEXUS_PASS}\"}" \
+  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=kafka-server-listener-replication-plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic c3-ldap \
   --namespace="${NAMESPACE}" \
-  --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
+  --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${NEXUS_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 2b. Plain JAAS untuk listener LDAP/PLAIN (referensi confluent-deploy).
 kubectl create secret generic credential-plain \
   --namespace="${NAMESPACE}" \
-  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${KAFKA_PASS}\"}" \
-  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
-  --from-literal=plain-jaas.conf="sasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${PRINCIPAL}\" password=\"${KAFKA_PASS}\" user_${PRINCIPAL}=\"${KAFKA_PASS}\";" \
-  --from-literal=kafka-server-listener-internal-plain-metrics.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=plain-users.json="{\"${PRINCIPAL}\":\"${NEXUS_PASS}\"}" \
+  --from-literal=plain.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=plain-interbroker.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=plain-jaas.conf="sasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${PRINCIPAL}\" password=\"${NEXUS_PASS}\" user_${PRINCIPAL}=\"${NEXUS_PASS}\";" \
+  --from-literal=kafka-server-listener-internal-plain-metrics.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 2c. MDS bearer (kafkaRest) dan kredensial KafkaRestClass default.
 kubectl create secret generic mds-client \
   --namespace="${NAMESPACE}" \
-  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${KAFKA_PASS}" \
+  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic rest-credential \
   --namespace="${NAMESPACE}" \
-  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
-  --from-literal=basic.txt="username=${PRINCIPAL}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
+  --from-literal=bearer.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
+  --from-literal=basic.txt="username=${PRINCIPAL}"$'\n'"password=${NEXUS_PASS}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # 3. MDS Token KeyPair
@@ -220,8 +164,8 @@ else
 fi
 
 # 4. Component Service Account Credentials
-# Setiap service account memakai password unik agar satu kebocoran
-# tidak membuka akses ke seluruh komponen Confluent.
+# Dev memakai satu principal layanan; semua kredensial memakai username
+# PRINCIPAL dan password NEXUS_PASS.
 # Helper: buat secret kredensial komponen.
 # CFK membaca key bearer.txt (format username=.../password=...) untuk
 # dependencies.mds.authentication.type=bearer.
@@ -237,11 +181,11 @@ create_user_secret() {
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
-create_user_secret "client-kafka" "${PRINCIPAL}" "${MDS_ADMIN_PASS}"
-create_user_secret "client-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
-create_user_secret "client-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
-create_user_secret "client-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
-create_user_secret "client-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
+create_user_secret "client-kafka" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "client-sr" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "client-connect" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "client-ksql" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "client-c3" "${PRINCIPAL}" "${NEXUS_PASS}"
 
 # 4c. Client SASL/PLAIN secrets untuk autentikasi komponen ke Kafka (listener ldap).
 # Format: plain.txt = username=... / password=... (JAAS key plain.txt).
@@ -255,17 +199,17 @@ create_plain_secret() {
     --dry-run=client -o yaml | kubectl apply -f -
 }
 
-create_plain_secret "plain-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
-create_plain_secret "plain-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
-create_plain_secret "plain-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
-create_plain_secret "plain-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
+create_plain_secret "plain-sr" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_plain_secret "plain-connect" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_plain_secret "plain-ksql" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_plain_secret "plain-c3" "${PRINCIPAL}" "${NEXUS_PASS}"
 
 # 4b. Secret MDS bearer untuk referensi LDAP (mds-client-*), pola confluent-deploy.
-create_user_secret "mds-client-kafka" "${PRINCIPAL}" "${KAFKA_PASS}"
-create_user_secret "mds-client-sr" "${PRINCIPAL}" "${SR_CLIENT_PASS}"
-create_user_secret "mds-client-connect" "${PRINCIPAL}" "${CONNECT_CLIENT_PASS}"
-create_user_secret "mds-client-ksql" "${PRINCIPAL}" "${KSQL_CLIENT_PASS}"
-create_user_secret "mds-client-c3" "${PRINCIPAL}" "${C3_CLIENT_PASS}"
+create_user_secret "mds-client-kafka" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "mds-client-sr" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "mds-client-connect" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "mds-client-ksql" "${PRINCIPAL}" "${NEXUS_PASS}"
+create_user_secret "mds-client-c3" "${PRINCIPAL}" "${NEXUS_PASS}"
 
 # 5. Secret TLS komponen. Enam komponen memakai sertifikat yang sama dari platform.
 # Nama Secret berbeda karena tiap CR merujuk nama berbeda, bukan karena sertifikat berbeda.

@@ -27,22 +27,8 @@ node('cflt-agent') {
       stage('Rakit envfile') {
         sh '''
 set +x
-          set -eu
-          umask 077
-          TPL="${REPO_DIR}/env/.env.dev.template"
-          [ -f "${TPL}" ] || { echo "GAGAL: ${TPL} tidak ada"; exit 1; }
-          if [ -z "${DEV_SECRETS:-}" ]; then
-            echo "GAGAL: credential dev-secrets-env kosong"; exit 1
-          fi
-          SECRETS='NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS'
-          { grep -vE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${TPL}"; cat "${DEV_SECRETS}"; } > "${ENVFILE}"
-          chmod 600 "${ENVFILE}"
-          NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS)=" "${ENVFILE}" || true)
-          [ "${NSEC}" -eq 12 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 12. Unggah berkas dev-secrets.env berisi 12 baris export."; exit 1; }
-          if grep -qE "<[A-Za-z0-9_-]+>$" "${ENVFILE}"; then
-            echo "GAGAL: envfile memuat placeholder"; exit 1
-          fi
-          echo "Envfile build dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" ENVFILE="${ENVFILE}" DEV_SECRETS="${DEV_SECRETS}" \
+            bash "${REPO_DIR}/scripts/render-dev-env.sh"
         '''
       }
 
@@ -175,7 +161,7 @@ set +x
           kubectl -n "${NAMESPACE}" get controlcenter controlcenter \
             -o jsonpath='{.spec.authorization.kafkaRestClassRef.name}' | grep -qx default
           # Operator platform wajib punya SystemAdmin di Kafka, SR, Connect, dan ksqlDB.
-          ADMINS="${PLATFORM_ADMINS:-cflt_adm}"
+          ADMINS="${RBAC_PRINCIPAL:-cflt_adm}"
           echo "Platform admin yang dicek: ${ADMINS}"
           for U in ${ADMINS}; do
             N=$(kubectl -n "${NAMESPACE}" get confluentrolebinding -o json \
@@ -200,7 +186,7 @@ set +x
           NS="${NAMESPACE}"
           MDS="https://kafka.${NS}.svc.cluster.local:8090"
           C3="https://controlcenter.${NS}.svc.cluster.local:9021"
-          TOK=$(printf '%s\n%s\n' "${RBAC_PRINCIPAL}" "${C3_CLIENT_PASS}" \
+          TOK=$(printf '%s\n%s\n' "${RBAC_PRINCIPAL}" "${NEXUS_PASS}" \
             | kubectl -n "${NAMESPACE}" exec -i test-client -- env M="${MDS}" sh -c \
             'IFS= read -r U; IFS= read -r P; curl -sk -u "$U:$P" "$M/security/1.0/authenticate"' \
             | grep -o '"auth_token":"[^"]*"' | cut -d'"' -f4)
