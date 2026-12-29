@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# create-secrets.sh - Buat secret Kubernetes untuk namespace confluent-dev.
+# create-secrets.sh - Buat secret Kubernetes untuk namespace epslog.
 # Mode external-pki: Secret TLS dibuat dari CERT_FULLCHAIN, CERT_CACERTS, CERT_PRIVKEY
 # (credential dev-pki-fullchain, dev-pki-cacerts, dev-pki-privkey).
 #
@@ -76,7 +76,7 @@ create_pull_secret() {
 if [ "${PULL_SECRETS_ONLY:-0}" = "1" ]; then
   : "${REGISTRY_USER:?Set REGISTRY_USER untuk mode PULL_SECRETS_ONLY}"
   : "${REGISTRY_PASS:?Set REGISTRY_PASS untuk mode PULL_SECRETS_ONLY}"
-  for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+  for NS_SECRET in $(printf '%s\n' "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}" | awk '!seen[$0]++'); do
   kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
     create_pull_secret "${NS_SECRET}"
   done
@@ -104,10 +104,30 @@ if [ -n "${missing_pass}" ]; then
   exit 1
 fi
 
-# Gate unik: dua kredensial tidak boleh sama satu dengan yang lain.
-# Hanya nama variabel yang dicetak; nilai tidak pernah ditulis ke disk/log.
+# Gate unik: dua kredensial tidak boleh sama satu dengan yang lain, kecuali
+# keduanya milik principal tunggal dev (RBAC_PRINCIPAL). Hanya nama variabel
+# yang dicetak; nilai tidak pernah ditulis ke disk/log.
 # NEXUS_PASS dan REGISTRY_PASS sengaja tidak masuk daftar: pull-secret boleh
 # memakai kredensial registry yang sama.
+PRINCIPAL_PW_VARS=" KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD "
+same_principal_var() {
+  case "${PRINCIPAL_PW_VARS}" in *" $1 "*) ;; *) return 1 ;; esac
+  case "$1" in
+    KAFKA_PASS) U="${KAFKA_USER:-}" ;;
+    MDS_ADMIN_PASS) U="${MDS_ADMIN_USER:-}" ;;
+    SR_CLIENT_PASS) U="${SR_CLIENT_USER:-}" ;;
+    CONNECT_CLIENT_PASS) U="${CONNECT_CLIENT_USER:-}" ;;
+    KSQL_CLIENT_PASS) U="${KSQL_CLIENT_USER:-}" ;;
+    C3_CLIENT_PASS) U="${C3_CLIENT_USER:-}" ;;
+    LDAP_SEARCH_PASSWORD)
+      case "${LDAP_SEARCH_USER:-}" in
+        *"CN=${RBAC_PRINCIPAL:-cflt_adm},"*) return 0 ;;
+        *) return 1 ;;
+      esac ;;
+    *) return 1 ;;
+  esac
+  [ "${U}" = "${RBAC_PRINCIPAL:-cflt_adm}" ]
+}
 declare -A PW_SEEN=()
 pw_dup=0
 for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_CLIENT_PASS C3_CLIENT_PASS LDAP_SEARCH_PASSWORD JENKINS_ADMIN_PASS TRAEFIK_DASHBOARD_PASS GRAFANA_ADMIN_PASS; do
@@ -116,8 +136,13 @@ for PW_VAR in KAFKA_PASS MDS_ADMIN_PASS SR_CLIENT_PASS CONNECT_CLIENT_PASS KSQL_
     continue
   fi
   if [ -n "${PW_SEEN[${PW_VAL}]+x}" ]; then
-    echo "KONFLIK: ${PW_VAR} nilainya sama dengan ${PW_SEEN[${PW_VAL}]}." >&2
-    pw_dup=1
+    PREV_VAR="${PW_SEEN[${PW_VAL}]}"
+    if same_principal_var "${PW_VAR}" && same_principal_var "${PREV_VAR}"; then
+      echo "OK: ${PW_VAR} dan ${PREV_VAR} memakai password principal ${RBAC_PRINCIPAL:-tunggal}."
+    else
+      echo "KONFLIK: ${PW_VAR} nilainya sama dengan ${PREV_VAR}." >&2
+      pw_dup=1
+    fi
   else
     PW_SEEN["${PW_VAL}"]="${PW_VAR}"
   fi
@@ -136,19 +161,23 @@ kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply
 # 1. Registry Secret
 # Workload di namespace lain (traefik, jenkins) juga menarik image dari registry
 # offline, jadi pull-secret yang sama dibuat di setiap namespace yang dipakai.
-for NS_SECRET in "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}"; do
+for NS_SECRET in $(printf '%s\n' "${NAMESPACE}" "${TRAEFIK_NAMESPACE}" "${LOCAL_PATH_NAMESPACE}" "${CERT_MANAGER_NAMESPACE}" | awk '!seen[$0]++'); do
 kubectl get namespace "${NS_SECRET}" >/dev/null 2>&1 || { echo "SKIP-NS: ${NS_SECRET} tidak ada"; continue; }
   create_pull_secret "${NS_SECRET}"
 done
 
 # 2. LDAP Bind + inter-broker plain credentials (contoh resmi kraft_sasl_ldap).
 # Inter-controller credentials for KRaft controller listener (CFK operator expects these in 'credential' secret).
-KAFKA_USER="${KAFKA_USER:-svc-cflt-kafka}"
-SR_USER="${SR_CLIENT_USER:-svc-cflt-sr}"
-CONNECT_USER="${CONNECT_CLIENT_USER:-svc-cflt-connect}"
-KSQL_USER="${KSQL_CLIENT_USER:-svc-cflt-ksql}"
-C3_USER="${C3_CLIENT_USER:-svc-cflt-c3}"
-MDS_USER="${MDS_ADMIN_USER:-svc-cflt-mds}"
+KAFKA_USER="${KAFKA_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+SR_USER="${SR_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+CONNECT_USER="${CONNECT_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+KSQL_USER="${KSQL_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+C3_USER="${C3_CLIENT_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+MDS_USER="${MDS_ADMIN_USER:-${RBAC_PRINCIPAL:-cflt_adm}}"
+for U in KAFKA_USER SR_USER CONNECT_USER KSQL_USER C3_USER MDS_USER; do
+  [ "${!U}" = "${RBAC_PRINCIPAL:-cflt_adm}" ] || {
+    echo "PERINGATAN: ${U}=${!U} berbeda dari RBAC_PRINCIPAL=${RBAC_PRINCIPAL:-cflt_adm}; mode satu principal dev tidak aktif untuk akun ini." >&2; }
+done
 kubectl create secret generic credential \
   --namespace="${NAMESPACE}" \
   --from-literal=ldap.txt="username=${LDAP_SEARCH_USER}"$'\n'"password=${LDAP_SEARCH_PASSWORD}" \
@@ -296,8 +325,10 @@ else
   echo "TRIAL: ${LICENSE_FILE} tidak ada; komponen memakai trial license operator."
 fi
 
-# Wildcard TLS untuk Traefik (namespace terpisah, terpisah dari Secret CFK)
-kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+# Wildcard TLS untuk Traefik (namespace bersama dengan Confluent)
+if [ "${TRAEFIK_NAMESPACE}" != "${NAMESPACE}" ]; then
+  kubectl create namespace "${TRAEFIK_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+fi
 kubectl create secret tls traefik-tls \
   --namespace="${TRAEFIK_NAMESPACE}" \
   --cert="${CERT_FULLCHAIN}" \
@@ -312,11 +343,13 @@ kubectl create secret generic traefik-dashboard-auth \
   --from-literal=users="${TRAEFIK_DASHBOARD_USER}:${DASH_HASH}" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# TLS Traefik: salinan di namespace yang memakai route
-kubectl create secret tls traefik-tls \
-  --namespace="${NAMESPACE}" \
-  --cert="${CERT_FULLCHAIN}" \
-  --key="${CERT_PRIVKEY}" \
-  --dry-run=client -o yaml | kubectl apply -f -
+# TLS Traefik: salinan hanya bila namespace route berbeda dari namespace Traefik.
+if [ "${TRAEFIK_NAMESPACE}" != "${NAMESPACE}" ]; then
+  kubectl create secret tls traefik-tls \
+    --namespace="${NAMESPACE}" \
+    --cert="${CERT_FULLCHAIN}" \
+    --key="${CERT_PRIVKEY}" \
+    --dry-run=client -o yaml | kubectl apply -f -
+fi
 
 echo "Secret TLS selesai dibuat di ${NAMESPACE} dan ${TRAEFIK_NAMESPACE}."

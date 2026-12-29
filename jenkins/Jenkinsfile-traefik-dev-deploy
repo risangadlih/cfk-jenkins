@@ -23,7 +23,7 @@ node('cflt-agent') {
     file(credentialsId: (env.PKI_PRIVKEY_ID ?: 'dev-pki-privkey'), variable: 'CERT_PRIVKEY'),
     file(credentialsId: (env.PKI_CACERTS_ID ?: 'dev-pki-cacerts'), variable: 'CERT_CACERTS')
   ]) {
-  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "K8S_MATRIX=${MATRIX}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
+  withEnv(["TRAEFIK_CONFIRM=${CONFIRM}", "K8S_MATRIX=${MATRIX}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -56,6 +56,9 @@ set +x
             [ "$(grep -cE "^export ${K}=" "${ENVFILE}")" -eq 1 ] || MISSING="${MISSING} ${K}"
           done
           [ -z "${MISSING}" ] || { echo "GAGAL: kunci rahasia hilang atau ganda:${MISSING}. Unggah dev-secrets.env berisi 13 baris export."; exit 1; }
+          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+            echo "GAGAL: envfile memuat placeholder"; exit 1
+          fi
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -64,34 +67,8 @@ set +x
         sh '''
 set +x
           set -eu
-          . "${ENVFILE}"
-          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
-          BIN="${PROJECT_DIR}/assets/tools/bin"
-          LIB="${PROJECT_DIR}/assets/tools/lib"
-          mkdir -p "${BIN}" "${LIB}"
-          MANIFEST="${REPO_DIR}/assets/tools.sha256"
-          [ -f "${MANIFEST}" ] || { echo "GAGAL: ${MANIFEST} tidak ada"; exit 1; }
-          fetch_tool() {
-            DIR="$1"; F="$2"; MODE="$3"
-            WANT=$(awk -v n="${F}" '$2==n{print $1}' "${MANIFEST}")
-            [ -n "${WANT}" ] || { echo "GAGAL: ${F} tidak ada di manifest"; return 1; }
-            DEST="${DIR}/${F}"
-            if [ -f "${DEST}" ] && [ "$(sha256sum "${DEST}" | awk '{print $1}')" = "${WANT}" ]; then
-              return 0
-            fi
-            TMP="${DEST}.tmp.$$"
-            rm -f "${TMP}"
-            curl -fsS --max-time 300 -o "${TMP}" "${NEXUS_URL}/repository/raw-hosted/tools/${F}" \
-              || { rm -f "${TMP}"; echo "GAGAL: unduh ${F}"; return 1; }
-            GOT=$(sha256sum "${TMP}" | awk '{print $1}')
-            [ "${GOT}" = "${WANT}" ] || { rm -f "${TMP}"; echo "GAGAL: checksum ${F} tidak cocok (${GOT} != ${WANT})"; return 1; }
-            chmod "${MODE}" "${TMP}"
-            mv -f "${TMP}" "${DEST}"
-          }
-          for F in kubectl jq envsubst; do fetch_tool "${BIN}" "${F}" 0755; done
-          for F in libjq.so.1 libonig.so.5; do fetch_tool "${LIB}" "${F}" 0644; done
-          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
-          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
         '''
       }
 
@@ -114,6 +91,8 @@ set +x
           for V in TRAEFIK_NAMESPACE NAMESPACE MONITORING_NAMESPACE DOMAIN INGRESS_VIP REGISTRY REGISTRY_USER REGISTRY_PASS; do
             [ -n "$(printenv "${V}" || true)" ] || { echo "GAGAL: variabel ${V} kosong"; exit 1; }
           done
+          [ "${TRAEFIK_NAMESPACE}" = "epslog" ] || { echo "GAGAL: TRAEFIK_NAMESPACE harus epslog, dapat ${TRAEFIK_NAMESPACE}"; exit 1; }
+          [ "${TRAEFIK_NAMESPACE}" = "${NAMESPACE}" ] || { echo "GAGAL: TRAEFIK_NAMESPACE (${TRAEFIK_NAMESPACE}) harus sama dengan NAMESPACE (${NAMESPACE})"; exit 1; }
           HELM_BIN="${PROJECT_DIR}/assets/tools/helm3/helm"
           [ -x "${HELM_BIN}" ] || { echo "GAGAL: ${HELM_BIN} tidak ada atau tidak executable"; exit 1; }
           WANT_HELM=$(awk '$2=="helm"{print $1}' "${REPO_DIR}/assets/helm3.sha256")
@@ -221,8 +200,8 @@ set +x
           grep -q "${INGRESS_VIP}" "${WORKSPACE}/work/values/traefik-dev.yaml"
           grep -q "registry: ${REGISTRY}" "${WORKSPACE}/work/values/traefik-dev.yaml" \
             || { echo "GAGAL: registry image Traefik bukan ${REGISTRY}"; exit 1; }
-          for NSW in "${TRAEFIK_NAMESPACE}" "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
-            grep -q "      - ${NSW}" "${WORKSPACE}/work/values/traefik-dev.yaml" || { echo "GAGAL: watch namespace ${NSW} tidak ada di values"; exit 1; }
+          for NSW in "${NAMESPACE}" "${MONITORING_NAMESPACE}"; do
+            [ "$(grep -xc "      - ${NSW}" "${WORKSPACE}/work/values/traefik-dev.yaml")" -eq 1 ] || { echo "GAGAL: watch namespace ${NSW} harus muncul tepat sekali di values"; exit 1; }
           done
           '''
       }

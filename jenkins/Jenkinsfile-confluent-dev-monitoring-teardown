@@ -11,7 +11,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "MONITORING_TEARDOWN_CONFIRM mode: ${CONFIRM}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
+  withEnv(["MONITORING_TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -34,6 +34,9 @@ set +x
           chmod 600 "${ENVFILE}"
           NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
           [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
+          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+            echo "GAGAL: envfile memuat placeholder"; exit 1
+          fi
         '''
       }
 
@@ -41,22 +44,8 @@ set +x
         sh '''
 set +x
           set -eu
-          . "${ENVFILE}"
-          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
-          BIN="${PROJECT_DIR}/assets/tools/bin"
-          LIB="${PROJECT_DIR}/assets/tools/lib"
-          mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -s --max-time 300 -o "${BIN}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-            chmod 0755 "${BIN}/${F}"
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -s --max-time 300 -o "${LIB}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-          done
-          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
-          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
         '''
       }
 

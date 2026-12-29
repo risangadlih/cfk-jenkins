@@ -1,5 +1,6 @@
 // Jenkinsfile-confluent-dev-teardown
-// Pipeline teardown hanya Confluent layer: CR, secret, TLS, PVC, namespace.
+// Pipeline teardown hanya Confluent layer: CR, route Traefik, secret, TLS, PVC, namespace.
+// Bila namespace dipakai bersama Traefik, namespace dipertahankan untuk Traefik.
 // TIDAK menyentuh Traefik, Jenkins controller, PVC infra, atau data di node.
 // Urutan hapus mengikuti doc co-delete-deployment:
 //   1. Application resources (ClusterLink, ConfluentRolebinding, Connector,
@@ -21,7 +22,7 @@ node('cflt-agent') {
   echo "CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
   withCredentials([file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS')]) {
-  withEnv(["ENVFILE=${ENVFILE}", "TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
+  withEnv(["ENVFILE=${ENVFILE}", "TEARDOWN_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -42,6 +43,9 @@ set +x
           chmod 600 "${ENVFILE}"
           NSEC=$(grep -cE "^export (NEXUS_PASS|REGISTRY_PASS|REGISTRY_LEGACY_PASS|LDAP_SEARCH_PASSWORD|KAFKA_PASS|MDS_ADMIN_PASS|SR_CLIENT_PASS|CONNECT_CLIENT_PASS|KSQL_CLIENT_PASS|C3_CLIENT_PASS|JENKINS_ADMIN_PASS|TRAEFIK_DASHBOARD_PASS|GRAFANA_ADMIN_PASS)=" "${ENVFILE}" || true)
           [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13."; exit 1; }
+          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+            echo "GAGAL: envfile memuat placeholder"; exit 1
+          fi
           echo "Envfile dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -50,35 +54,8 @@ set +x
         sh '''
 set +x
           set -eu
-          . "${ENVFILE}"
-          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
-          BIN="${PROJECT_DIR}/assets/tools/bin"
-          LIB="${PROJECT_DIR}/assets/tools/lib"
-          mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -fsS --max-time 300 -o "${BIN}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-            chmod 0755 "${BIN}/${F}"
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -fsS --max-time 300 -o "${LIB}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-          done
-          # Manifest sha256 ada di repo; tolak binary Nexus yang berubah atau HTML 404.
-          for F in kubectl jq envsubst; do
-            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
-            [ -n "${WANT}" ] || continue
-            GOT=$(sha256sum "${BIN}/${F}" | awk '{print $1}')
-            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
-            [ -n "${WANT}" ] || continue
-            GOT=$(sha256sum "${LIB}/${F}" | awk '{print $1}')
-            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
-          done
-          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
-          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
         '''
       }
 
@@ -219,6 +196,27 @@ set +x
             '''
           }
 
+          stage('Hapus route Traefik Confluent (Section 2e)') {
+            sh '''
+set +x
+              set -euo pipefail
+              . "${ENVFILE}"
+              echo "[DELETE] Route dan Service Traefik milik Confluent..."
+              if kubectl get crd ingressroutetcps.traefik.io >/dev/null 2>&1; then
+                kubectl -n "${NAMESPACE}" delete ingressroutetcps.traefik.io \
+                  kafka-bootstrap-tcp kafka-0-tcp kafka-1-tcp kafka-2-tcp kafka-3-tcp --ignore-not-found
+              fi
+              if kubectl get crd ingressroutes.traefik.io >/dev/null 2>&1; then
+                kubectl -n "${NAMESPACE}" delete ingressroutes.traefik.io controlcenter-http --ignore-not-found
+              fi
+              if kubectl get crd serverstransports.traefik.io >/dev/null 2>&1; then
+                kubectl -n "${NAMESPACE}" delete serverstransports.traefik.io controlcenter-transport --ignore-not-found
+              fi
+              kubectl -n "${NAMESPACE}" delete service kafka-bootstrap --ignore-not-found
+              echo "Route Traefik Confluent dihapus"
+            '''
+          }
+
           stage('Wait namespace clean (Section 3)') {
             sh '''
 set +x
@@ -263,7 +261,7 @@ set +x
               . "${ENVFILE}"
               echo "[DELETE] Menghapus secret kredensial..."
               kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
-                  credential c3-ldap mds-token local-registry confluent-license \
+                  credential c3-ldap mds-token confluent-license \
                   credential-plain mds-client rest-credential rootca \
                   plain-sr plain-connect plain-ksql plain-c3 \
                   client-kafka client-sr client-connect client-ksql client-c3 \
@@ -272,7 +270,7 @@ set +x
               kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
                   kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls \
                   ksqldb-tls controlcenter-tls prometheus-tls alertmanager-tls \
-                  prometheus-client-tls alertmanager-client-tls traefik-tls
+                  prometheus-client-tls alertmanager-client-tls
               echo "Secret Confluent dihapus"
             '''
           }
@@ -316,34 +314,42 @@ set +x
 set +x
               set -euo pipefail
               . "${ENVFILE}"
-              echo "[DELETE] Menghapus namespace ${NAMESPACE}..."
-              kubectl delete ns "${NAMESPACE}" --wait=false
-              MAX_WAIT=600
-              WAITED=0
-              GONE=0
-              while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
-                set +e
-                OUT=$(kubectl get ns "${NAMESPACE}" -o name 2>&1)
-                RC=$?
-                set -e
-                if [ "${RC}" -ne 0 ]; then
-                  if printf '%s' "${OUT}" | grep -q "NotFound"; then
-                    echo "Namespace ${NAMESPACE} sudah hilang"
-                    GONE=1
-                    break
+              SHARED_TRAEFIK=0
+              if [ "${TRAEFIK_NAMESPACE:-}" = "${NAMESPACE}" ] && helm list -n "${TRAEFIK_NAMESPACE}" -q --all 2>/dev/null | grep -qx traefik; then
+                SHARED_TRAEFIK=1
+              fi
+              if [ "${SHARED_TRAEFIK}" -eq 1 ]; then
+                echo "[DELETE] Namespace ${NAMESPACE} dipertahankan: release Traefik masih terpasang."
+              else
+                echo "[DELETE] Menghapus namespace ${NAMESPACE}..."
+                kubectl delete ns "${NAMESPACE}" --wait=false
+                MAX_WAIT=600
+                WAITED=0
+                GONE=0
+                while [ "${WAITED}" -lt "${MAX_WAIT}" ]; do
+                  set +e
+                  OUT=$(kubectl get ns "${NAMESPACE}" -o name 2>&1)
+                  RC=$?
+                  set -e
+                  if [ "${RC}" -ne 0 ]; then
+                    if printf '%s' "${OUT}" | grep -q "NotFound"; then
+                      echo "Namespace ${NAMESPACE} sudah hilang"
+                      GONE=1
+                      break
+                    fi
+                    echo "GAGAL: kubectl gagal memeriksa namespace (rc=${RC}): ${OUT}"
+                    exit 1
                   fi
-                  echo "GAGAL: kubectl gagal memeriksa namespace (rc=${RC}): ${OUT}"
+                  echo "  namespace ${NAMESPACE} masih Terminating, tunggu 10s..."
+                  sleep 10
+                  WAITED=$((WAITED + 10))
+                done
+                if [ "${GONE}" -ne 1 ]; then
+                  echo "GAGAL: namespace ${NAMESPACE} masih ada setelah ${MAX_WAIT}s."
+                  kubectl get namespace "${NAMESPACE}" -o jsonpath='{.status.conditions}{"\\n"}' || true
+                  echo "Cek finalizer resource yang tersisa di namespace sebelum menunggu lebih lama."
                   exit 1
                 fi
-                echo "  namespace ${NAMESPACE} masih Terminating, tunggu 10s..."
-                sleep 10
-                WAITED=$((WAITED + 10))
-              done
-              if [ "${GONE}" -ne 1 ]; then
-                echo "GAGAL: namespace ${NAMESPACE} masih ada setelah ${MAX_WAIT}s."
-                kubectl get namespace "${NAMESPACE}" -o jsonpath='{.status.conditions}{"\\n"}' || true
-                echo "Cek finalizer resource yang tersisa di namespace sebelum menunggu lebih lama."
-                exit 1
               fi
               # Bila operator dipasang di namespace terpisah, bersihkan juga.
               if [ -n "${CFK_NAMESPACE}" ] && [ "${CFK_NAMESPACE}" != "${NAMESPACE}" ]; then
@@ -357,7 +363,11 @@ set +x
                   echo "  namespace ${CFK_NAMESPACE} sudah tidak ada"
                 fi
               fi
-              echo "Namespace Confluent dihapus"
+              if [ "${SHARED_TRAEFIK}" -eq 1 ]; then
+                echo "Namespace ${NAMESPACE} dipertahankan untuk Traefik"
+              else
+                echo "Namespace Confluent dihapus"
+              fi
             '''
           }
 
@@ -430,27 +440,45 @@ set +x
             OUT=$(kubectl get ns "${NS}" -o name 2>&1)
             RC=$?
             set -e
+            SHARED_TRAEFIK=0
+            if [ "${TRAEFIK_NAMESPACE:-}" = "${NS}" ] && helm list -n "${TRAEFIK_NAMESPACE}" -q --all 2>/dev/null | grep -qx traefik; then
+              SHARED_TRAEFIK=1
+            fi
             if [ "${RC}" -eq 0 ]; then
-              echo "Namespace ${NS} masih ada: YA"
-              echo "GAGAL: teardown belum bersih, namespace ${NS} masih ada."
-              exit 1
+              if [ "${SHARED_TRAEFIK}" -ne 1 ]; then
+                echo "Namespace ${NS} masih ada: YA"
+                echo "GAGAL: teardown belum bersih, namespace ${NS} masih ada."
+                exit 1
+              fi
+              echo "Namespace ${NS} masih ada: YA (dipertahankan untuk Traefik)"
+              LEFT_PVC=$(kubectl -n "${NS}" get pvc --no-headers 2>/dev/null | wc -l)
+              if [ "${LEFT_PVC}" -ne 0 ]; then
+                echo "GAGAL: ${LEFT_PVC} PVC masih ada di ${NS}."
+                kubectl -n "${NS}" get pvc || true
+                exit 1
+              fi
+            else
+              if ! printf '%s' "${OUT}" | grep -q "NotFound"; then
+                echo "GAGAL: kubectl gagal memverifikasi namespace: ${OUT}"
+                exit 1
+              fi
+              echo "Namespace ${NS} masih ada: TIDAK"
             fi
-            if ! printf '%s' "${OUT}" | grep -q "NotFound"; then
-              echo "GAGAL: kubectl gagal memverifikasi namespace: ${OUT}"
-              exit 1
-            fi
-            echo "Namespace ${NS} masih ada: TIDAK"
             RELEASED=$(kubectl get pv -o jsonpath='{range .items[?(@.status.phase=="Released")]}{.metadata.name}{" "}{.spec.claimRef.namespace}{"\\n"}{end}' | awk -v ns="${NS}" '$2==ns' | wc -l)
             if [ "${RELEASED}" -ne 0 ]; then
               echo "GAGAL: ${RELEASED} PV milik ${NS} masih Released."
               kubectl get pv | grep Released || true
               exit 1
             fi
-            if helm list -n "${CFK_NAMESPACE}" -q 2>/dev/null | grep -qx cfk-operator; then
+            if helm list -n "${CFK_NAMESPACE}" -q --all 2>/dev/null | grep -qx cfk-operator; then
               echo "GAGAL: release cfk-operator masih terpasang di ${CFK_NAMESPACE}."
               exit 1
             fi
-            echo "VERIFIKASI BERSIH: namespace, PVC, dan PV tidak tersisa."
+            if [ "${SHARED_TRAEFIK}" -eq 1 ]; then
+              echo "VERIFIKASI BERSIH: resource Confluent, PVC, dan PV tidak tersisa; namespace dipertahankan untuk Traefik."
+            else
+              echo "VERIFIKASI BERSIH: namespace, PVC, dan PV tidak tersisa."
+            fi
           else
             echo "MODE DRY-RUN: gate kebersihan dilewati."
           fi

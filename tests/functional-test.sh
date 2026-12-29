@@ -8,7 +8,7 @@
 # → {"auth_token": "<jwt>"}. BUKAN POST/grant_type; field access_token kosong.
 
 set -u
-NS="${NAMESPACE:-confluent-dev}"
+NS="${NAMESPACE:-epslog}"
 MDS="${MDS_URL:-https://kafka.${NS}.svc.cluster.local:8090}"
 SR="${SR_URL:-https://schemaregistry.${NS}.svc.cluster.local:8081}"
 CT="${CONNECT_URL:-https://connect.${NS}.svc.cluster.local:8083}"

@@ -73,7 +73,6 @@ providers:
     enabled: true
     allowCrossNamespace: true
     namespaces:
-      - ${TRAEFIK_NAMESPACE}
       - ${NAMESPACE}
       - ${MONITORING_NAMESPACE}
   kubernetesIngress:

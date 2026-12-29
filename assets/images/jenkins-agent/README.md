@@ -1,44 +1,22 @@
-# Image agent Jenkins cflt-tools
+# Image agent Jenkins
 
-Image ini dipakai pod agent Jenkins untuk pipeline environment dev.
+Pipeline dev memakai image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21`
+yang dimirror ke Nexus `lb-svr.playground.id:8082` sebelum pod template `cflt-agent`
+dipakai. Image tidak dibangun ulang.
 
-Isi tambahan:
+Tool statis, Helm v3.18.4, chart, dan plugin connector disiapkan job bootstrap
+`dev-seed` ke PVC `confluent-project`:
 
-- kubectl
-- helm 3.x
-- jq
-- envsubst
-- unzip
+- `assets/tools/bin`: kubectl, jq (static 1.7.1), envsubst (GNU gettext 0.23.1)
+- `assets/tools/helm3/helm`: Helm v3.18.4
+- `assets/charts`: traefik, confluent-for-kubernetes, prometheus, grafana
+- `assets/plugins`: 7 zip connector dan SHA256SUMS-connectors.txt
 
-Base image sudah membawa git, curl, tar, dan openssl.
-
-## Build offline
-
-Siapkan build context di `work/agent-build/`:
+Verifikasi tool lewat job pipeline atau:
 
 ```bash
-mkdir -p work/agent-build
-cp /usr/bin/kubectl work/agent-build/kubectl
-cp /usr/bin/jq work/agent-build/jq
-cp /usr/bin/envsubst work/agent-build/envsubst
-cp /usr/bin/unzip work/agent-build/unzip
-cp assets/tools/helm3/helm work/agent-build/helm
-work/agent-build/helm version --short
-chmod 0755 work/agent-build/kubectl work/agent-build/helm work/agent-build/jq work/agent-build/envsubst work/agent-build/unzip
+PROJECT_DIR=/opt/confluent-permata REPO_DIR=$PWD bash scripts/verify-pvc-tools.sh
+# ekspektasi: TOOLS-OK
 ```
 
-Build dan push:
-
-```bash
-sudo podman build -t lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools -f assets/images/jenkins-agent/Dockerfile work/agent-build
-sudo podman login --tls-verify=false -u admin -p "${REGISTRY_PASS}" lb-svr.playground.id:8082
-sudo podman push --tls-verify=false lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools
-```
-
-Verifikasi:
-
-```bash
-sudo podman run --rm --entrypoint kubectl lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools version --client
-sudo podman run --rm --entrypoint helm lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools version --short
-sudo podman run --rm --entrypoint jq lb-svr.playground.id:8082/jenkins/inbound-agent:cflt-tools --version
-```
+Image agent dibuktikan oleh stage `Tools` job Traefik dengan baris `image: "lb-svr.playground.id:8082/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21"`.

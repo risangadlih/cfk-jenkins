@@ -95,7 +95,7 @@ H3="${PROJECT_DIR}/assets/tools/helm3/helm"
 HELM_BIN="helm"
 if [ -x "${H3}" ]; then HELM_BIN="${H3}"; fi
 
-for T in kubectl jq curl openssl envsubst unzip tar; do
+for T in kubectl jq curl openssl envsubst tar; do
   if command -v "${T}" >/dev/null 2>&1; then emit_pipe "S0-${T}" CRITICAL PASS "tool ${T} tersedia"; else emit_pipe "S0-${T}" CRITICAL FAIL "tool ${T} tidak ada di agent"; fi
 done
 
@@ -110,7 +110,9 @@ MISSING_VARS=""
 for V in NAMESPACE CFK_NAMESPACE TRAEFIK_NAMESPACE DOMAIN INGRESS_VIP \
          REGISTRY REGISTRY_HOST REGISTRY_PORT REGISTRY_USER REGISTRY_PASS \
          NEXUS_URL NEXUS_USER NEXUS_PASS STORAGE_CLASS LDAP_HOST LDAP_PORT \
-         KAFKA_NODE_0 KAFKA_NODE_1 KAFKA_NODE_2 CONNECT_NODE C3_NODE; do
+         KAFKA_NODE_0 KAFKA_NODE_1 KAFKA_NODE_2 KAFKA_NODE_3 \
+         KRAFT_NODE_0 KRAFT_NODE_1 KRAFT_NODE_2 CONNECT_NODE_0 CONNECT_NODE_1 \
+         SR_NODE_0 SR_NODE_1 KSQL_NODE_0 KSQL_NODE_1 C3_NODE; do
   eval "VAL=\${${V}:-}"
   [ -n "${VAL}" ] || MISSING_VARS="${MISSING_VARS} ${V}"
 done
@@ -173,7 +175,7 @@ else
 fi
 
 NODE_COUNT=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
-if [ "${NODE_COUNT}" -ge 6 ]; then emit S1-nodes CRITICAL PASS "node Ready: ${NODE_COUNT}"; else emit S1-nodes CRITICAL FAIL "node: ${NODE_COUNT}, minimum 6 untuk 3 broker + 3 controller tersebar"; fi
+if [ "${NODE_COUNT}" -ge 5 ]; then emit S1-nodes CRITICAL PASS "node Ready: ${NODE_COUNT}"; else emit S1-nodes CRITICAL FAIL "node: ${NODE_COUNT}, minimum 5 untuk 1 control plane + 4 worker"; fi
 
 # ---------- Stage 2: namespace dan RBAC ----------
 PHASE=$(kubectl get namespace "${NAMESPACE}" -o jsonpath='{.status.phase}' 2>/dev/null)
@@ -222,14 +224,14 @@ else
   esac
 fi
 
-REQ_GIB=3614
+REQ_GIB=890
 AVAIL_GIB=0
 while IFS= read -r Q; do
   [ -n "${Q}" ] || continue
   AVAIL_GIB=$(( AVAIL_GIB + $(to_gib "${Q}") ))
 done < <(kubectl get nodes -o jsonpath='{range .items[*]}{.status.allocatable.ephemeral-storage}{"\n"}{end}' 2>/dev/null)
 if [ "${AVAIL_GIB}" -ge "${REQ_GIB}" ] 2>/dev/null; then
-  emit S3-disk CRITICAL PASS "ephemeral-storage total ${AVAIL_GIB}GiB, kebutuhan minimum ${REQ_GIB}GiB (3x1TiB broker + 3x64GiB controller + 100GiB ksqlDB + 200GiB C3 + 50GiB Connect)"
+  emit S3-disk CRITICAL PASS "ephemeral-storage total ${AVAIL_GIB}GiB, kebutuhan minimum ${REQ_GIB}GiB (4x150GiB broker + 3x20GiB controller + 100GiB ksqlDB + 100GiB C3 + 20GiB Connect + 10GiB monitoring)"
 else
   emit S3-disk CRITICAL FAIL "ephemeral-storage total ${AVAIL_GIB:-?}GiB, kebutuhan minimum ${REQ_GIB}GiB"
 fi
@@ -274,11 +276,11 @@ case "${VIP_CODE}" in
   *) emit S4-vip CRITICAL PASS "VIP ${INGRESS_VIP}:443 menjawab HTTP ${VIP_CODE}" ;;
 esac
 
-TRAEFIK_SVC=$(kubectl -n "${TRAEFIK_NAMESPACE}" get svc -o json 2>/dev/null | jq -r '[.items[].metadata.name] | join(",")')
-if [ -n "${TRAEFIK_SVC}" ]; then
-  emit S4-lb CRITICAL PASS "load balancer di ${TRAEFIK_NAMESPACE}: ${TRAEFIK_SVC}"
+TRAEFIK_IPS=$(kubectl -n "${TRAEFIK_NAMESPACE}" get svc traefik -o json 2>/dev/null | jq -r '[.spec.externalIPs[]?] | join(",")' 2>/dev/null || true)
+if printf ',%s,' "${TRAEFIK_IPS}" | grep -q ",${INGRESS_VIP},"; then
+  emit S4-lb CRITICAL PASS "Service traefik di ${TRAEFIK_NAMESPACE} memakai externalIP ${INGRESS_VIP}"
 else
-  emit S4-lb CRITICAL FAIL "tidak ada Service load balancer di ${TRAEFIK_NAMESPACE}"
+  emit S4-lb CRITICAL FAIL "Service traefik dengan externalIP ${INGRESS_VIP} tidak ada di ${TRAEFIK_NAMESPACE}"
 fi
 
 if kubectl get crd ingressroutetcps.traefik.io >/dev/null 2>&1; then
@@ -356,22 +358,22 @@ while IFS= read -r Q; do
   [ -n "${Q}" ] || continue
   MEM_ALLOC=$(( MEM_ALLOC + $(to_gib "${Q}") ))
 done < <(kubectl get nodes -o jsonpath='{range .items[*]}{.status.allocatable.memory}{"\n"}{end}' 2>/dev/null)
-if [ "${CPU_ALLOC:-0}" -ge 45 ] && [ "${MEM_ALLOC:-0}" -ge 148 ] 2>/dev/null; then
-  emit S6-total CRITICAL PASS "allocatable ${CPU_ALLOC} CPU dan ${MEM_ALLOC}GiB; kebutuhan minimum doc 45 CPU dan 148GiB"
+if [ "${CPU_ALLOC:-0}" -ge 18 ] && [ "${MEM_ALLOC:-0}" -ge 86 ] 2>/dev/null; then
+  emit S6-total CRITICAL PASS "allocatable ${CPU_ALLOC} CPU dan ${MEM_ALLOC}GiB; kebutuhan request CR 18 CPU dan 86GiB"
 else
-  emit S6-total CRITICAL FAIL "allocatable ${CPU_ALLOC:-?} CPU dan ${MEM_ALLOC:-?}GiB; kebutuhan minimum doc 45 CPU dan 148GiB"
+  emit S6-total CRITICAL FAIL "allocatable ${CPU_ALLOC:-?} CPU dan ${MEM_ALLOC:-?}GiB; kebutuhan request CR 18 CPU dan 86GiB"
 fi
 
 BROKER_BAD=""
-for N in "${KAFKA_NODE_0}" "${KAFKA_NODE_1}" "${KAFKA_NODE_2}"; do
+for N in "${KAFKA_NODE_0}" "${KAFKA_NODE_1}" "${KAFKA_NODE_2}" "${KAFKA_NODE_3}"; do
   DISK=$(kubectl get node "${N}" -o jsonpath='{.status.allocatable.ephemeral-storage}' 2>/dev/null)
   DISK_GIB=$(to_gib "${DISK}")
-  if [ -z "${DISK_GIB}" ] || [ "${DISK_GIB}" -lt 1024 ] 2>/dev/null; then BROKER_BAD="${BROKER_BAD} ${N}:${DISK_GIB:-0}GiB"; fi
+  if [ -z "${DISK_GIB}" ] || [ "${DISK_GIB}" -lt 150 ] 2>/dev/null; then BROKER_BAD="${BROKER_BAD} ${N}:${DISK_GIB:-0}GiB"; fi
 done
 if [ -z "${BROKER_BAD}" ]; then
-  emit S6-broker-disk CRITICAL PASS "tiap node broker punya minimal 1TiB ephemeral-storage"
+  emit S6-broker-disk CRITICAL PASS "tiap node broker punya minimal 150GiB ephemeral-storage"
 else
-  emit S6-broker-disk CRITICAL FAIL "node broker kurang dari 1TiB:${BROKER_BAD}"
+  emit S6-broker-disk CRITICAL FAIL "node broker kurang dari 150GiB:${BROKER_BAD}"
 fi
 
 if grep -q 'podAntiAffinity' "${KAFKA_TPL}" 2>/dev/null; then
@@ -382,10 +384,10 @@ fi
 
 KR_REPL=$(grep -m1 -A1 '^spec:' "${KAFKA_TPL}" 2>/dev/null >/dev/null; awk '/^kind: KRaftController/{f=1} f&&/^  replicas:/{print $2; exit}' "${KAFKA_TPL}" 2>/dev/null)
 KAFKA_REPL=$(awk '/^kind: Kafka$/{f=1} f&&/^  replicas:/{print $2; exit}' "${KAFKA_TPL}" 2>/dev/null)
-if [ "${KR_REPL:-0}" -ge 3 ] && [ "${KAFKA_REPL:-0}" -ge 3 ]; then
+if [ "${KR_REPL:-0}" -ge 3 ] && [ "${KAFKA_REPL:-0}" -ge 4 ]; then
   emit S6-replicas CRITICAL PASS "replika Kafka=${KAFKA_REPL} dan KRaftController=${KR_REPL}"
 else
-  emit S6-replicas CRITICAL FAIL "replika Kafka=${KAFKA_REPL:-?} dan KRaftController=${KR_REPL:-?}; minimum 3"
+  emit S6-replicas CRITICAL FAIL "replika Kafka=${KAFKA_REPL:-?} dan KRaftController=${KR_REPL:-?}; minimum Kafka 4 dan KRaft 3"
 fi
 
 # ---------- Stage 7: kunci konfigurasi dan log ----------

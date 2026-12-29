@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# sync-pipeline-repo.sh - Salin definisi pipeline ke bare Git repo di PVC.
-# Job Jenkins memakai "Pipeline script from SCM" dengan URL file:// repo ini.
+# sync-pipeline-repo.sh - Salin definisi pipeline ke bare Git repo lokal di PVC.
+# Dipakai hanya untuk repo pipeline lokal/lab; job GitLab memakai checkout HTTPS dari GitLab.
 # Repo hanya memuat Jenkinsfile, bukan aset atau sertifikat.
 set -euo pipefail
 
@@ -24,9 +24,11 @@ git config --global --add safe.directory "${BARE}" 2>/dev/null || true
 
 for F in jenkins/Jenkinsfile-traefik-dev-deploy \
          jenkins/Jenkinsfile-traefik-dev-teardown \
+         jenkins/Jenkinsfile-dev-seed \
          jenkins/Jenkinsfile-confluent-dev-deploy \
          jenkins/Jenkinsfile-confluent-dev-teardown \
          jenkins/Jenkinsfile-confluent-dev-functional-testing \
+         jenkins/Jenkinsfile-confluent-dev-rbac \
          jenkins/Jenkinsfile-confluent-pre-deployment-checklist \
          jenkins/Jenkinsfile-confluent-dev-monitoring-deploy \
          jenkins/Jenkinsfile-confluent-dev-monitoring-teardown; do

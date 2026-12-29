@@ -15,7 +15,7 @@ spec:
   build:
     type: onDemand
     onDemand:
-      storageLimit: 4G
+      storageLimit: 20G
       plugins:
         locationType: url
         url:
@@ -75,7 +75,15 @@ spec:
                 - key: kubernetes.io/hostname
                   operator: In
                   values:
-                    - ${CONNECT_NODE}
+                    - ${CONNECT_NODE_0}
+                    - ${CONNECT_NODE_1}
+    resources:
+      requests:
+        cpu: "1"
+        memory: 8Gi
+      limits:
+        cpu: "2"
+        memory: 8Gi
   dependencies:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
@@ -132,8 +140,15 @@ spec:
                 - key: kubernetes.io/hostname
                   operator: In
                   values:
-                    - ${CONNECT_NODE}
-                    - ${C3_NODE}
+                    - ${SR_NODE_0}
+                    - ${SR_NODE_1}
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
   dependencies:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
@@ -168,7 +183,7 @@ spec:
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
       - local-registry
-  dataVolumeCapacity: 10Gi
+  dataVolumeCapacity: 50Gi
   storageClass:
     name: ${STORAGE_CLASS}
   tls:
@@ -193,8 +208,15 @@ spec:
                 - key: kubernetes.io/hostname
                   operator: In
                   values:
-                    - ${CONNECT_NODE}
-                    - ${C3_NODE}
+                    - ${KSQL_NODE_0}
+                    - ${KSQL_NODE_1}
+    resources:
+      requests:
+        cpu: "1"
+        memory: 8Gi
+      limits:
+        cpu: "4"
+        memory: 8Gi
   dependencies:
     kafka:
       bootstrapEndpoint: kafka.${NAMESPACE}.svc.cluster.local:9071
@@ -231,7 +253,7 @@ spec:
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
       - local-registry
-  dataVolumeCapacity: 10Gi
+  dataVolumeCapacity: 100Gi
   storageClass:
     name: ${STORAGE_CLASS}
   tls:
@@ -271,6 +293,13 @@ spec:
                   operator: In
                   values:
                     - ${C3_NODE}
+    resources:
+      requests:
+        cpu: "2"
+        memory: 12Gi
+      limits:
+        cpu: "4"
+        memory: 12Gi
   authentication:
     type: ldap
     ldap:

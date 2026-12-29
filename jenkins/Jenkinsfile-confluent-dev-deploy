@@ -4,8 +4,8 @@
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
 //   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
-//     13 kunci rahasia di Jenkins Secret text credential dev-secrets-env.
-//     Pipeline merakit keduanya ke ${WORKSPACE}/.env.permata lalu menghapusnya.
+//     13 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
+//     Pipeline merakit keduanya ke ${WORKSPACE}/.env.dev lalu menghapusnya.
 //   - Traefik dev dipasang job traefik-dev-deploy sebelum job ini
 //   - Ruang lingkup: operator CFK, Kafka/KRaft, plugin Connect, komponen, dan routing.
 
@@ -25,7 +25,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
-  // 12 kunci rahasia di Jenkins Secret file credential permata-secrets-env.
+  // 13 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([
     file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),
@@ -33,7 +33,7 @@ node('cflt-agent') {
     file(credentialsId: (env.PKI_PRIVKEY_ID ?: 'dev-pki-privkey'), variable: 'CERT_PRIVKEY'),
     file(credentialsId: (env.PKI_CACERTS_ID ?: 'dev-pki-cacerts'), variable: 'CERT_CACERTS')
   ]) {
-  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "LD_LIBRARY_PATH=${PROJECT_DIR}/assets/tools/lib", "REPO_DIR=${REPO_DIR}"]) {
+  withEnv(["DEPLOY_CONFIRM=${CONFIRM}", "PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "PATH=${PROJECT_DIR}/assets/tools/bin:${PROJECT_DIR}/assets/tools/helm3:${env.PATH}", "REPO_DIR=${REPO_DIR}"]) {
   try {
       stage('Checkout') {
         deleteDir()
@@ -58,6 +58,9 @@ set +x
           [ "${NSEC}" -eq 13 ] || { echo "GAGAL: credential dev-secrets-env berisi ${NSEC} baris rahasia, harus 13. Unggah berkas dev-secrets.env berisi 13 baris export."; exit 1; }
           # Sisa .env.permata lama di PVC memuat rahasia: hapus.
           rm -f "${PROJECT_DIR}/.env.permata"
+          if grep -qE "=['\"]?<[A-Za-z0-9_-]+>['\"]?$" "${ENVFILE}"; then
+            echo "GAGAL: envfile memuat placeholder"; exit 1
+          fi
           echo "Envfile build dirakit: $(grep -c '^export ' "${ENVFILE}") variabel"
         '''
       }
@@ -66,35 +69,8 @@ set +x
         sh '''
 set +x
           set -eu
-          . "${ENVFILE}"
-          # Jalur B: image agent standar; tool statis distage ke PVC dari Nexus.
-          BIN="${PROJECT_DIR}/assets/tools/bin"
-          LIB="${PROJECT_DIR}/assets/tools/lib"
-          mkdir -p "${BIN}" "${LIB}"
-          for F in kubectl jq envsubst unzip; do
-            test -s "${BIN}/${F}" || curl -fsS --max-time 300 -o "${BIN}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-            chmod 0755 "${BIN}/${F}"
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            test -s "${LIB}/${F}" || curl -fsS --max-time 300 -o "${LIB}/${F}" \
-              "${NEXUS_URL}/repository/raw-hosted/tools/${F}"
-          done
-          # Manifest sha256 ada di repo; tolak binary Nexus yang berubah atau HTML 404.
-          for F in kubectl jq envsubst; do
-            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
-            [ -n "${WANT}" ] || continue
-            GOT=$(sha256sum "${BIN}/${F}" | awk '{print $1}')
-            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
-          done
-          for F in libjq.so.1 libonig.so.5; do
-            WANT=$(awk -v f="${F}" '$2==f{print $1}' "${REPO_DIR}/assets/tools.sha256")
-            [ -n "${WANT}" ] || continue
-            GOT=$(sha256sum "${LIB}/${F}" | awk '{print $1}')
-            [ "${GOT}" = "${WANT}" ] || { echo "GAGAL: checksum ${F} tidak cocok"; exit 1; }
-          done
-          "${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion
-          echo "TOOLS-OK: kubectl, jq, envsubst siap di ${BIN}"
+          # Image agent resmi; semua tool dibaca dari PVC confluent-project.
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
         '''
       }
 
@@ -172,7 +148,9 @@ set +x
 
           # 2. Cek variabel wajib tidak kosong
           for V in NAMESPACE CFK_NAMESPACE TRAEFIK_NAMESPACE DOMAIN INGRESS_VIP CLUSTER_NODES REGISTRY REGISTRY_HOST REGISTRY_PORT STORAGE_CLASS \
-                   KAFKA_NODE_0 KAFKA_NODE_1 KAFKA_NODE_2 CONNECT_NODE C3_NODE; do
+                   KAFKA_NODE_0 KAFKA_NODE_1 KAFKA_NODE_2 KAFKA_NODE_3 \
+                   KRAFT_NODE_0 KRAFT_NODE_1 KRAFT_NODE_2 CONNECT_NODE_0 CONNECT_NODE_1 \
+                   SR_NODE_0 SR_NODE_1 KSQL_NODE_0 KSQL_NODE_1 C3_NODE; do
             case $V in
 
               NAMESPACE) VAL="${NAMESPACE}" ;;
@@ -201,7 +179,25 @@ set +x
 
               KAFKA_NODE_2) VAL="${KAFKA_NODE_2}" ;;
 
-              CONNECT_NODE) VAL="${CONNECT_NODE}" ;;
+              KAFKA_NODE_3) VAL="${KAFKA_NODE_3}" ;;
+
+              KRAFT_NODE_0) VAL="${KRAFT_NODE_0}" ;;
+
+              KRAFT_NODE_1) VAL="${KRAFT_NODE_1}" ;;
+
+              KRAFT_NODE_2) VAL="${KRAFT_NODE_2}" ;;
+
+              CONNECT_NODE_0) VAL="${CONNECT_NODE_0}" ;;
+
+              CONNECT_NODE_1) VAL="${CONNECT_NODE_1}" ;;
+
+              SR_NODE_0) VAL="${SR_NODE_0}" ;;
+
+              SR_NODE_1) VAL="${SR_NODE_1}" ;;
+
+              KSQL_NODE_0) VAL="${KSQL_NODE_0}" ;;
+
+              KSQL_NODE_1) VAL="${KSQL_NODE_1}" ;;
 
               C3_NODE) VAL="${C3_NODE}" ;;
 
@@ -210,6 +206,9 @@ set +x
               echo "GAGAL PRERFLT: variabel ${V} kosong atau tidak terdefinisi"; exit 1
             fi
           done
+
+          [ "${NAMESPACE}" = "epslog" ] || { echo "GAGAL PRERFLT: NAMESPACE harus epslog, dapat ${NAMESPACE}"; exit 1; }
+          [ "${TRAEFIK_NAMESPACE}" = "${NAMESPACE}" ] || { echo "GAGAL PRERFLT: TRAEFIK_NAMESPACE harus sama dengan NAMESPACE (${NAMESPACE})"; exit 1; }
 
           # 3. Cek tool yang dibutuhkan
           for T in kubectl helm curl openssl envsubst; do
@@ -230,7 +229,7 @@ set +x
             echo "GAGAL PRERFLT: LDAP ${LDAP_HOST}:${LDAP_PORT} tidak reachable"; exit 1
           fi
 
-          # 8. Traefik dev harus sudah terpasang (traefik-dev-deploy APPLY).
+          # 8. Traefik bersama harus sudah terpasang di namespace yang sama (traefik-dev-deploy APPLY).
           if ! kubectl -n "${TRAEFIK_NAMESPACE}" get deployment traefik >/dev/null 2>&1; then
             echo "GAGAL PRERFLT: deployment traefik tidak ada di ${TRAEFIK_NAMESPACE}; jalankan traefik-dev-deploy APPLY lebih dulu"
             exit 1

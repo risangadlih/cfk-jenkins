@@ -17,8 +17,8 @@ docker.io/confluentinc/confluent-operator:0.1718.99
 docker.io/confluentinc/confluent-init-container:3.3.1
 docker.io/confluentinc/confluent-observer-container:3.3.1
 
-# Jenkins agent dev: image khusus dev, belum ada di Nexus permata
-docker.io/jenkins/inbound-agent:3385.vf1123fb_515da_-1
+# Jenkins agent dev: image resmi jenkins/inbound-agent, dimirror ke Nexus sebelum pod template dipakai
+docker.io/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21
 
 # Ingress
 docker.io/library/traefik:v3.7.13

@@ -1,4 +1,4 @@
-# Backup files - use central backup at /home/cflt_adm/backups/confluent-permata/
+# Backup runbook disimpan di backup-runbook/ sesuai RULES.md 7.2
 backup-*/
 backup-*.md
 *.bak
@@ -61,5 +61,3 @@ work/dev-secrets.env
 
 # Worktree dev berada di dalam direktori project
 /dev/
-# Build context image agent bersifat lokal
-assets/images/jenkins-agent/agent-build/

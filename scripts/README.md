@@ -2,16 +2,24 @@
 
 | Script | Jalur | Dipakai oleh |
 |---|---|---|
-| `apply-rolebindings.sh` | `scripts/` | Pipeline deploy, stage Komponen dan RBAC gate |
-| `bootstrap-jenkins.sh` | `scripts/` | Runbook bootstrap Jenkins |
+| `apply-ftest-rolebindings.sh` | `scripts/` | Job functional testing, rolebinding ftest |
+| `apply-rolebindings.sh` | `scripts/` | Job `confluent-dev-rbac`, mode APPLY |
+| `check-runbook-structure.py` | `scripts/` | Validasi struktur runbook |
 | `create-csr.sh` | `scripts/` | Runbook 0.1, buat CSR PKI |
-| `create-secrets.sh` | `scripts/` | Pipeline deploy dan runbook 0.1 |
-| `generate-crs.sh` | `scripts/` | Pipeline deploy dan runbook |
-| `jenkins-build.sh` | `scripts/` | Runbook dan flow, trigger job dari host |
-| `setup-jenkins-jobs.sh` | `scripts/` | Runbook, buat 5 job Jenkins |
-| `sync-pipeline-repo.sh` | `scripts/` | Pipeline deploy, sinkron Jenkinsfile ke bare repo |
-| `verify-registry-images.sh` | `scripts/` | Pipeline deploy dan infra, cek 24 image |
-| `mirror-images-nexus.sh` | `scripts/manual/` | Manual, salin image ke Nexus |
-| `rotate-jenkins-admin.sh` | `scripts/manual/` | Manual, rotasi password admin Jenkins |
+| `create-secrets.sh` | `scripts/` | Pipeline deploy dan runbook 0.1; principal dari `RBAC_PRINCIPAL` |
+| `delete-functional-artifacts.sh` | `scripts/` | Job functional testing, mode DELETE |
+| `delete-rolebindings-ftest.sh` | `scripts/` | Cleanup rolebinding ftest |
+| `delete-rolebindings-managed.sh` | `scripts/` | Job `confluent-dev-rbac`, mode DELETE |
+| `deploy-monitoring.sh` | `scripts/` | Job monitoring deploy, mode APPLY |
+| `dev-lock.sh` | `scripts/` | Kunci lintas job pipeline |
+| `generate-crds.sh` | `scripts/` | Pipeline deploy dan runbook, render CR |
+| `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
+| `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `dev-seed`; unduh, verifikasi, unggah Nexus, seed PVC |
+| `sync-pipeline-repo.sh` | `scripts/` | Sinkron Jenkinsfile ke repo pipeline lokal |
+| `verify-pki.sh` | `scripts/` | Runbook 0.1, verifikasi PKI |
+| `verify-pvc-tools.sh` | `scripts/` | Semua job pipeline, cek tool dan Helm di PVC |
+| `verify-registry-images.sh` | `scripts/` | Pipeline deploy dan infra, cek image di Nexus |
 
-Script di `scripts/manual/` tidak dipanggil pipeline. Jalankan hanya saat migrasi atau rotasi.
+Script di `scripts/` dipanggil pipeline atau runbook. Job bootstrap `dev-seed` memakai
+`seed-nexus-pvc.sh` dengan credential Jenkins `nexus-uploader` lewat netrc, tanpa
+password di argumen perintah.

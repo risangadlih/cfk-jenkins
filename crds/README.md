@@ -15,7 +15,7 @@ File `.yaml.template` adalah sumber. File `.yaml` adalah hasil render `scripts/g
 
 Kafka/KRaft dan komponen dipisah karena gate Ready harus lulus sebelum tahap berikutnya. KafkaRestClass menunjuk REST MDS di broker (port 8090).
 
-Rolebinding dasar diterapkan job `confluent-dev-rbac`. Sepuluh binding `-ftest-` diterapkan dan dihapus job `confluent-dev-functional-testing` mode `RUN`/`DELETE`.
+Rolebinding dasar diterapkan job `confluent-dev-rbac`. Sepuluh binding `-ftest-` diterapkan dan dihapus job `confluent-dev-functional-testing` mode `RUN`/`DELETE`. Semua principal di kedua template memakai `${RBAC_PRINCIPAL}`; dev mengisi `cflt_adm`.
 
 Schema Registry, Connect, dan ksqlDB memakai mTLS inbound (`authentication.type: mtls`, `sslClientAuthentication: required`). Akses hanya lewat Service internal dengan sertifikat client, tanpa route Traefik. Control Center tetap punya route HTTP.
 

@@ -10,7 +10,7 @@ spec:
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
       - local-registry
-  dataVolumeCapacity: 10Gi
+  dataVolumeCapacity: 20Gi
   storageClass:
     name: ${STORAGE_CLASS}
   authorization:
@@ -24,6 +24,13 @@ spec:
       runAsUser: 1001
     podSecurityContext:
       fsGroup: 1001
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -41,9 +48,9 @@ spec:
                 - key: kubernetes.io/hostname
                   operator: In
                   values:
-                    - ${KAFKA_NODE_0}
-                    - ${KAFKA_NODE_1}
-                    - ${KAFKA_NODE_2}
+                    - ${KRAFT_NODE_0}
+                    - ${KRAFT_NODE_1}
+                    - ${KRAFT_NODE_2}
   tls:
     secretRef: kraftcontroller-tls
   listeners:
@@ -73,13 +80,13 @@ metadata:
   name: kafka
   namespace: ${NAMESPACE}
 spec:
-  replicas: 3
+  replicas: 4
   image:
     application: ${REGISTRY}/confluentinc/cp-server:8.3.2
     init: ${REGISTRY}/confluentinc/confluent-init-container:3.3.1
     pullSecretRef:
       - local-registry
-  dataVolumeCapacity: 20Gi
+  dataVolumeCapacity: 150Gi
   storageClass:
     name: ${STORAGE_CLASS}
   podTemplate:
@@ -88,6 +95,13 @@ spec:
       runAsUser: 1001
     podSecurityContext:
       fsGroup: 1001
+    resources:
+      requests:
+        cpu: "2"
+        memory: 8Gi
+      limits:
+        cpu: "4"
+        memory: 8Gi
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -108,6 +122,7 @@ spec:
                     - ${KAFKA_NODE_0}
                     - ${KAFKA_NODE_1}
                     - ${KAFKA_NODE_2}
+                    - ${KAFKA_NODE_3}
   tls:
     secretRef: kafka-tls
   authorization:

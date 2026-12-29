@@ -5,7 +5,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-sr
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
@@ -19,7 +19,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-connect
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     connectClusterId: ${NAMESPACE}.connect
@@ -33,7 +33,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-ksql
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     ksqlClusterId: ${NAMESPACE}.ksqldb_
@@ -47,7 +47,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-sr
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
@@ -62,7 +62,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-connect
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     connectClusterId: ${NAMESPACE}.connect
@@ -77,7 +77,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-ksql
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     ksqlClusterId: ${NAMESPACE}.ksqldb_
@@ -92,7 +92,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-c3
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
@@ -106,7 +106,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-c3
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -123,7 +123,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-c3
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -143,7 +143,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-c3
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -163,7 +163,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-c3
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -186,7 +186,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: cflt_adm
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -202,7 +202,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: cflt_adm
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -218,7 +218,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: cflt_adm
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -234,7 +234,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: cflt_adm
+    name: ${RBAC_PRINCIPAL}
     type: user
   kafkaRestClassRef:
     name: default
@@ -250,7 +250,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-sr
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     schemaRegistryClusterId: id_schemaregistry_${NAMESPACE}
@@ -269,7 +269,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-connect
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     connectClusterId: ${NAMESPACE}.connect
@@ -288,7 +288,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-connect
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
@@ -306,7 +306,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-connect
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
@@ -324,7 +324,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-ksql
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}
@@ -342,7 +342,7 @@ metadata:
   namespace: ${NAMESPACE}
 spec:
   principal:
-    name: svc-cflt-ksql
+    name: ${RBAC_PRINCIPAL}
     type: user
   clustersScopeByIds:
     kafkaClusterId: ${KAFKA_CLUSTER_ID}

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# dev-lock.sh - Kunci lintas job untuk state RBAC confluent-dev.
+# dev-lock.sh - Kunci lintas job untuk state RBAC epslog.
 # Job RBAC dan functional testing tidak boleh mengubah rolebinding bersamaan.
 # Kunci = ConfigMap di namespace target; TTL mencegah kunci yatim memblokir.
-# Pakai: NAMESPACE=confluent-dev BUILD_TAG=... dev-lock.sh acquire|release|status
+# Pakai: NAMESPACE=epslog BUILD_TAG=... dev-lock.sh acquire|release|status
 set -euo pipefail
 
 MODE="${1:-}"
 NS="${NAMESPACE:?NAMESPACE wajib}"
 HOLDER="${BUILD_TAG:?BUILD_TAG wajib}"
-CM="confluent-dev-rbac-lock"
+CM="epslog-rbac-lock"
 TTL="${LOCK_TTL:-3600}"
 
 holder() { kubectl -n "${NS}" get configmap "${CM}" -o jsonpath='{.data.holder}' 2>/dev/null || true; }
