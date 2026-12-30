@@ -2,36 +2,51 @@
 // Job bootstrap terpisah dari tujuh job pipeline.
 // Prasyarat: image agent resmi sudah dimirror ke Nexus, pod template cflt-agent siap,
 // credential dev-secrets-env dan nexus-uploader sudah dibuat.
-// Job memverifikasi artefak di Nexus, lalu seed PVC.
+// Mode: DRY-RUN (default), APPLY, TEARDOWN.
 
 node('cflt-agent') {
   timeout(time: 60, unit: 'MINUTES') {
+  def MODE = env.BOOTSTRAP_MODE ?: 'DRY-RUN'
   def PROJECT_DIR = env.PROJECT_DIR ?: '/opt/confluent-permata'
   def REPO_DIR = "${WORKSPACE}"
   def ENVFILE = "${WORKSPACE}/.env.dev"
+  if (!(MODE in ['DRY-RUN', 'APPLY', 'TEARDOWN'])) {
+    error("BOOTSTRAP_MODE harus DRY-RUN, APPLY, atau TEARDOWN, dapat: ${MODE}")
+  }
+  echo "BOOTSTRAP_MODE: ${MODE}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
-  withCredentials([
-    file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),
-    usernamePassword(credentialsId: (env.NEXUS_UPLOADER_ID ?: 'nexus-uploader'),
-                     usernameVariable: 'NEXUS_UPLOAD_USER', passwordVariable: 'NEXUS_UPLOAD_PASS')
-  ]) {
-  withEnv(["PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "REPO_DIR=${REPO_DIR}"]) {
-  try {
-      stage('Checkout') {
-        deleteDir()
-        checkout scm
-      }
 
-      stage('Pre-flight') {
-        sh '''
+  stage('Checkout') {
+    deleteDir()
+    checkout scm
+  }
+
+  stage('Pre-flight') {
+    sh '''
 set +x
-          for T in curl sha256sum install awk sed grep mktemp chmod; do
-            command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di agent"; exit 1; }
-          done
-          echo "AGENT-TOOLS-OK: curl sha256sum install awk sed grep mktemp chmod"
-        '''
-      }
+      for T in curl sha256sum install awk sed grep mktemp chmod; do
+        command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di agent"; exit 1; }
+      done
+      echo "AGENT-TOOLS-OK: curl sha256sum install awk sed grep mktemp chmod"
+    '''
+  }
 
+  if (MODE == 'TEARDOWN') {
+    stage('Teardown PVC') {
+      sh '''
+set +x
+        PROJECT_DIR="${PROJECT_DIR}" BOOTSTRAP_MODE="TEARDOWN" \
+          bash "${REPO_DIR}/scripts/seed-nexus-pvc.sh"
+      '''
+    }
+  } else {
+    withCredentials([
+      file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),
+      usernamePassword(credentialsId: (env.NEXUS_UPLOADER_ID ?: 'nexus-uploader'),
+                       usernameVariable: 'NEXUS_UPLOAD_USER', passwordVariable: 'NEXUS_UPLOAD_PASS')
+    ]) {
+    withEnv(["PROJECT_DIR=${PROJECT_DIR}", "ENVFILE=${ENVFILE}", "REPO_DIR=${REPO_DIR}", "BOOTSTRAP_MODE=${MODE}"]) {
+    try {
       stage('Rakit envfile') {
         sh '''
 set +x
@@ -46,27 +61,29 @@ set +x
           set -euo pipefail
           . "${ENVFILE}"
           export NEXUS_UPLOAD_USER NEXUS_UPLOAD_PASS
-          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" NEXUS_URL="${NEXUS_URL}" \\
+          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" NEXUS_URL="${NEXUS_URL}" BOOTSTRAP_MODE="${BOOTSTRAP_MODE}" \
             bash "${REPO_DIR}/scripts/seed-nexus-pvc.sh"
         '''
       }
 
-      stage('Verifikasi PVC') {
-        sh '''
+      if (MODE == 'APPLY') {
+        stage('Verifikasi PVC') {
+          sh '''
 set +x
-          set -euo pipefail
-          PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
-          for C in traefik-41.7.1 confluent-for-kubernetes-0.1718.99; do
-            [ -s "${PROJECT_DIR}/assets/charts/${C}.tgz" ] || { echo "GAGAL SEED: chart ${C}.tgz tidak ada di PVC"; exit 1; }
-          done
-          ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
-          echo "SEED-VERIFY-OK: tool, helm, 2 chart, 7 plugin connector terverifikasi di PVC"
-        '''
+            set -euo pipefail
+            PROJECT_DIR="${PROJECT_DIR}" REPO_DIR="${REPO_DIR}" bash "${REPO_DIR}/scripts/verify-pvc-tools.sh"
+            for C in traefik-41.7.1 confluent-for-kubernetes-0.1718.99; do
+              [ -s "${PROJECT_DIR}/assets/charts/${C}.tgz" ] || { echo "GAGAL SEED: chart ${C}.tgz tidak ada di PVC"; exit 1; }
+            done
+            echo "SEED-VERIFY-OK: tool, helm, 2 chart terverifikasi di PVC"
+          '''
+        }
       }
-  } finally {
+    } finally {
       sh 'set +x; rm -f "${ENVFILE}" 2>/dev/null || true'
-  }
-  }
+    }
+    }
+    }
   }
   }
 }

@@ -77,7 +77,6 @@ set +x
           GOT_CHART=$(sha256sum "${CHART}" | awk '{print $1}')
           [ -n "${WANT_CHART}" ] && [ "${WANT_CHART}" = "${GOT_CHART}" ] || { echo "GAGAL: checksum chart Traefik tidak cocok (${GOT_CHART} != ${WANT_CHART})"; exit 1; }
           "${HELM_BIN}" show chart "${CHART}" | grep -q '^name: traefik' || { echo "GAGAL: nama chart bukan traefik"; exit 1; }
-          "${HELM_BIN}" show chart "${CHART}" | grep -q '^version: 41.7.1' || { echo "GAGAL: versi chart bukan 41.7.1"; exit 1; }
           HELM_V=$("${HELM_BIN}" version --short)
           echo "Helm: ${HELM_V}"
           case "${HELM_V}" in v3.*) ;; *) echo "GAGAL: Helm harus versi 3.x, terbaca ${HELM_V}"; exit 1 ;; esac

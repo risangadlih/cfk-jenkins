@@ -13,8 +13,8 @@ PVC atau di-seed ke Nexus oleh job `confluent-dev-bootstrap`, dan aset yang seng
 | `assets/tools.sha256` | `scripts/verify-pvc-tools.sh`, job `confluent-dev-bootstrap` | ya |
 | `assets/helm3.sha256` | Preflight Traefik, job `confluent-dev-bootstrap`; checksum binary Helm v3.19.5 | ya |
 | `assets/charts.sha256` | Preflight Traefik, job `confluent-dev-bootstrap`; checksum 2 chart | ya |
-| `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh`, job `confluent-dev-bootstrap` | ya |
-| `assets/plugins/*.zip` | Job `confluent-dev-deploy` mengunduh dari Nexus | tidak di git |
+| `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh`; connector opsional | tidak |
+| `assets/plugins/*.zip` | Opsional; tidak wajib untuk bootstrap atau deploy | tidak di git |
 | `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |
 | `assets/charts/cert-manager-v1.21.2.tgz` | Tidak dipakai, hanya job infra lab | tidak |
 | `assets/tools/helm-v4.3.0-linux-amd64.tar.gz` | Tidak dipakai, CFK membutuhkan Helm 3 | tidak |
@@ -26,7 +26,7 @@ Referensi:
 - https://docs.confluent.io/operator/3.3/co-supported-environments.html
 - https://docs.confluent.io/operator/3.3/co-custom-registry.html
 
-Catatan agent: image dev adalah image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` yang dimirror ke Nexus. Tool statis (kubectl v1.31.4, jq 1.7.1, envsubst GNU gettext 0.23.1), Helm v3.19.5, chart, dan plugin di-seed ke PVC oleh job `confluent-dev-bootstrap`.
+Catatan agent: image dev adalah image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` yang dimirror ke Nexus. Tool statis (kubectl v1.31.4, jq 1.7.1, envsubst GNU gettext 0.23.1), Helm v3.19.5, dan chart di-seed ke PVC oleh job `confluent-dev-bootstrap`. Plugin connector opsional dan tidak menjadi blocker. CFK 3.3 mendukung Kubernetes 1.28 sampai 1.36 dan Helm 3; gate versi tool lain hanya uji fungsional.
 
 Template Kubernetes cloud Jenkins dengan label `cflt-agent` wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
 

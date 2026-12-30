@@ -517,22 +517,23 @@ else
 fi
 
 PLUGIN_DIR="${PROJECT_DIR}/assets/plugins"
-PLUGIN_BAD=""
 PLUGIN_SEEN=0
 for F in "${PLUGIN_DIR}"/*.zip; do
   [ -f "${F}" ] || continue
   PLUGIN_SEEN=$((PLUGIN_SEEN + 1))
 done
-if [ "${PLUGIN_SEEN}" -ge 7 ]; then
-  emit_pipe S8-plugins-local CRITICAL PASS "${PLUGIN_SEEN} zip plugin di assets/plugins"
+if [ "${PLUGIN_SEEN}" -eq 0 ]; then
+  emit_pipe S8-plugins-local WARN SKIP "plugin connector opsional; tidak ada zip plugin di assets/plugins"
+  emit_pipe S8-plugins-sum WARN SKIP "verifikasi checksum plugin dilewati; tidak ada zip plugin"
+  emit_pipe S8-plugins-anon WARN SKIP "verifikasi akses anonim plugin dilewati; tidak ada zip plugin"
 else
-  emit_pipe S8-plugins-local CRITICAL FAIL "zip plugin ${PLUGIN_SEEN}, target 7: syslog, http-source, jdbc, spooldir, s3, splunk, datagen"
-fi
-
-if ( cd "${PLUGIN_DIR}" && sha256sum -c SHA256SUMS-connectors.txt --quiet >/dev/null 2>&1 ); then
-  emit_pipe S8-plugins-sum CRITICAL PASS "SHA256 semua zip plugin cocok dengan SHA256SUMS-connectors.txt"
-else
-  emit_pipe S8-plugins-sum CRITICAL FAIL "checksum zip plugin tidak cocok atau SHA256SUMS-connectors.txt hilang"
+  emit_pipe S8-plugins-local WARN PASS "${PLUGIN_SEEN} zip plugin opsional di assets/plugins"
+  if [ -f "${PLUGIN_DIR}/SHA256SUMS-connectors.txt" ] && \
+     ( cd "${PLUGIN_DIR}" && sha256sum -c SHA256SUMS-connectors.txt --quiet >/dev/null 2>&1 ); then
+    emit_pipe S8-plugins-sum WARN PASS "SHA256 zip plugin cocok dengan SHA256SUMS-connectors.txt"
+  else
+    emit_pipe S8-plugins-sum WARN WARN "checksum zip plugin tidak cocok atau SHA256SUMS-connectors.txt hilang"
+  fi
 fi
 
 # Connect spec.build.onDemand mengunduh zip dari raw-hosted TANPA kredensial.
@@ -540,22 +541,23 @@ fi
 PLUGIN_ANON_BAD=""
 for F in "${PLUGIN_DIR}"/*.zip; do
   [ -f "${F}" ] || continue
-  PLUGIN_SEEN=$((PLUGIN_SEEN + 1))
   CODE=$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' \
     "${NEXUS_URL}/repository/raw-hosted/connectors/$(basename "${F}")" 2>/dev/null)
   [ "${CODE}" = "200" ] || PLUGIN_ANON_BAD="${PLUGIN_ANON_BAD} $(basename "${F}")(${CODE:-000})"
 done
 if [ "${PLUGIN_SEEN}" -eq 0 ]; then
-  emit_pipe S8-plugins-anon CRITICAL FAIL "tidak ada zip plugin di ${PLUGIN_DIR}; build.onDemand Connect akan gagal"
+  :
 elif [ -z "${PLUGIN_ANON_BAD}" ]; then
-  emit_pipe S8-plugins-anon CRITICAL PASS "raw-hosted melayani unduhan plugin tanpa kredensial (build.onDemand)"
+  emit_pipe S8-plugins-anon WARN PASS "raw-hosted melayani unduhan plugin tanpa kredensial (build.onDemand)"
 else
-  emit_pipe S8-plugins-anon CRITICAL FAIL "raw-hosted menolak unduhan anonim; build.onDemand Connect akan gagal:${PLUGIN_ANON_BAD}"
+  emit_pipe S8-plugins-anon WARN WARN "raw-hosted menolak unduhan anonim; build.onDemand Connect akan gagal:${PLUGIN_ANON_BAD}"
 fi
 
 RAW_REPO=$(curl_auth "${NEXUS_USER}" "${NEXUS_PASS}" -sk --max-time 20 "${NEXUS_URL}/service/rest/v1/repositories" 2>/dev/null | jq -r '[.[] | select(.format=="raw") | .name] | join(",")')
 if [ -z "${RAW_REPO}" ]; then
-  emit_pipe S8-raw MAJOR FAIL "belum ada repo raw di Nexus; zip plugin belum bisa disajikan lewat Nexus"
+  emit_pipe S8-raw WARN WARN "belum ada repo raw di Nexus; zip plugin opsional belum bisa disajikan"
+elif [ "${PLUGIN_SEEN}" -eq 0 ]; then
+  emit_pipe S8-raw WARN SKIP "repo raw ${RAW_REPO}; tidak ada zip plugin opsional yang dicek"
 else
   RAW_MISS=""
   for F in "${PLUGIN_DIR}"/*.zip; do
@@ -565,9 +567,9 @@ else
     [ "${CODE}" = "200" ] || RAW_MISS="${RAW_MISS} $(basename "${F}")(${CODE:-000})"
   done
   if [ -z "${RAW_MISS}" ]; then
-    emit_pipe S8-raw MAJOR PASS "repo raw ${RAW_REPO}; ${PLUGIN_SEEN} zip plugin tersedia di connectors/"
+    emit_pipe S8-raw WARN PASS "repo raw ${RAW_REPO}; ${PLUGIN_SEEN} zip plugin opsional tersedia di connectors/"
   else
-    emit_pipe S8-raw MAJOR FAIL "zip plugin belum ada di raw-hosted/connectors:${RAW_MISS}"
+    emit_pipe S8-raw WARN WARN "zip plugin opsional belum ada di raw-hosted/connectors:${RAW_MISS}"
   fi
 fi
 

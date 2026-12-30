@@ -4,9 +4,43 @@
 # Kredensial Nexus masuk lewat env NEXUS_UPLOAD_USER/NEXUS_UPLOAD_PASS dan netrc 0600.
 set -euo pipefail
 
+MODE="${BOOTSTRAP_MODE:-DRY-RUN}"
+case "${MODE}" in
+  DRY-RUN|APPLY|TEARDOWN) ;;
+  *) echo "GAGAL SEED: mode ${MODE} tidak dikenal (DRY-RUN, APPLY, TEARDOWN)"; exit 1 ;;
+esac
+
 PROJECT_DIR="${PROJECT_DIR:-/opt/confluent-permata}"
 REPO_DIR="${REPO_DIR:-$(pwd)}"
 NEXUS_URL="${NEXUS_URL:-}"
+
+# Format: mode|direktori Nexus|filename|tujuan PVC|manifest
+ITEMS=(
+  "raw|tools|kubectl|assets/tools/bin/kubectl|assets/tools.sha256"
+  "raw|tools|jq|assets/tools/bin/jq|assets/tools.sha256"
+  "raw|tools|envsubst|assets/tools/bin/envsubst|assets/tools.sha256"
+  "raw|tools/helm3|helm|assets/tools/helm3/helm|assets/helm3.sha256"
+  "helm|.|traefik-41.7.1.tgz|assets/charts/traefik-41.7.1.tgz|assets/charts.sha256"
+  "helm|.|confluent-for-kubernetes-0.1718.99.tgz|assets/charts/confluent-for-kubernetes-0.1718.99.tgz|assets/charts.sha256"
+)
+
+if [ "${MODE}" = "TEARDOWN" ]; then
+  REMOVED=0
+  for item in "${ITEMS[@]}"; do
+    IFS='|' read -r _mode _dir _filename destrel _manifest <<< "${item}"
+    target="${PROJECT_DIR}/${destrel}"
+    if [ -e "${target}" ] || [ -L "${target}" ]; then
+      rm -f -- "${target}"
+      echo "TEARDOWN-OK: hapus ${target}"
+      REMOVED=$((REMOVED + 1))
+    else
+      echo "TEARDOWN-SKIP: ${target} sudah tidak ada"
+    fi
+  done
+  echo "TEARDOWN-OK: ${REMOVED} file dihapus; 3 tool, helm, 2 chart dilepas dari ${PROJECT_DIR}/assets"
+  exit 0
+fi
+
 : "${NEXUS_URL:?NEXUS_URL wajib diisi}"
 
 if [ -z "${NEXUS_UPLOAD_USER:-}" ] || [ -z "${NEXUS_UPLOAD_PASS:-}" ]; then
@@ -78,6 +112,11 @@ seed_one() {
     exit 1
   }
 
+  if [ "${MODE}" = "DRY-RUN" ]; then
+    echo "DRY-RUN-OK: ${filename} -> ${dest_remote} -> ${PROJECT_DIR}/${destrel} (checksum cocok, PVC tidak diubah)"
+    return 0
+  fi
+
   mkdir -p "$(dirname "${PROJECT_DIR}/${destrel}")"
   case "${destrel}" in
     *tools/bin/*|*tools/helm3/*) install -m 755 "${nexus_file}" "${PROJECT_DIR}/${destrel}" ;;
@@ -88,28 +127,13 @@ seed_one() {
 
 check_repos
 
-# Format: mode|direktori Nexus|filename|tujuan PVC|manifest
-ITEMS=(
-  "raw|tools|kubectl|assets/tools/bin/kubectl|assets/tools.sha256"
-  "raw|tools|jq|assets/tools/bin/jq|assets/tools.sha256"
-  "raw|tools|envsubst|assets/tools/bin/envsubst|assets/tools.sha256"
-  "raw|tools/helm3|helm|assets/tools/helm3/helm|assets/helm3.sha256"
-  "helm|.|traefik-41.7.1.tgz|assets/charts/traefik-41.7.1.tgz|assets/charts.sha256"
-  "helm|.|confluent-for-kubernetes-0.1718.99.tgz|assets/charts/confluent-for-kubernetes-0.1718.99.tgz|assets/charts.sha256"
-  "raw|connectors|confluentinc-kafka-connect-datagen-0.7.4.zip|assets/plugins/confluentinc-kafka-connect-datagen-0.7.4.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|confluentinc-kafka-connect-http-source-1.0.7.zip|assets/plugins/confluentinc-kafka-connect-http-source-1.0.7.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|confluentinc-kafka-connect-jdbc-10.9.10.zip|assets/plugins/confluentinc-kafka-connect-jdbc-10.9.10.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|confluentinc-kafka-connect-s3-12.1.16.zip|assets/plugins/confluentinc-kafka-connect-s3-12.1.16.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|confluentinc-kafka-connect-spooldir-2.0.72.zip|assets/plugins/confluentinc-kafka-connect-spooldir-2.0.72.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|confluentinc-kafka-connect-syslog-1.5.19.zip|assets/plugins/confluentinc-kafka-connect-syslog-1.5.19.zip|assets/plugins/SHA256SUMS-connectors.txt"
-  "raw|connectors|splunk-kafka-connect-splunk-2.3.0.zip|assets/plugins/splunk-kafka-connect-splunk-2.3.0.zip|assets/plugins/SHA256SUMS-connectors.txt"
-)
-
 for item in "${ITEMS[@]}"; do
   IFS='|' read -r mode dir filename destrel manifest <<< "${item}"
   seed_one "${mode}" "${dir}" "${filename}" "${destrel}" "${manifest}"
 done
 
-mkdir -p "${PROJECT_DIR}/assets/plugins"
-install -m 644 "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
-echo "SEED-OK: 3 tool, 2 chart, 7 plugin connector siap di Nexus dan ${PROJECT_DIR}/assets"
+if [ "${MODE}" = "DRY-RUN" ]; then
+  echo "DRY-RUN-OK: 3 tool, helm, 2 chart siap di Nexus; tidak ada file di ${PROJECT_DIR}/assets diubah"
+else
+  echo "SEED-OK: 3 tool, helm, 2 chart siap di Nexus dan ${PROJECT_DIR}/assets"
+fi

@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.11.4
+# Runbook Confluent Dev: v0.11.5
 
 # Section 0 Persiapan
 
@@ -10,7 +10,7 @@ Referensi:
 
 - Kubernetes, Jenkins, Nexus, StorageClass, dan Traefik platform di namespace `traefik` sudah tersedia.
 - Traefik platform melayani Jenkins. Traefik dev dipasang di namespace `epslog`, sama dengan namespace Confluent dev.
-- Image disimpan di Nexus. Repo GitLab hanya menyimpan pipeline, script, manifest, dan checksum.
+- Image disimpan di Nexus. Repo GitHub hanya menyimpan pipeline, script, manifest, dan checksum.
 
 Ekspektasi:
 - Cluster, Jenkins, Nexus, StorageClass, dan Traefik platform siap dipakai.
@@ -51,13 +51,13 @@ Referensi:
 
 - Image agent resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` dipakai langsung dari Nexus; tidak ada build image.
 - Tool wajib: `kubectl` v1.31.4, `jq` 1.7.1 static, `envsubst` GNU gettext 0.23.1, dan Helm v3.19.5.
-- Job bootstrap `confluent-dev-bootstrap` (0.7e) membaca tool, chart, dan plugin connector dari Nexus, memverifikasi checksum, lalu menyalin ke PVC `confluent-project`: `assets/tools/bin` (`kubectl`, `jq`, `envsubst`), `assets/tools/helm3/helm`, `assets/charts`, dan `assets/plugins`.
-- Pipeline tidak mengunduh tool dari Nexus saat job berjalan. Setiap job memanggil `scripts/verify-pvc-tools.sh` untuk memastikan tool dan checksum cocok.
-- Binary Helm dan chart Traefik diverifikasi terhadap `assets/helm3.sha256` dan `assets/charts.sha256`.
+- Job bootstrap `confluent-dev-bootstrap` (0.7e) membaca tool dan chart dari Nexus, memverifikasi checksum, lalu menyalin ke PVC `confluent-project`: `assets/tools/bin` (`kubectl`, `jq`, `envsubst`), `assets/tools/helm3/helm`, dan `assets/charts`. Plugin connector bersifat opsional dan tidak menjadi blocker.
+- Pipeline tidak mengunduh tool dari Nexus saat job berjalan. Setiap job memanggil `scripts/verify-pvc-tools.sh` untuk memastikan tool dan checksum cocok. Gate versi hanya Helm 3; kubectl, jq, dan envsubst diuji fungsional tanpa gate versi ketat.
+- CFK 3.3 mendukung Kubernetes 1.28 sampai 1.36 dan Helm 3. Binary Helm dan chart Traefik diverifikasi terhadap `assets/helm3.sha256` dan `assets/charts.sha256`.
 
 Ekspektasi:
 - Repo Nexus `raw-hosted` dan `helm-hosted` tersedia.
-- Job `confluent-dev-bootstrap` di 0.7e mengisi PVC dan mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
+- Job `confluent-dev-bootstrap` di 0.7e mode `APPLY` mengisi PVC dan mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
 
 Referensi:
 - https://help.sonatype.com/en/components-api.html
@@ -95,47 +95,47 @@ Ekspektasi:
 Referensi:
 - https://plugins.jenkins.io/kubernetes/
 
-## 0.4 Repo GitLab
+## 0.4 Repo GitHub
 
-- Nilai yang belum tersedia di lingkungan ini memakai placeholder Section 0: `<GITLAB-URL>`, `<GITLAB-GROUP>`, `<GITLAB-PROJECT>`, `<GITLAB-SERVICE-ACCOUNT>`, dan `<NEXUS-UPLOAD-USER>`. `gitlab.playground.id` tidak resolve; hanya `gitlab.com` resolve. Ganti placeholder dengan host, group, dan project GitLab yang nyata sebelum menjalankan langkah.
-- Root repo GitLab adalah isi direktori `dev/`. `jenkins/` tetap di root repo agar **Script Path** tetap `jenkins/Jenkinsfile-...`.
-- Jangan menaruh binary tool, chart, atau zip plugin di GitLab. Binary dan chart masuk Nexus, lalu di-seed ke PVC oleh job `confluent-dev-bootstrap`.
+- Repo pipeline GitHub `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
+- Root repo GitHub adalah isi direktori `dev/`. `jenkins/` tetap di root repo agar **Script Path** tetap `jenkins/Jenkinsfile-...`.
+- Jangan menaruh binary tool, chart, atau zip plugin di GitHub. Binary dan chart masuk Nexus, lalu di-seed ke PVC oleh job `confluent-dev-bootstrap`.
 
-- Unggah ke GitLab: `jenkins/`, `scripts/`, `crds/`, `values/`, `docs/`, `env/.env.dev.template`, `assets/*.sha256`, `assets/images.txt`, `assets/plugins/SHA256SUMS-connectors.txt`, `.gitignore`.
+- Unggah ke GitHub: `jenkins/`, `scripts/`, `crds/`, `values/`, `docs/`, `env/.env.dev.template`, `assets/*.sha256`, `assets/images.txt`, `assets/plugins/SHA256SUMS-connectors.txt`, `.gitignore`.
 - Jangan unggah: `env/dev-secrets.env`, `certs/`, `assets/tools/`, `assets/charts/*.tgz`, `assets/plugins/*.zip`, `work/`.
 
 Langkah:
 
-1. Buka GitLab, buat project baru atau import repo yang ada ke `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>`.
-2. Pastikan branch `dev` ada. Bila belum, buat lewat **Repository > Branches > New branch**.
-3. Upload atau edit file repo lewat GitLab Web IDE sesuai daftar unggah dan daftar larangan di atas.
-4. Bila repo sudah ada di tempat lain, gunakan **Import project > Repo by URL** atau **Repository mirroring** di GitLab UI.
+1. Buka repo GitHub `https://github.com/risangadlih/cfk-jenkins`.
+2. Pastikan branch `dev` ada. Bila belum, buat lewat **Branches > New branch**.
+3. Upload atau edit file repo lewat GitHub web editor sesuai daftar unggah dan daftar larangan di atas.
+4. Bila repo sudah ada di tempat lain, gunakan **Import repository** atau mirror push ke GitHub.
 
 Ekspektasi:
-- Branch `dev` ada di GitLab; `jenkins/Jenkinsfile-...`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, checksum, dan checksum connector ada di root repo.
+- Branch `dev` ada di GitHub; `jenkins/Jenkinsfile-...`, `scripts/`, `crds/`, `values/`, `env/.env.dev.template`, checksum, dan checksum connector ada di root repo.
 - `env/dev-secrets.env`, `certs/`, `assets/tools/`, chart `.tgz`, zip plugin, dan `work/` tidak ada di repo.
 
 Referensi:
-- https://docs.gitlab.com/user/project/repository/
+- https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository
 
-## 0.5 Credential GitLab dan Nexus uploader
+## 0.5 Credential GitHub dan Nexus uploader
 
-### GitLab token
+### GitHub token
 
 Langkah:
 
-1. Login GitLab sebagai service account `<GITLAB-SERVICE-ACCOUNT>`.
-2. Buka **Preferences > Access Tokens**.
-3. Isi **Token name** `cfk-jenkins-dev-read`, **Expiration** 90 hari, dan centang scope **read_repository**.
-4. Klik **Create personal access token**, lalu salin nilai token.
+1. Login GitHub sebagai akun `<GITHUB-SERVICE-ACCOUNT>`.
+2. Buka **Settings > Developer settings > Personal access tokens > Tokens (classic)**.
+3. Isi **Token name** `cfk-jenkins-dev-read`, **Expiration** 90 days, dan centang scope **repo** (hanya baca repo).
+4. Klik **Generate token**, lalu salin nilai token.
 
-### Credential Jenkins GitLab
+### Credential Jenkins GitHub
 
 Langkah:
 
 1. Buka **Manage Jenkins > Credentials > System > Global > Add Credentials**.
 2. Pilih **Username with password**, klik **Next**, lalu **Scope** = **Global**.
-3. Isi **Username** `<GITLAB-SERVICE-ACCOUNT>`, **Password** token GitLab, **ID** `gitlab-cfk-read`, dan **Description** `Service account read_repository untuk checkout GitLab`.
+3. Isi **Username** `<GITHUB-SERVICE-ACCOUNT>`, **Password** token GitHub, **ID** `gitlab-cfk-read`, dan **Description** `Token baca repo GitHub cfk-jenkins (ID lama dipertahankan)`.
 4. Klik **Create**.
 
 ### Credential Jenkins Nexus uploader
@@ -150,22 +150,22 @@ Langkah:
 - Akun uploader Nexus wajib punya privilege `nx-component-upload`, `nx-repository-view-raw-hosted-*-edit`, `nx-repository-view-helm-hosted-*-edit`, `browse`, dan `read` pada kedua repo hosted.
 
 Ekspektasi:
-- Credential `gitlab-cfk-read` dan `nexus-uploader` tampil; token GitLab hanya `read_repository`; akun uploader bisa menulis ke `raw-hosted` dan `helm-hosted`.
+- Credential `gitlab-cfk-read` dan `nexus-uploader` tampil; token GitHub hanya bisa membaca repo; akun uploader bisa menulis ke `raw-hosted` dan `helm-hosted`.
 
 Referensi:
-- https://docs.gitlab.com/user/profile/personal_access_tokens/
+- https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
 - https://www.jenkins.io/doc/book/using/using-credentials/
 - https://help.sonatype.com/en/uploading-components.html
 
-## 0.6 Nilai environment dev lewat GitLab
+## 0.6 Nilai environment dev lewat GitHub
 
-1. Buka `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>`, branch `dev`.
+1. Buka `https://github.com/risangadlih/cfk-jenkins`, branch `dev`.
 2. Buka file `env/.env.dev.template`, klik ikon **pencil**.
 3. Ganti nilai: `NAMESPACE`, `DOMAIN`, `INGRESS_VIP`, `TRAEFIK_NAMESPACE`, `STORAGE_CLASS`, `REGISTRY`, `REGISTRY_USER`, `LDAP_HOST`, `CLUSTER_NODES`, `KAFKA_NODE_*`, `KRAFT_NODE_*`, `CONNECT_NODE_*`, `SR_NODE_*`, `KSQL_NODE_*`, dan `C3_NODE`.
 4. Baris tetap memakai placeholder. Nilainya diisi lewat credential `dev-secrets-env` pada 0.7.
 5. Klik **Commit changes...**.
 6. Di field **Commit message**, tulis pesan commit singkat.
-7. Di bawah field, pilih radio **Commit directly to the dev branch**.
+7. Pilih **Commit directly to the `dev` branch**.
 8. Klik **Commit changes**.
 9. Cek daftar commit branch `dev`, commit baru tampil paling atas.
 
@@ -173,7 +173,7 @@ Ekspektasi:
 - Commit tampil di branch `dev`. Job menolak envfile yang masih memuat placeholder `<...>`.
 
 Referensi:
-- https://docs.gitlab.com/user/project/repository/files/edit/
+- https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files
 
 ## 0.7 Credential dev-secrets-env
 
@@ -223,7 +223,7 @@ Referensi:
 ## 0.7d Staging artefak ke Nexus
 
 - Lakukan sekali dari mesin yang masih memiliki akses internet sebelum jaringan Permata ditutup. Jangan commit file ke Git.
-- Unduh file final ke path lokal `assets/` dan verifikasi checksum dengan `assets/tools.sha256`, `assets/helm3.sha256`, `assets/charts.sha256`, dan `assets/plugins/SHA256SUMS-connectors.txt`.
+- Unduh file final ke path lokal `assets/` dan verifikasi checksum dengan `assets/tools.sha256`, `assets/helm3.sha256`, dan `assets/charts.sha256`. Connector opsional memakai `assets/plugins/SHA256SUMS-connectors.txt` bila disiapkan.
 
 | File | Path lokal | Sumber resmi |
 |---|---|---|
@@ -233,7 +233,7 @@ Referensi:
 | Helm v3.19.5 | `assets/tools/helm3/helm` | ekstrak dari `https://get.helm.sh/helm-v3.19.5-linux-amd64.tar.gz` |
 | Traefik 41.7.1 | `assets/charts/traefik-41.7.1.tgz` | `https://traefik.github.io/charts/traefik/traefik-41.7.1.tgz` |
 | CFK 0.1718.99 | `assets/charts/confluent-for-kubernetes-0.1718.99.tgz` | `https://packages.confluent.io/helm/confluent-for-kubernetes-0.1718.99.tgz` |
-| 7 connector zip | `assets/plugins/` | URL di `scripts/seed-nexus-pvc.sh` versi sebelumnya atau hub-downloads Confluent |
+| Connector zip opsional | `assets/plugins/` | hub-downloads Confluent; tidak wajib untuk bootstrap |
 
 Langkah:
 
@@ -241,10 +241,10 @@ Langkah:
 2. Pilih **raw-hosted**, klik **Drop files here**, isi Directory, lalu upload:
    - `tools` + `kubectl`, `jq`, `envsubst`
    - `tools/helm3` + `helm`
-   - `connectors` + 7 zip connector
+   - opsional: `connectors` + zip connector yang dipilih
 3. Klik **Upload component** untuk setiap file.
 4. Pilih **helm-hosted**, upload `traefik-41.7.1.tgz` dan `confluent-for-kubernetes-0.1718.99.tgz`, lalu klik **Upload component**.
-5. Cek Browse: `raw-hosted/tools/...`, `raw-hosted/connectors/...`, dan `helm-hosted/...`.
+5. Cek Browse: `raw-hosted/tools/...`, `helm-hosted/...`, dan opsional `raw-hosted/connectors/...`.
 6. Jika form helm-hosted tidak menyediakan upload chart di UI, gunakan REST `helm-hosted` dengan field `helm.asset` satu kali.
 
 ## 0.7e Job bootstrap confluent-dev-bootstrap
@@ -252,26 +252,29 @@ Langkah:
 - Job `confluent-dev-bootstrap` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan tiga credential Jenkins tersedia untuk job ini: `dev-secrets-env`, `gitlab-cfk-read`, `nexus-uploader`. Credential PKI disiapkan di 0.7b.
 
 1. Buka **Jenkins > New Item**, isi nama `confluent-dev-bootstrap`, pilih **Pipeline**, klik **OK**.
-2. Centang **This project is parameterized**, tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
-3. Pada **Pipeline**, pilih **Pipeline script from SCM**, **SCM** = **Git**, **Repository URL** `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git`.
-4. Pilih **Credentials** `gitlab-cfk-read`, **Branch** `*/dev`, **Script Path** `jenkins/Jenkinsfile-confluent-dev-bootstrap`, klik **Save**.
-5. Klik **Build with Parameters**, klik **Build**, tunggu status `Success`.
-6. Buka **Console Output**, cek baris `SEED-OK` untuk setiap tool, chart, dan plugin, lalu `TOOLS-OK` dan `SEED-VERIFY-OK`.
+2. Centang **This project is parameterized**, tambah String Parameter `SECRETS_ID` default `dev-secrets-env`, String Parameter `PROJECT_DIR` default `/opt/confluent-permata`, dan Choice Parameter `BOOTSTRAP_MODE` dengan nilai `DRY-RUN`, `APPLY`, `TEARDOWN` (default `DRY-RUN`).
+3. Pada **Pipeline**, pilih **Pipeline script from SCM**, **SCM** = **Git**, **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
+4. Pilih **Credentials** `gitlab-cfk-read` (ID lama, isi token GitHub), **Branch** `*/dev`, **Script Path** `jenkins/Jenkinsfile-confluent-dev-bootstrap`, klik **Save**.
+5. Klik **Build with Parameters**, pilih `BOOTSTRAP_MODE` = `DRY-RUN`, klik **Build**, tunggu status `Success`.
+6. Ulangi dengan `BOOTSTRAP_MODE` = `APPLY` untuk mengisi PVC, lalu cek `SEED-OK`, `TOOLS-OK`, dan `SEED-VERIFY-OK`.
+7. Untuk melepas file hasil seed dari PVC, pilih `BOOTSTRAP_MODE` = `TEARDOWN` dan cek baris `TEARDOWN-OK`.
 
 Ekspektasi:
-- Console memuat `SEED-OK: 3 tool, 2 chart, 7 plugin connector siap di Nexus dan /opt/confluent-permata/assets`, `TOOLS-OK`, dan `SEED-VERIFY-OK`.
-- Job membaca artefak dari Nexus, memverifikasi checksum di `assets/tools.sha256`, `assets/helm3.sha256`, `assets/charts.sha256`, dan `assets/plugins/SHA256SUMS-connectors.txt`, lalu menyalin ke PVC.
-- Helm yang di-seed adalah v3.19.5 dengan checksum `73f2015c8527caa649e902c0c8c2acca702b21aaad9161b23ea4dc1d24ce3a66`.
-- Kredensial `nexus-uploader` ditulis ke netrc sementara 0600; password tidak muncul di argumen perintah `curl` atau console.
+- `DRY-RUN`: job memeriksa repo Nexus dan credential, mengunduh artefak ke temp, memverifikasi checksum, lalu mencetak `DRY-RUN-OK` tanpa mengubah PVC.
+- `APPLY`: Console memuat `SEED-OK: 3 tool, helm, 2 chart siap di Nexus dan /opt/confluent-permata/assets`, `TOOLS-OK`, dan `SEED-VERIFY-OK`.
+- `TEARDOWN`: job menghapus 3 tool, helm, dan 2 chart dari PVC tanpa akses Nexus, tanpa menghapus direktori PVC, lalu mencetak `TEARDOWN-OK`; aman dijalankan berulang.
+- Job membaca artefak dari Nexus, memverifikasi checksum di `assets/tools.sha256`, `assets/helm3.sha256`, dan `assets/charts.sha256`, lalu menyalin ke PVC. Connector zip tidak termasuk artefak wajib.
+- Helm yang di-seed adalah v3.19.5 dengan checksum `73f2015c8527caa649e902c0c8c2acca702b21aaad9161b23ea4dc1d24ce3a66`; gate versi hanya Helm 3.
+- Kredensial `nexus-uploader` ditulis ke netrc sementara 0600; password tidak muncul di argumen perintah `curl` atau console. Mode `TEARDOWN` tidak memakai kredensial Nexus.
 
 | Artefak | Tujuan Nexus | Tujuan PVC |
 |---|---|---|
 | `kubectl`, `jq`, `envsubst` | `raw-hosted/tools/<name>` | `assets/tools/bin/` |
 | `helm` | `raw-hosted/tools/helm3/helm` | `assets/tools/helm3/helm` |
 | Chart | `helm-hosted/<name>.tgz` | `assets/charts/` |
-| Plugin Connect | `raw-hosted/connectors/<zip>` | `assets/plugins/` |
+| Plugin Connect opsional | `raw-hosted/connectors/<zip>` | `assets/plugins/` |
 
-- Gate awal `confluent-dev-bootstrap` memeriksa repo `raw-hosted` dan `helm-hosted` ada dan credential `nexus-uploader` diterima. Bila gagal, job berhenti dengan pesan `GAGAL SEED`.
+- Gate awal mode `DRY-RUN` dan `APPLY` memeriksa repo `raw-hosted` dan `helm-hosted` ada dan credential `nexus-uploader` diterima. Bila gagal, job berhenti dengan pesan `GAGAL SEED`.
 - Semua artefak harus sudah diunggah lewat 0.7d. Bila artefak belum ada atau checksum salah, job berhenti dengan `GAGAL SEED`.
 - Bila unggah `helm-hosted` lewat REST gagal, unggah `<name>.tgz` sekali lewat Nexus UI ke `helm-hosted`, lalu ulangi job.
 
@@ -282,7 +285,7 @@ Langkah:
 1. Buka **Jenkins > New Item**, isi nama sesuai tabel, pilih **Pipeline**, klik **OK**.
 2. Centang **This project is parameterized**. Tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
 3. Tambah Choice Parameter sesuai kolom Parameter dan Nilai pada tabel.
-4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git`, **Credentials** `gitlab-cfk-read`, **Branch** `*/dev`, dan **Script Path** sesuai tabel.
+4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`, **Credentials** `gitlab-cfk-read` (ID lama, isi token GitHub), **Branch** `*/dev`, dan **Script Path** sesuai tabel.
 5. Klik **Save**. Ulangi untuk tujuh baris tabel. Job `confluent-dev-bootstrap` dibuat terpisah di 0.7e.
 6. Untuk job lama, buka **Configure**, hapus parameter Choice yang tidak ada di tabel, lalu klik **Save**.
 
@@ -297,7 +300,7 @@ Langkah:
 | `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
 
 Ekspektasi:
-- Checkout memakai HTTPS dan credential `gitlab-cfk-read`; file repo dari checkout job; tool statis, chart, plugin, dan aset lain dari `${PROJECT_DIR}/assets` hasil `confluent-dev-bootstrap`.
+- Checkout memakai HTTPS GitHub dan credential `gitlab-cfk-read` (ID lama, isi token GitHub); file repo dari checkout job; tool statis, chart, dan aset lain dari `${PROJECT_DIR}/assets` hasil `confluent-dev-bootstrap`; plugin connector opsional.
 
 ## 0.9 Verifikasi tujuh job dev
 

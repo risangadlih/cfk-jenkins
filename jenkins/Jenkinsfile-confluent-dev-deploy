@@ -89,7 +89,7 @@ set +x
             shift 2
             printf 'user = "%s:%s"\n' "${U}" "${P}" | curl -K - "$@"
           }
-          # Chart CFK dan zip connector diselamatkan dari Nexus bila belum ada di PVC.
+          # Chart CFK wajib; zip connector opsional dan tidak boleh menggagalkan deploy.
           CHARTS="${PROJECT_DIR}/assets/charts"
           WS_CHARTS="${REPO_DIR}/assets/charts"
           mkdir -p "${CHARTS}" "${PROJECT_DIR}/assets/plugins" "${WS_CHARTS}"
@@ -101,18 +101,31 @@ set +x
             ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/${C}.tgz" >/dev/null
           done
           ${PROJECT_DIR}/assets/tools/helm3/helm show chart "${CHARTS}/confluent-for-kubernetes-0.1718.99.tgz" | grep -q "^name: confluent-for-kubernetes"
-          while read -r SHA ZIP; do
-            [ -n "${ZIP}" ] || continue
-            test -s "${PROJECT_DIR}/assets/plugins/${ZIP}" || \
-              curl -fsS --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}" \
-                "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"
-            cp -n "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}" 2>/dev/null || \
-              cp "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}"
-          done < "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
-          cp "${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt" "${PROJECT_DIR}/assets/plugins/"
-          ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet )
+          CONN_MANIFEST="${REPO_DIR}/assets/plugins/SHA256SUMS-connectors.txt"
+          if [ -f "${CONN_MANIFEST}" ]; then
+            while read -r SHA ZIP; do
+              [ -n "${ZIP}" ] || continue
+              if [ ! -s "${PROJECT_DIR}/assets/plugins/${ZIP}" ]; then
+                if ! curl -fsS --max-time 600 -o "${PROJECT_DIR}/assets/plugins/${ZIP}.tmp" \
+                     "${NEXUS_URL}/repository/raw-hosted/connectors/${ZIP}"; then
+                  rm -f "${PROJECT_DIR}/assets/plugins/${ZIP}.tmp"
+                  continue
+                fi
+                mv "${PROJECT_DIR}/assets/plugins/${ZIP}.tmp" "${PROJECT_DIR}/assets/plugins/${ZIP}"
+              fi
+              cp -n "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}" 2>/dev/null || \
+                cp "${PROJECT_DIR}/assets/plugins/${ZIP}" "${REPO_DIR}/assets/plugins/${ZIP}"
+            done < "${CONN_MANIFEST}"
+            cp "${CONN_MANIFEST}" "${PROJECT_DIR}/assets/plugins/"
+            if ( cd "${PROJECT_DIR}/assets/plugins" && sha256sum -c SHA256SUMS-connectors.txt --quiet >/dev/null 2>&1 ); then
+              echo "ASSETS-OK: 2 chart dan plugin connector siap di ${PROJECT_DIR}/assets"
+            else
+              echo "ASSETS-WARN: plugin connector opsional tidak lengkap atau checksum tidak cocok; deploy lanjut"
+            fi
+          else
+            echo "ASSETS-OK: 2 chart siap; plugin connector opsional tidak ada"
+          fi
           cp -rn "${PROJECT_DIR}/assets/tools" "${REPO_DIR}/assets/" 2>/dev/null || true
-          echo "ASSETS-OK: 2 chart dan 7 zip connector siap di ${PROJECT_DIR}/assets"
         '''
       }
 

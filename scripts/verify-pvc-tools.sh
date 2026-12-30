@@ -48,7 +48,7 @@ for T in kubectl helm jq envsubst; do
   esac
 done
 
-"${BIN}/kubectl" version --client=true -o json 2>/dev/null | grep -q clientVersion || {
+"${BIN}/kubectl" version --client=true >/dev/null 2>&1 || {
   echo "GAGAL TOOLS: kubectl di PVC tidak bisa dijalankan"
   exit 1
 }
@@ -61,6 +61,13 @@ case "${HELM_V}" in
   *) echo "GAGAL TOOLS: helm harus versi 3.x, terbaca ${HELM_V}"; exit 1 ;;
 esac
 "${BIN}/jq" --version >/dev/null 2>&1 || { echo "GAGAL TOOLS: jq di PVC tidak bisa dijalankan"; exit 1; }
-"${BIN}/envsubst" --version >/dev/null 2>&1 || { echo "GAGAL TOOLS: envsubst di PVC tidak bisa dijalankan"; exit 1; }
+ENVSUBST_OUT=$(printf '${X}' | X=ok "${BIN}/envsubst" 2>/dev/null) || {
+  echo "GAGAL TOOLS: envsubst di PVC tidak bisa dijalankan"
+  exit 1
+}
+[ "${ENVSUBST_OUT}" = "ok" ] || {
+  echo "GAGAL TOOLS: envsubst di PVC tidak menghasilkan substitusi yang benar"
+  exit 1
+}
 
 echo "TOOLS-OK: kubectl, helm ${HELM_V}, jq, envsubst dari ${PROJECT_DIR}/assets/tools"

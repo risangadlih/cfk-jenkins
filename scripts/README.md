@@ -14,11 +14,13 @@
 | `generate-crds.sh` | `scripts/` | Pipeline deploy dan runbook, render CR |
 | `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
 | `render-dev-env.sh` | `scripts/` | Semua job Jenkins, rakit envfile |
-| `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `confluent-dev-bootstrap`; verifikasi Nexus, seed PVC |
+| `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `confluent-dev-bootstrap`; mode DRY-RUN, APPLY, TEARDOWN |
 | `verify-pki.sh` | `scripts/` | Job deploy mode APPLY, verifikasi Secret TLS |
 | `verify-pvc-tools.sh` | `scripts/` | Semua job pipeline, cek tool dan Helm di PVC |
 | `verify-registry-images.sh` | `scripts/` | Job deploy, cek image di Nexus |
 
 Script di `scripts/` dipanggil pipeline atau runbook. Job bootstrap `confluent-dev-bootstrap` memakai
 `seed-nexus-pvc.sh` dengan credential Jenkins `nexus-uploader` lewat netrc, tanpa
-password di argumen perintah.
+password di argumen perintah. Mode `DRY-RUN` hanya memverifikasi Nexus dan checksum,
+`APPLY` menyalin 3 tool, helm, dan 2 chart ke PVC, `TEARDOWN` melepas file seed tanpa
+akses Nexus.

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "docs/runbook-confluent-dev-v0.11.4.md"
+RUNBOOK = ROOT / "docs/runbook-confluent-dev-v0.11.5.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,20 +34,20 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.11.4.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.11.4", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.11.5.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.11.5", t)
 
     def test_versioning_dan_backup_runbook(self):
         aktif = sorted(p.name for p in (ROOT / "docs").glob("runbook-confluent-dev-v*.md"))
-        self.assertEqual(aktif, ["runbook-confluent-dev-v0.11.4.md"])
+        self.assertEqual(aktif, ["runbook-confluent-dev-v0.11.5.md"])
         backup = ROOT / "docs" / "backup-runbook"
         self.assertTrue(backup.is_dir())
-        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.11.3.md-*")))
+        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.11.4.md-*")))
         gi = (ROOT / ".gitignore").read_text()
         self.assertIn("backup-*/", gi)
 
     def test_penjelasan_file_pki(self):
-        t = (ROOT / "docs/runbook-confluent-dev-v0.11.4.md").read_text()
+        t = (ROOT / "docs/runbook-confluent-dev-v0.11.5.md").read_text()
         self.assertIn("`fullchain.pem` berisi sertifikat server lalu sertifikat intermediate CA", t)
         self.assertIn("`cacerts.pem` berisi sertifikat root CA", t)
         self.assertIn("`privkey.pem` adalah private key pasangan `fullchain.pem`", t)
@@ -171,7 +171,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("${REGISTRY}", dep)
         self.assertNotIn('NS="${TEARDOWN_NS', tea)
         self.assertIn("TEARDOWN_NS tidak didukung", tea)
-        rb = (ROOT / "docs/runbook-confluent-dev-v0.11.4.md").read_text()
+        rb = (ROOT / "docs/runbook-confluent-dev-v0.11.5.md").read_text()
         self.assertNotIn("TEARDOWN_NS:-", rb)
         self.assertIn("Job menolak `TEARDOWN_NS`", rb)
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
@@ -275,16 +275,16 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("TRAEFIK_CONFIRM", t)
         self.assertIn("TRAEFIK_TEARDOWN_CONFIRM", t)
         urut = ["## 0.0 Prasyarat platform", "## 0.1 Sertifikat PKI", "## 0.2 Tool agent Jalur B",
-                "## 0.2b Mirror image agent ke Nexus", "## 0.3 Pod template", "## 0.4 Repo GitLab",
-                "## 0.5 Credential GitLab dan Nexus uploader",
-                "## 0.6 Nilai environment dev lewat GitLab", "## 0.7 Credential dev-secrets-env",
+                "## 0.2b Mirror image agent ke Nexus", "## 0.3 Pod template", "## 0.4 Repo GitHub",
+                "## 0.5 Credential GitHub dan Nexus uploader",
+                "## 0.6 Nilai environment dev lewat GitHub", "## 0.7 Credential dev-secrets-env",
                 "## 0.7d Staging artefak ke Nexus", "## 0.7e Job bootstrap confluent-dev-bootstrap",
                 "## 0.8 Buat 7 job dev",
                 "## 0.9 Verifikasi tujuh job dev", "## 0.10 Job pertama: preflight"]
         pos = [t.find(h) for h in urut]
         self.assertNotIn(-1, pos, [h for h, p2 in zip(urut, pos) if p2 == -1])
         self.assertEqual(pos, sorted(pos), "urutan Section 0 salah")
-        self.assertIn("Import project > Repo by URL", t)
+        self.assertIn("Import repository", t)
         self.assertNotIn("git push", t)
         for key in ("REGISTRY_PASS", "TRAEFIK_DASHBOARD_PASS"):
             self.assertIn(key, t, key)
@@ -311,7 +311,7 @@ class DevRegressionTests(unittest.TestCase):
             self.assertIn(w, t, w)
         self.assertNotIn("GRAFANA_ADMIN_PASS", t)
         self.assertNotIn("MONITORING_TEARDOWN_CONFIRM", t)
-        self.assertIn("tool statis, chart, plugin, dan aset lain dari `${PROJECT_DIR}/assets`", t)
+        self.assertIn("tool statis, chart, dan aset lain dari `${PROJECT_DIR}/assets`", t)
         for f in (ROOT / "jenkins").glob("Jenkinsfile-*"):
             j = f.read_text()
             self.assertIn("REPO_DIR", j, f.name)
@@ -371,10 +371,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("checkout scm", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
         self.assertIn("credential `dev-secrets-env`", t)
         self.assertIn("cflt-agent", t)
-        for w in ("Access Tokens", "Token name", "read_repository",
-                  "Create personal access token", "Username with password",
+        for w in ("Tokens (classic)", "Token name", "Generate token",
+                  "Username with password",
                   "Select a type of credential", "Next", "Scope", "Description", "Create",
-                  "gitlab-cfk-read", "nexus-uploader", "gitlab.com",
+                  "gitlab-cfk-read", "nexus-uploader",
+                  "https://github.com/risangadlih/cfk-jenkins",
                   "raw-hosted/tools/<name>", "helm-hosted/<name>.tgz",
                   "raw-hosted/connectors/<zip>", "confluent-dev-bootstrap", "v3.19.5",
                   "21 rolebinding terkelola"):
@@ -382,9 +383,9 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("MONITORING_CONFIRM", t)
         self.assertNotIn("GRAFANA_ADMIN_PASS", t)
         self.assertNotIn("Fine-grained tokens", t)
-        self.assertIn("personal_access_tokens", t)
+        self.assertIn("managing-your-personal-access-tokens", t)
         self.assertIn("plugins.jenkins.io/credentials", t)
-        self.assertIn("repository/files/edit", t)
+        self.assertIn("editing-files", t)
         self.assertIn("semua pod READY dan Running", t)
         self.assertIn("tanpa perintah terminal", t)
         self.assertNotIn("CONFIG_FILE", t)
@@ -410,13 +411,16 @@ class DevRegressionTests(unittest.TestCase):
                     "`env/dev-secrets.env`", "`certs/`", "`assets/tools/`",
                     "`assets/charts/*.tgz`", "`assets/plugins/*.zip`", "`work/`"):
             self.assertIn(lst, t, lst)
-        self.assertIn("read_repository", t)
+        self.assertIn("Generate token", t)
         self.assertIn("gitlab-cfk-read", t)
         self.assertIn("nexus-uploader", t)
         seed = (ROOT / "scripts/seed-nexus-pvc.sh").read_text()
-        for w in ("raw-hosted", "helm-hosted", "repository/raw-hosted/", "connectors",
-                  "check_repos", "GAGAL SEED: artefak"):
+        for w in ("raw-hosted", "helm-hosted", "repository/raw-hosted/",
+                  "check_repos", "GAGAL SEED: artefak", "DRY-RUN", "APPLY", "TEARDOWN",
+                  "TEARDOWN-OK", "DRY-RUN-OK"):
             self.assertIn(w, seed, w)
+        self.assertNotIn("confluentinc-kafka-connect", seed)
+        self.assertNotIn("assets/plugins", seed)
         for bad in ("raw.directory", "raw.asset1", "helm.asset", "nexus://",
                     "dpkg-deb", "ar x", "https://dl.k8s.io", "https://github.com/jqlang",
                     "https://deb.debian.org", "https://get.helm.sh"):
@@ -431,6 +435,18 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("SEED-VERIFY-OK", js)
         self.assertIn("verify-pvc-tools.sh", js)
         self.assertNotIn("string(credentialsId:", js)
+        for w in ("BOOTSTRAP_MODE", "DRY-RUN", "APPLY", "TEARDOWN", "BOOTSTRAP_MODE=\"TEARDOWN\""):
+            self.assertIn(w, js, w)
+        self.assertNotIn("SHA256SUMS-connectors", js)
+        chk = (ROOT / "scripts/pre-deployment-checklist.sh").read_text()
+        self.assertIn('S8-plugins-local WARN SKIP', chk)
+        self.assertIn('S8-plugins-sum WARN WARN', chk)
+        self.assertIn('S8-plugins-anon WARN WARN', chk)
+        self.assertNotIn('S8-plugins-local CRITICAL', chk)
+        vfy = (ROOT / "scripts/verify-pvc-tools.sh").read_text()
+        self.assertIn("printf '${X}' | X=ok", vfy)
+        self.assertNotIn("envsubst\" --version", vfy)
+        self.assertNotIn("version: 41.7.1", (ROOT / "jenkins/Jenkinsfile-traefik-dev-deploy").read_text())
         seed_genv = (ROOT / "scripts/render-dev-env.sh").read_text()
         self.assertIn("GAGAL: envfile memuat placeholder", seed_genv)
         self.assertIn("seed-nexus-pvc.sh", (ROOT / "scripts/README.md").read_text())
