@@ -95,15 +95,6 @@ metrics:
     entryPoint: metrics
     addServicesLabels: true
 
-tlsOptions:
-  default:
-    minVersion: VersionTLS12
-
-tlsStore:
-  default:
-    defaultCertificate:
-      secretName: traefik-tls
-
 extraObjects:
   - apiVersion: traefik.io/v1alpha1
     kind: Middleware
