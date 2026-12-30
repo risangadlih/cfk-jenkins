@@ -1,5 +1,4 @@
 // Jenkinsfile-confluent-dev-deploy
-// Jenkinsfile-confluent-dev-deploy
 // Prerequisite:
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
 //   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
@@ -9,11 +8,10 @@
 //   - Traefik dev dipasang job traefik-dev-deploy sebelum job ini
 //   - Ruang lingkup: operator CFK, Kafka/KRaft, plugin Connect, komponen, dan routing.
 
-// Parameter DEPLOY_CONFIRM (StringParameterDefinition di config job):
+// Parameter DEPLOY_CONFIRM (ChoiceParameterDefinition di config job):
 //   PLAN (default) = hanya envsubst, validasi CR, tidak apply
 //   APPLY = jalankan seluruh pipeline sampai komponen + routing siap
-// Parameter dikelola via config job (bukan properties()), karena
-// ChoiceParameterDefinition di Jenkins 2.580.1 gagal deserialisasi (JEP-200).
+// Parameter dikelola via config job (bukan properties()).
 // PROJECT_DIR dibaca dari env job/agent; default /opt/confluent-permata (env-agnostic).
 
 node('cflt-agent') {
@@ -252,6 +250,17 @@ set +x
         }
       }
 
+
+      stage('Kunci lintas job') {
+        if (env.DEPLOY_CONFIRM == 'APPLY') {
+          sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          NAMESPACE="${NAMESPACE}" BUILD_TAG="${BUILD_TAG}" LOCK_TTL=10800 bash "${REPO_DIR}/scripts/dev-lock.sh" acquire
+          '''
+        }
+      }
 
       stage('Registry gate') {
         sh '''
@@ -618,6 +627,9 @@ set +x
       '''
       throw err
     } finally {
+      if (env.DEPLOY_CONFIRM == 'APPLY') {
+        sh 'set +x; . "${ENVFILE}" 2>/dev/null || true; NAMESPACE="${NAMESPACE:-epslog}" BUILD_TAG="${BUILD_TAG}" bash "${REPO_DIR}/scripts/dev-lock.sh" release || true'
+      }
       sh 'set +x; . "${ENVFILE}" && kubectl -n "${NAMESPACE}" get kraftcontroller,kafka || true'
       sh '''
 set +x

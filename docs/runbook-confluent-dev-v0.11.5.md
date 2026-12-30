@@ -470,7 +470,7 @@ Referensi:
 5. Buka **Console Output**, cek urutan Section 2a sampai 10.
 
 Ekspektasi:
-- Section 2a menghapus application resources sesuai doc `co-delete-deployment` (ClusterLink, ConfluentRolebinding, Connector, KafkaTopic, SchemaExporter, Schema, KafkaRestClass, USMAgent), lalu Section 2b komponen, Kafka, dan KRaftController.
+- Section 2a menghapus application resources sesuai doc `co-delete-deployment` (ClusterLink, ConfluentRolebinding non-internal, Connector, KafkaTopic, SchemaExporter, Schema, USMAgent) dan pod `test-client`; Section 2b menghapus komponen; Section 2c menunggu ConfluentRolebinding bersih lalu menghapus KafkaRestClass; Section 2d menghapus Kafka dan KRaftController. Binding `internal-*` dikelola operator dan tidak dihapus manual.
 - Section 3 mencetak `Namespace clean: tidak ada resource Confluent tersisa`; bila ada sisa, build gagal dan mencetak daftar resource untuk patch finalizer manual (Opsi A).
 - Section 2e menghapus route Traefik Confluent (`kafka-*-tcp`, `controlcenter-http`, `controlcenter-transport`) dan Service `kafka-bootstrap`.
 - Section 5 mencetak `Operator CFK dihapus`; Section 7 mencetak `Namespace epslog dipertahankan: release Traefik masih terpasang` atau `Namespace epslog sudah hilang` bila Traefik tidak ada.

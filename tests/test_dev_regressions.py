@@ -262,6 +262,13 @@ class DevRegressionTests(unittest.TestCase):
         self.assertLess(pos_krc, pos_kafka, "Kafka dihapus sebelum KafkaRestClass")
         self.assertIn("KafkaRestClass TIDAK dihapus", tea)
         self.assertIn("patch manual finalizer", tea)
+        self.assertNotIn("controlcenter-tls \\\n", tea)
+        self.assertIn('delete pod test-client --ignore-not-found', tea)
+        self.assertIn('dev-lock.sh" acquire', tea)
+        self.assertIn('dev-lock.sh" release', tea)
+        dep_lock = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
+        self.assertIn('dev-lock.sh" acquire', dep_lock)
+        self.assertIn('dev-lock.sh" release', dep_lock)
         # Teardown lain juga wajib PATH tool
         for name in ("Jenkinsfile-traefik-dev-teardown", "Jenkinsfile-confluent-dev-teardown"):
             t = (ROOT / "jenkins" / name).read_text()

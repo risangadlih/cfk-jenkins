@@ -3,8 +3,9 @@
 // Bila namespace dipakai bersama Traefik, namespace dipertahankan untuk Traefik.
 // TIDAK menyentuh Traefik, Jenkins controller, PVC infra, atau data di node.
 // Urutan hapus mengikuti doc co-delete-deployment:
-//   1. Application resources (ClusterLink, ConfluentRolebinding, Connector,
-//      KafkaTopic, SchemaExporter, Schema, KafkaRestClass, USMAgent)
+//   1. Application resources (ClusterLink, ConfluentRolebinding non-internal,
+//      Connector, KafkaTopic, SchemaExporter, Schema, USMAgent); KafkaRestClass
+//      dihapus setelah semua ConfluentRolebinding hilang (Section 2c)
 //   2. Component CRs (Connect, ControlCenter, KafkaRestProxy, KsqlDB, SchemaRegistry)
 //   3. Kafka, lalu KRaftController
 //   4. Tunggu resource Confluent clean
@@ -65,6 +66,21 @@ set +x
         '''
       }
 
+      stage('Kunci lintas job') {
+        if (env.TEARDOWN_CONFIRM == 'DELETE') {
+          sh '''
+set +x
+          set -eu
+          . "${ENVFILE}"
+          if kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1; then
+            NAMESPACE="${NAMESPACE}" BUILD_TAG="${BUILD_TAG}" LOCK_TTL=10800 bash "${REPO_DIR}/scripts/dev-lock.sh" acquire
+          else
+            echo "LOCK dilewati: namespace ${NAMESPACE} belum ada"
+          fi
+          '''
+        }
+      }
+
       stage('Snapshot awal (Section 0)') {
         sh '''
 set +x
@@ -119,6 +135,7 @@ set +x
                   kubectl -n "${NAMESPACE}" delete "${RB}" --ignore-not-found --wait=true --timeout=180s
                 done
               fi
+              kubectl -n "${NAMESPACE}" delete pod test-client --ignore-not-found --wait=true --timeout=120s
               echo "Application resources Confluent dihapus (KafkaRestClass dipertahankan)"
             '''
           }
@@ -256,7 +273,7 @@ set +x
               echo "[DELETE] Menghapus secret TLS..."
               kubectl -n "${NAMESPACE}" delete secret --ignore-not-found \
                   kafka-tls kraftcontroller-tls schemaregistry-tls connect-tls \
-                  ksqldb-tls controlcenter-tls \
+                  ksqldb-tls controlcenter-tls
               echo "Secret Confluent dihapus"
             '''
           }
@@ -480,6 +497,9 @@ set +x
       '''
       throw err
   } finally {
+      if (env.TEARDOWN_CONFIRM == 'DELETE') {
+        sh 'set +x; . "${ENVFILE}" 2>/dev/null || true; NAMESPACE="${NAMESPACE:-epslog}" BUILD_TAG="${BUILD_TAG}" bash "${REPO_DIR}/scripts/dev-lock.sh" release || true'
+      }
       sh 'set +x; . "${ENVFILE}" 2>/dev/null && kubectl -n "${NAMESPACE}" get kafka,kraftcontroller || true'
       sh 'set +x; rm -f "${ENVFILE}"'
   }
