@@ -21,7 +21,7 @@ docker.io/confluentinc/confluent-observer-container:3.3.1
 docker.io/jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21
 
 # Ingress
-docker.io/library/traefik:v3.7.13
+docker.io/library/traefik:v3.7.14
 
 
 # Utilitas

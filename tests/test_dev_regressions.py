@@ -136,7 +136,7 @@ class DevRegressionTests(unittest.TestCase):
                  "cp-ksqldb-server:8.3.2", "cp-enterprise-control-center-next-gen:2.6.1",
                  "confluent-operator:0.1718.99", "confluent-init-container:3.3.1",
                  "confluent-observer-container:3.3.1", "inbound-agent:3398.v6017b_7079644-1-jdk21",
-                 "library/traefik:v3.7.13", "cp-enterprise-prometheus:2.6.1",
+                 "library/traefik:v3.7.14", "cp-enterprise-prometheus:2.6.1",
                  "cp-enterprise-alertmanager:2.6.1", "curl:8.10.0"]
         for i in wajib:
             self.assertIn(i, t, i)
