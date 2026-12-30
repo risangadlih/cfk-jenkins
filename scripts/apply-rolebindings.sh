@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apply-rolebindings.sh - Terapkan 15 ConfluentRoleBinding secara idempoten.
+# apply-rolebindings.sh - Terapkan 21 ConfluentRoleBinding secara idempoten.
 # Validasi server dulu sebelum hapus apa pun. Hanya binding terkelola yang
 # ERROR atau c3-* (scope C3 pernah berubah) yang dihapus lalu dibuat ulang.
 set -euo pipefail

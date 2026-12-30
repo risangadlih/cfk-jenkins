@@ -54,13 +54,26 @@ PASS=${PASS:-0}; FAIL=${FAIL:-0}
 [ "${PASS}" -gt 0 ] || { echo "FAIL: suite tidak melaporkan cek PASS"; FAIL=$((FAIL+1)); }
 [ "${SUITE_RC}" -eq 0 ] || { echo "FAIL: suite rc=${SUITE_RC}"; FAIL=$((FAIL+1)); }
 
-echo "### 2b/3 RBAC rolebinding (dari host, pakai kubectl)"
-RBN=$(kubectl -n "${NS}" get confluentrolebinding --no-headers -o custom-columns=ST:.status.state 2>/dev/null | grep -c CREATED || true)
-if [ "${RBN}" -ge 4 ]; then
-  echo "PASS: RBAC rolebinding CREATED (${RBN})"
+echo "### 2b/3 RBAC rolebinding ftest (dari host, pakai kubectl)"
+RB_PRINCIPAL="${RBAC_PRINCIPAL:-cflt_adm}"
+RB_BAD=0
+for B in sr-ftest-devwrite-subject sr-ftest-devread-subject sr-ftest-resourceowner-subject \
+         connect-ftest-resourceowner connect-ftest-devmanage connect-ftest-devwrite connect-ftest-devread \
+         ksql-ftest-devmanage ksql-ftest-devwrite ksql-ftest-devread; do
+  STATE=$(kubectl -n "${NS}" get confluentrolebinding "${B}" \
+    -o jsonpath='{.spec.principal.name}/{.status.state}' 2>/dev/null || true)
+  if [ "${STATE}" = "${RB_PRINCIPAL}/CREATED" ]; then
+    echo "OK: ${B} ${STATE}"
+  else
+    echo "FAIL: ${B} ${STATE:-TIDAK ADA}"
+    RB_BAD=$((RB_BAD+1))
+  fi
+done
+if [ "${RB_BAD}" -eq 0 ]; then
+  echo "PASS: 10 rolebinding ftest CREATED principal ${RB_PRINCIPAL}"
   PASS=$((PASS+1))
 else
-  echo "FAIL: RBAC rolebinding tervalidasi: ${RBN}"
+  echo "FAIL: ${RB_BAD} rolebinding ftest tidak siap"
   FAIL=$((FAIL+1))
 fi
 

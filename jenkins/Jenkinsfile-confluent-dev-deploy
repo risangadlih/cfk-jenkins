@@ -4,7 +4,7 @@
 //   - Plugin: kubernetes, workflow-aggregator, git, git-client, configuration-as-code
 //   - Agent image standar jenkins/inbound-agent; tool statis distage ke PVC (stage Tools)
 //   - Aset project di PVC confluent-project, dipasang di PROJECT_DIR (env, default /opt/confluent-permata)
-//     12 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
+//     2 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
 //     Pipeline merakit keduanya ke ${WORKSPACE}/.env.dev lalu menghapusnya.
 //   - Traefik dev dipasang job traefik-dev-deploy sebelum job ini
 //   - Ruang lingkup: operator CFK, Kafka/KRaft, plugin Connect, komponen, dan routing.
@@ -25,7 +25,7 @@ node('cflt-agent') {
   def ENVFILE = "${WORKSPACE}/.env.dev"
   echo "DEPLOY_CONFIRM mode: ${CONFIRM}"
   echo "PROJECT_DIR: ${PROJECT_DIR}"
-  // 12 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
+  // 2 kunci rahasia di Jenkins Secret file credential dev-secrets-env.
   // Doc CFK minta Helm 3. Binary staged di assets/tools/helm3 didahulukan dari PATH.
   withCredentials([
     file(credentialsId: (env.SECRETS_ID ?: 'dev-secrets-env'), variable: 'DEV_SECRETS'),

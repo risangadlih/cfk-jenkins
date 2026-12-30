@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# delete-rolebindings-managed.sh - Hapus 15 ConfluentRoleBinding yang dikelola
+# delete-rolebindings-managed.sh - Hapus 21 ConfluentRoleBinding yang dikelola
 # job RBAC, nama diambil dari crds/rbac-rolebindings.yaml.template.
 # Binding internal-* (operator) dan -ftest- (job functional) tidak disentuh.
 # KafkaRestClass default tidak disentuh.

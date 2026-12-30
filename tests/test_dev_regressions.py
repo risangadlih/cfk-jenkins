@@ -758,6 +758,11 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn('[ "${PASS}" -gt 0 ]', run)
         self.assertIn("exec -i", run)
         self.assertNotIn("exec test-client -- env", run)
+        self.assertIn('RB_PRINCIPAL="${RBAC_PRINCIPAL:-cflt_adm}"', run)
+        self.assertIn("${B} ${STATE:-TIDAK ADA}", run)
+        self.assertIn("10 rolebinding ftest CREATED", run)
+        for n in ("sr-ftest-devwrite-subject", "connect-ftest-resourceowner", "ksql-ftest-devread"):
+            self.assertIn(n, run)
         dt = (ROOT / "tests/delete-functional-test.sh").read_text()
         self.assertIn("list_valid()", dt)
         self.assertIn('list_valid "$RS" && ! has_name', dt)
