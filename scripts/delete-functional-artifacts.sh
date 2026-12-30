@@ -8,7 +8,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
-. "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
+ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+[ -f "${ENV_FILE}" ] || { echo "GAGAL: ${ENV_FILE} tidak ada. Salin env/.env.dev.template lalu isi."; exit 1; }
+. "${ENV_FILE}"
 NS="${NAMESPACE:?NAMESPACE wajib diisi}"
 KSQ_POD="${KSQL_POD:-ksqldb-0}"
 

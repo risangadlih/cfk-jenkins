@@ -719,7 +719,24 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("env/.env.permata", g)
         self.assertNotIn(".confluent.env", g)
         self.assertIn("env/.env.dev", g)
+        self.assertIn(".env.dev", g)
+        self.assertNotIn(".env.permata", g)
         self.assertIn("!crds/*.yaml.template", g)
+
+    def test_tanpa_fallback_env_permata(self):
+        aktif = list((ROOT / "scripts").glob("*.sh")) + list((ROOT / "tests").glob("*.sh"))
+        aktif += list((ROOT / "jenkins").glob("Jenkinsfile*")) + [RUNBOOK]
+        for f in aktif:
+            self.assertNotIn(".env.permata", f.read_text(), f.relative_to(ROOT))
+        helper = (ROOT / "scripts/render-dev-env.sh").read_text()
+        self.assertIn("ENVFILE:-${REPO_DIR}/env/.env.dev", helper)
+        for f in ("scripts/apply-rolebindings.sh", "scripts/delete-rolebindings-managed.sh",
+                  "scripts/apply-ftest-rolebindings.sh", "scripts/delete-rolebindings-ftest.sh",
+                  "scripts/delete-functional-artifacts.sh", "scripts/verify-registry-images.sh",
+                  "tests/run-functional-test.sh"):
+            self.assertIn("${PROJECT_DIR}/env/.env.dev", (ROOT / f).read_text(), f)
+        self.assertIn("${PROJECT_DIR}/env/.env.dev",
+                      (ROOT / "scripts/pre-deployment-checklist.sh").read_text())
 
 
     def test_test_client_tanpa_kunci_server(self):

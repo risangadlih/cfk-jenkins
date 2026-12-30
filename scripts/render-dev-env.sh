@@ -4,7 +4,7 @@ set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-/opt/confluent-permata}"
 REPO_DIR="${REPO_DIR:-$(pwd)}"
-ENVFILE="${ENVFILE:-${REPO_DIR}/.env.dev}"
+ENVFILE="${ENVFILE:-${REPO_DIR}/env/.env.dev}"
 DEV_SECRETS="${DEV_SECRETS:-}"
 TPL="${REPO_DIR}/env/.env.dev.template"
 SECRET_KEYS='REGISTRY_PASS|TRAEFIK_DASHBOARD_PASS'

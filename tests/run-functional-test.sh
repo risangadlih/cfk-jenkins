@@ -10,11 +10,13 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
-. "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
+ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+[ -f "${ENV_FILE}" ] || { echo "GAGAL: ${ENV_FILE} tidak ada. Salin env/.env.dev.template lalu isi."; exit 1; }
+. "${ENV_FILE}"
 NS="${NAMESPACE}"
 KSQ_POD="${KSQL_POD:-ksqldb-0}"
 KSQL_USER="${RBAC_PRINCIPAL:-cflt_adm}"
-KSQL_PASS="${NEXUS_PASS:?NEXUS_PASS wajib diisi di .env.permata}"
+KSQL_PASS="${NEXUS_PASS:?NEXUS_PASS wajib diisi di env/.env.dev}"
 KS_URL="https://ksqldb.${NS}.svc.cluster.local:8088"
 
 echo "### 1/3 Siapkan ksql CLI config di ${KSQ_POD} (selalu ditulis ulang)"

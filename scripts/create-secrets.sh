@@ -49,12 +49,12 @@ kubectl() {
   "${KUBECTL_BIN}" "${args[@]}"
 }
 
-: "${NAMESPACE:?Set NAMESPACE in .env.permata}"
-: "${REGISTRY:?Set REGISTRY in .env.permata}"
-: "${LDAP_SEARCH_USER:?Set LDAP_SEARCH_USER in .env.permata}"
-: "${TRAEFIK_NAMESPACE:?Set TRAEFIK_NAMESPACE in .env.permata}"
-: "${LOCAL_PATH_NAMESPACE:?Set LOCAL_PATH_NAMESPACE in .env.permata}"
-: "${CERT_MANAGER_NAMESPACE:?Set CERT_MANAGER_NAMESPACE in .env.permata}"
+: "${NAMESPACE:?Set NAMESPACE in env/.env.dev}"
+: "${REGISTRY:?Set REGISTRY in env/.env.dev}"
+: "${LDAP_SEARCH_USER:?Set LDAP_SEARCH_USER in env/.env.dev}"
+: "${TRAEFIK_NAMESPACE:?Set TRAEFIK_NAMESPACE in env/.env.dev}"
+: "${LOCAL_PATH_NAMESPACE:?Set LOCAL_PATH_NAMESPACE in env/.env.dev}"
+: "${CERT_MANAGER_NAMESPACE:?Set CERT_MANAGER_NAMESPACE in env/.env.dev}"
 
 # Helper: buat pull-secret registry di satu namespace.
 create_pull_secret() {
@@ -82,12 +82,12 @@ if [ "${PULL_SECRETS_ONLY:-0}" = "1" ]; then
   exit 0
 fi
 
-# Non-interaktif: semuanya dibaca dari .env.permata yang sudah disource
+# Non-interaktif: semuanya dibaca dari env/.env.dev yang sudah disource
 # (oleh runbook maupun oleh blok source di atas). Tidak ada prompt.
-: "${REGISTRY_USER:?Set REGISTRY_USER in .env.permata}"
-: "${REGISTRY_PASS:?Set REGISTRY_PASS in .env.permata}"
-: "${NEXUS_PASS:?Set NEXUS_PASS in .env.permata}"
-: "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in .env.permata}"
+: "${REGISTRY_USER:?Set REGISTRY_USER in env/.env.dev}"
+: "${REGISTRY_PASS:?Set REGISTRY_PASS in env/.env.dev}"
+: "${NEXUS_PASS:?Set NEXUS_PASS in env/.env.dev}"
+: "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in env/.env.dev}"
 if [ "${TRAEFIK_DASHBOARD_PASS}" = "${NEXUS_PASS}" ]; then
   echo "GAGAL: TRAEFIK_DASHBOARD_PASS harus berbeda dari NEXUS_PASS." >&2
   exit 1
@@ -261,8 +261,8 @@ kubectl create secret tls traefik-tls \
   --key="${CERT_PRIVKEY}" \
   --dry-run=client -o yaml | kubectl apply -f -
 # Kredensial dashboard Traefik. Format file users: user:hash (bcrypt/apr1).
-: "${TRAEFIK_DASHBOARD_USER:?Set TRAEFIK_DASHBOARD_USER in .env.permata}"
-: "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in .env.permata}"
+: "${TRAEFIK_DASHBOARD_USER:?Set TRAEFIK_DASHBOARD_USER in env/.env.dev}"
+: "${TRAEFIK_DASHBOARD_PASS:?Set TRAEFIK_DASHBOARD_PASS in env/.env.dev}"
 DASH_HASH=$(openssl passwd -apr1 "${TRAEFIK_DASHBOARD_PASS}")
 kubectl create secret generic traefik-dashboard-auth \
   --namespace="${TRAEFIK_NAMESPACE}" \

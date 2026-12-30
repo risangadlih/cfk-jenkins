@@ -38,7 +38,7 @@ done
 
 # Jangan cetak kredensial envfile ke console.
 set +x
-ENVFILE="${ENVFILE:-${PROJECT_DIR}/.env.permata}"
+ENVFILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
 if [ ! -f "${ENVFILE}" ]; then
   echo "GAGAL: ${ENVFILE} tidak ada"
   exit 2
@@ -116,7 +116,7 @@ for V in NAMESPACE CFK_NAMESPACE TRAEFIK_NAMESPACE DOMAIN INGRESS_VIP \
   eval "VAL=\${${V}:-}"
   [ -n "${VAL}" ] || MISSING_VARS="${MISSING_VARS} ${V}"
 done
-if [ -z "${MISSING_VARS}" ]; then emit_pipe S0-env CRITICAL PASS ".env.permata lengkap"; else emit_pipe S0-env CRITICAL FAIL "variabel kosong:${MISSING_VARS}"; fi
+if [ -z "${MISSING_VARS}" ]; then emit_pipe S0-env CRITICAL PASS "env/.env.dev lengkap"; else emit_pipe S0-env CRITICAL FAIL "variabel kosong:${MISSING_VARS}"; fi
 
 # ---------- Stage 1: environment dan versi ----------
 CHART="${PROJECT_DIR}/assets/charts/confluent-for-kubernetes-0.1718.99.tgz"

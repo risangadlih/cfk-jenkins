@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # verify-registry-images.sh - Pastikan semua image proyek ada di registry aktif.
-# Sumber daftar: assets/images.txt. Registry dan kredensial: .env.permata.
+# Sumber daftar: assets/images.txt. Registry dan kredensial: env/.env.dev.
 # Pemakaian: bash scripts/verify-registry-images.sh [REGISTRY]
 set -euo pipefail
 
@@ -15,7 +15,9 @@ curl_auth() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "${SCRIPT_DIR}")"
 # shellcheck source=/dev/null
-. "${ENVFILE:-${PROJECT_DIR}/.env.permata}"
+ENV_FILE="${ENVFILE:-${PROJECT_DIR}/env/.env.dev}"
+[ -f "${ENV_FILE}" ] || { echo "GAGAL: ${ENV_FILE} tidak ada. Salin env/.env.dev.template lalu isi."; exit 1; }
+. "${ENV_FILE}"
 
 TARGET="${1:-${REGISTRY}}"
 SCHEME="${REGISTRY_SCHEME:-https}"

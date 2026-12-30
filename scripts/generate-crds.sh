@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# generate-crs.sh - Render CR dari template dengan variabel dari .env.permata.
-# Jalankan ulang setelah mengubah .env.permata agar CR mengikuti sumber kebenaran.
+# generate-crds.sh - Render CR dari template dengan variabel dari env/.env.dev.
+# Jalankan ulang setelah mengubah env/.env.dev agar CR mengikuti sumber kebenaran.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
