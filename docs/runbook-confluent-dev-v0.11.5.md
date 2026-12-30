@@ -342,7 +342,7 @@ Referensi:
 4. Klik **Console Output**, cek baris `VIP menjawab HTTP`.
 
 Ekspektasi:
-- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `epslog`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `epslog`; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
+- Job `Success`; Secret `traefik-tls`, `traefik-dashboard-auth`, `local-registry` di `epslog`; Deployment Traefik Ready dengan externalIPs `192.168.0.81`, provider `kubernetesCRD.namespaces` hanya `epslog`; dashboard dev memakai host `traefik-dev.${DOMAIN}` dan diakses lewat VIP dev `192.168.0.81`, bukan host `traefik.${DOMAIN}` milik platform; wildcard diambil dari credential `dev-pki-fullchain` dan `dev-pki-privkey`; stage `Tools` mencetak `TOOLS-OK`. Pipeline dev tidak membuat atau mengubah apa pun di namespace `traefik`, `jenkins`, atau route Jenkins.
 
 # Section 2 Confluent for Kubernetes
 

@@ -154,6 +154,9 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("traefik-41.7.1.tgz", dep)
         self.assertIn("dev-pki-fullchain", dep)
         self.assertIn("traefik-dashboard-auth", dep)
+        vals = (ROOT / "values/traefik-values.yaml").read_text()
+        self.assertIn("matchRule: Host(`traefik-dev.${DOMAIN}`)", vals)
+        self.assertNotIn("matchRule: Host(`traefik.${DOMAIN}`)", vals)
         man = (ROOT / "assets/tools.sha256").read_text()
         for f in ("kubectl", "jq", "envsubst"):
             self.assertIn(f, man)
