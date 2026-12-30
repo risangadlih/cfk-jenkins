@@ -374,7 +374,7 @@ class DevRegressionTests(unittest.TestCase):
         for w in ("Tokens (classic)", "Token name", "Generate token",
                   "Username with password",
                   "Select a type of credential", "Next", "Scope", "Description", "Create",
-                  "gitlab-cfk-read", "nexus-uploader",
+                  "github-cfk-jenkins-read", "nexus-uploader",
                   "https://github.com/risangadlih/cfk-jenkins",
                   "raw-hosted/tools/<name>", "helm-hosted/<name>.tgz",
                   "raw-hosted/connectors/<zip>", "confluent-dev-bootstrap", "v3.19.5",
@@ -403,7 +403,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertNotIn("helm uninstall", t)
         self.assertNotIn("```", t)
 
-    def test_gitlab_nexus_dev_seed_dan_placeholder(self):
+    def test_github_nexus_dev_seed_dan_placeholder(self):
         t = RUNBOOK.read_text()
         for lst in ("`jenkins/`", "`scripts/`", "`crds/`", "`values/`", "`env/.env.dev.template`",
                     "`assets/*.sha256`", "`assets/images.txt`",
@@ -412,7 +412,7 @@ class DevRegressionTests(unittest.TestCase):
                     "`assets/charts/*.tgz`", "`assets/plugins/*.zip`", "`work/`"):
             self.assertIn(lst, t, lst)
         self.assertIn("Generate token", t)
-        self.assertIn("gitlab-cfk-read", t)
+        self.assertIn("github-cfk-jenkins-read", t)
         self.assertIn("nexus-uploader", t)
         seed = (ROOT / "scripts/seed-nexus-pvc.sh").read_text()
         for w in ("raw-hosted", "helm-hosted", "repository/raw-hosted/",

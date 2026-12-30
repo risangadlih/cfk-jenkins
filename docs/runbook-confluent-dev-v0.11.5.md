@@ -135,7 +135,7 @@ Langkah:
 
 1. Buka **Manage Jenkins > Credentials > System > Global > Add Credentials**.
 2. Pilih **Username with password**, klik **Next**, lalu **Scope** = **Global**.
-3. Isi **Username** `<GITHUB-SERVICE-ACCOUNT>`, **Password** token GitHub, **ID** `gitlab-cfk-read`, dan **Description** `Token baca repo GitHub cfk-jenkins (ID lama dipertahankan)`.
+3. Isi **Username** `<GITHUB-SERVICE-ACCOUNT>`, **Password** token GitHub, **ID** `github-cfk-jenkins-read`, dan **Description** `Token baca repo GitHub cfk-jenkins`.
 4. Klik **Create**.
 
 ### Credential Jenkins Nexus uploader
@@ -150,7 +150,7 @@ Langkah:
 - Akun uploader Nexus wajib punya privilege `nx-component-upload`, `nx-repository-view-raw-hosted-*-edit`, `nx-repository-view-helm-hosted-*-edit`, `browse`, dan `read` pada kedua repo hosted.
 
 Ekspektasi:
-- Credential `gitlab-cfk-read` dan `nexus-uploader` tampil; token GitHub hanya bisa membaca repo; akun uploader bisa menulis ke `raw-hosted` dan `helm-hosted`.
+- Credential `github-cfk-jenkins-read` dan `nexus-uploader` tampil; token GitHub hanya bisa membaca repo; akun uploader bisa menulis ke `raw-hosted` dan `helm-hosted`.
 
 Referensi:
 - https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
@@ -249,12 +249,12 @@ Langkah:
 
 ## 0.7e Job bootstrap confluent-dev-bootstrap
 
-- Job `confluent-dev-bootstrap` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan tiga credential Jenkins tersedia untuk job ini: `dev-secrets-env`, `gitlab-cfk-read`, `nexus-uploader`. Credential PKI disiapkan di 0.7b.
+- Job `confluent-dev-bootstrap` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan tiga credential Jenkins tersedia untuk job ini: `dev-secrets-env`, `github-cfk-jenkins-read`, `nexus-uploader`. Credential PKI disiapkan di 0.7b.
 
 1. Buka **Jenkins > New Item**, isi nama `confluent-dev-bootstrap`, pilih **Pipeline**, klik **OK**.
 2. Centang **This project is parameterized**, tambah String Parameter `SECRETS_ID` default `dev-secrets-env`, String Parameter `PROJECT_DIR` default `/opt/confluent-permata`, dan Choice Parameter `BOOTSTRAP_MODE` dengan nilai `DRY-RUN`, `APPLY`, `TEARDOWN` (default `DRY-RUN`).
 3. Pada **Pipeline**, pilih **Pipeline script from SCM**, **SCM** = **Git**, **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`.
-4. Pilih **Credentials** `gitlab-cfk-read` (ID lama, isi token GitHub), **Branch** `*/dev`, **Script Path** `jenkins/Jenkinsfile-confluent-dev-bootstrap`, klik **Save**.
+4. Pilih **Credentials** `github-cfk-jenkins-read`, **Branch** `*/dev`, **Script Path** `jenkins/Jenkinsfile-confluent-dev-bootstrap`, klik **Save**.
 5. Klik **Build with Parameters**, pilih `BOOTSTRAP_MODE` = `DRY-RUN`, klik **Build**, tunggu status `Success`.
 6. Ulangi dengan `BOOTSTRAP_MODE` = `APPLY` untuk mengisi PVC, lalu cek `SEED-OK`, `TOOLS-OK`, dan `SEED-VERIFY-OK`.
 7. Untuk melepas file hasil seed dari PVC, pilih `BOOTSTRAP_MODE` = `TEARDOWN` dan cek baris `TEARDOWN-OK`.
@@ -285,7 +285,7 @@ Langkah:
 1. Buka **Jenkins > New Item**, isi nama sesuai tabel, pilih **Pipeline**, klik **OK**.
 2. Centang **This project is parameterized**. Tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
 3. Tambah Choice Parameter sesuai kolom Parameter dan Nilai pada tabel.
-4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`, **Credentials** `gitlab-cfk-read` (ID lama, isi token GitHub), **Branch** `*/dev`, dan **Script Path** sesuai tabel.
+4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://github.com/risangadlih/cfk-jenkins.git`, **Credentials** `github-cfk-jenkins-read`, **Branch** `*/dev`, dan **Script Path** sesuai tabel.
 5. Klik **Save**. Ulangi untuk tujuh baris tabel. Job `confluent-dev-bootstrap` dibuat terpisah di 0.7e.
 6. Untuk job lama, buka **Configure**, hapus parameter Choice yang tidak ada di tabel, lalu klik **Save**.
 
@@ -300,7 +300,7 @@ Langkah:
 | `confluent-pre-deployment-checklist` | `jenkins/Jenkinsfile-confluent-pre-deployment-checklist` | `CHECK_MODE` | `REPORT`, `STRICT` |
 
 Ekspektasi:
-- Checkout memakai HTTPS GitHub dan credential `gitlab-cfk-read` (ID lama, isi token GitHub); file repo dari checkout job; tool statis, chart, dan aset lain dari `${PROJECT_DIR}/assets` hasil `confluent-dev-bootstrap`; plugin connector opsional.
+- Checkout memakai HTTPS GitHub dan credential `github-cfk-jenkins-read`; file repo dari checkout job; tool statis, chart, dan aset lain dari `${PROJECT_DIR}/assets` hasil `confluent-dev-bootstrap`; plugin connector opsional.
 
 ## 0.9 Verifikasi tujuh job dev
 
