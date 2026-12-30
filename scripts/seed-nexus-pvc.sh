@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # seed-nexus-pvc.sh - Verifikasi artefak di Nexus lalu salin ke PVC.
-# Dijalankan job bootstrap dev-seed sebelum tujuh job pipeline.
+# Dijalankan job bootstrap confluent-dev-bootstrap sebelum tujuh job pipeline.
 # Kredensial Nexus masuk lewat env NEXUS_UPLOAD_USER/NEXUS_UPLOAD_PASS dan netrc 0600.
 set -euo pipefail
 
@@ -68,13 +68,13 @@ seed_one() {
 
   if ! curl "${AUTH[@]}" -fsSL -o "${nexus_file}" "${dest_remote}" 2>/dev/null; then
     echo "GAGAL SEED: artefak ${filename} belum ada di Nexus (${dest_remote})."
-    echo "Unggah lewat Nexus UI https://lb-svr.playground.id:8443/#browse/upload ke ${mode} ${dir}, lalu ulangi job dev-seed."
+    echo "Unggah lewat Nexus UI https://lb-svr.playground.id:8443/#browse/upload ke ${mode} ${dir}, lalu ulangi job confluent-dev-bootstrap."
     exit 1
   fi
   got=$(sha256sum "${nexus_file}" | awk '{print $1}')
   [ "${got}" = "${want}" ] || {
     echo "GAGAL SEED: checksum ${filename} di Nexus tidak cocok (${got} != ${want})."
-    echo "Unggah ulang artefak yang benar lewat Nexus UI ke ${dest_remote}, lalu ulangi job dev-seed."
+    echo "Unggah ulang artefak yang benar lewat Nexus UI ke ${dest_remote}, lalu ulangi job confluent-dev-bootstrap."
     exit 1
   }
 

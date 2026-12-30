@@ -1,7 +1,7 @@
 # Dependency Aset Dev
 
 File besar tidak disimpan di git. Tabel ini menentukan aset yang wajib ada di
-PVC atau di-seed ke Nexus oleh job `dev-seed`, dan aset yang sengaja tidak dipakai.
+PVC atau di-seed ke Nexus oleh job `confluent-dev-bootstrap`, dan aset yang sengaja tidak dipakai.
 
 | Aset | Dipakai oleh | Wajib |
 |---|---|---|
@@ -10,10 +10,10 @@ PVC atau di-seed ke Nexus oleh job `dev-seed`, dan aset yang sengaja tidak dipak
 | `assets/charts/traefik-41.7.1.tgz` | Job Traefik | ya |
 | `assets/charts/confluent-for-kubernetes-0.1718.99.tgz` | Job deploy Confluent | ya |
 | `assets/images.txt` | `scripts/pre-deployment-checklist.sh` | ya |
-| `assets/tools.sha256` | `scripts/verify-pvc-tools.sh`, job `dev-seed` | ya |
-| `assets/helm3.sha256` | Preflight Traefik, job `dev-seed`; checksum binary Helm v3.19.5 | ya |
-| `assets/charts.sha256` | Preflight Traefik, job `dev-seed`; checksum 2 chart | ya |
-| `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh`, job `dev-seed` | ya |
+| `assets/tools.sha256` | `scripts/verify-pvc-tools.sh`, job `confluent-dev-bootstrap` | ya |
+| `assets/helm3.sha256` | Preflight Traefik, job `confluent-dev-bootstrap`; checksum binary Helm v3.19.5 | ya |
+| `assets/charts.sha256` | Preflight Traefik, job `confluent-dev-bootstrap`; checksum 2 chart | ya |
+| `assets/plugins/SHA256SUMS-connectors.txt` | `scripts/pre-deployment-checklist.sh`, job `confluent-dev-bootstrap` | ya |
 | `assets/plugins/*.zip` | Job `confluent-dev-deploy` mengunduh dari Nexus | tidak di git |
 | `assets/charts/jenkins-5.9.66.tgz` | Tidak dipakai, Jenkins sudah terpasang | tidak |
 | `assets/charts/cert-manager-v1.21.2.tgz` | Tidak dipakai, hanya job infra lab | tidak |
@@ -26,7 +26,7 @@ Referensi:
 - https://docs.confluent.io/operator/3.3/co-supported-environments.html
 - https://docs.confluent.io/operator/3.3/co-custom-registry.html
 
-Catatan agent: image dev adalah image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` yang dimirror ke Nexus. Tool statis (kubectl v1.31.4, jq 1.7.1, envsubst GNU gettext 0.23.1), Helm v3.19.5, chart, dan plugin di-seed ke PVC oleh job `dev-seed`.
+Catatan agent: image dev adalah image resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` yang dimirror ke Nexus. Tool statis (kubectl v1.31.4, jq 1.7.1, envsubst GNU gettext 0.23.1), Helm v3.19.5, chart, dan plugin di-seed ke PVC oleh job `confluent-dev-bootstrap`.
 
 Template Kubernetes cloud Jenkins dengan label `cflt-agent` wajib memakai image itu. Nilai image ada di konfigurasi Jenkins, bukan di repo. Periksa lewat Manage Jenkins > Clouds > Kubernetes > Pod Templates.
 

@@ -5,7 +5,7 @@ yang dimirror ke Nexus `lb-svr.playground.id:8082` sebelum pod template `cflt-ag
 dipakai. Image tidak dibangun ulang.
 
 Tool statis, Helm v3.19.5, chart, dan plugin connector disiapkan job bootstrap
-`dev-seed` ke PVC `confluent-project`:
+`confluent-dev-bootstrap` ke PVC `confluent-project`:
 
 - `assets/tools/bin`: kubectl, jq (static 1.7.1), envsubst (GNU gettext 0.23.1)
 - `assets/tools/helm3/helm`: Helm v3.19.5

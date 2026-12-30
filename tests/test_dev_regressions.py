@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNBOOK = ROOT / "docs/runbook-confluent-dev-v0.11.3.md"
+RUNBOOK = ROOT / "docs/runbook-confluent-dev-v0.11.4.md"
 
 HAPUS = [
     "runbook-confluent-v2.12.0.md",
@@ -34,20 +34,20 @@ HAPUS = [
 class DevRegressionTests(unittest.TestCase):
     def test_runbook_version_sesuai_nama_berkas(self):
         t = RUNBOOK.read_text()
-        self.assertTrue(RUNBOOK.name.endswith("v0.11.3.md"), RUNBOOK.name)
-        self.assertIn("# Runbook Confluent Dev: v0.11.3", t)
+        self.assertTrue(RUNBOOK.name.endswith("v0.11.4.md"), RUNBOOK.name)
+        self.assertIn("# Runbook Confluent Dev: v0.11.4", t)
 
     def test_versioning_dan_backup_runbook(self):
         aktif = sorted(p.name for p in (ROOT / "docs").glob("runbook-confluent-dev-v*.md"))
-        self.assertEqual(aktif, ["runbook-confluent-dev-v0.11.3.md"])
+        self.assertEqual(aktif, ["runbook-confluent-dev-v0.11.4.md"])
         backup = ROOT / "docs" / "backup-runbook"
         self.assertTrue(backup.is_dir())
-        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.11.2.md-*")))
+        self.assertTrue(any(backup.glob("runbook-confluent-dev-v0.11.3.md-*")))
         gi = (ROOT / ".gitignore").read_text()
         self.assertIn("backup-*/", gi)
 
     def test_penjelasan_file_pki(self):
-        t = (ROOT / "docs/runbook-confluent-dev-v0.11.3.md").read_text()
+        t = (ROOT / "docs/runbook-confluent-dev-v0.11.4.md").read_text()
         self.assertIn("`fullchain.pem` berisi sertifikat server lalu sertifikat intermediate CA", t)
         self.assertIn("`cacerts.pem` berisi sertifikat root CA", t)
         self.assertIn("`privkey.pem` adalah private key pasangan `fullchain.pem`", t)
@@ -171,7 +171,7 @@ class DevRegressionTests(unittest.TestCase):
         self.assertIn("${REGISTRY}", dep)
         self.assertNotIn('NS="${TEARDOWN_NS', tea)
         self.assertIn("TEARDOWN_NS tidak didukung", tea)
-        rb = (ROOT / "docs/runbook-confluent-dev-v0.11.3.md").read_text()
+        rb = (ROOT / "docs/runbook-confluent-dev-v0.11.4.md").read_text()
         self.assertNotIn("TEARDOWN_NS:-", rb)
         self.assertIn("Job menolak `TEARDOWN_NS`", rb)
         dep2 = (ROOT / "jenkins/Jenkinsfile-confluent-dev-deploy").read_text()
@@ -278,7 +278,7 @@ class DevRegressionTests(unittest.TestCase):
                 "## 0.2b Mirror image agent ke Nexus", "## 0.3 Pod template", "## 0.4 Repo GitLab",
                 "## 0.5 Credential GitLab dan Nexus uploader",
                 "## 0.6 Nilai environment dev lewat GitLab", "## 0.7 Credential dev-secrets-env",
-                "## 0.7d Staging artefak ke Nexus", "## 0.7e Job bootstrap dev-seed",
+                "## 0.7d Staging artefak ke Nexus", "## 0.7e Job bootstrap confluent-dev-bootstrap",
                 "## 0.8 Buat 7 job dev",
                 "## 0.9 Verifikasi tujuh job dev", "## 0.10 Job pertama: preflight"]
         pos = [t.find(h) for h in urut]
@@ -376,7 +376,7 @@ class DevRegressionTests(unittest.TestCase):
                   "Select a type of credential", "Next", "Scope", "Description", "Create",
                   "gitlab-cfk-read", "nexus-uploader", "gitlab.com",
                   "raw-hosted/tools/<name>", "helm-hosted/<name>.tgz",
-                  "raw-hosted/connectors/<zip>", "dev-seed", "v3.19.5",
+                  "raw-hosted/connectors/<zip>", "confluent-dev-bootstrap", "v3.19.5",
                   "21 rolebinding terkelola"):
             self.assertIn(w, t, w)
         self.assertNotIn("MONITORING_CONFIRM", t)
@@ -425,7 +425,7 @@ class DevRegressionTests(unittest.TestCase):
         for bad in ("--creds", "--dest-creds", "-p \"${REGISTRY_PASS}",
                     "-p \"${NEXUS", "-u \"${NEXUS", "-u \"${REGISTRY"):
             self.assertNotIn(bad, seed, bad)
-        js = (ROOT / "jenkins/Jenkinsfile-dev-seed").read_text()
+        js = (ROOT / "jenkins/Jenkinsfile-confluent-dev-bootstrap").read_text()
         self.assertIn("nexus-uploader", js)
         self.assertIn("usernamePassword(credentialsId:", js)
         self.assertIn("SEED-VERIFY-OK", js)

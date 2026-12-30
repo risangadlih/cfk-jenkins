@@ -14,11 +14,11 @@
 | `generate-crds.sh` | `scripts/` | Pipeline deploy dan runbook, render CR |
 | `pre-deployment-checklist.sh` | `scripts/` | Job `confluent-pre-deployment-checklist` |
 | `render-dev-env.sh` | `scripts/` | Semua job Jenkins, rakit envfile |
-| `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `dev-seed`; verifikasi Nexus, seed PVC |
+| `seed-nexus-pvc.sh` | `scripts/` | Job bootstrap `confluent-dev-bootstrap`; verifikasi Nexus, seed PVC |
 | `verify-pki.sh` | `scripts/` | Job deploy mode APPLY, verifikasi Secret TLS |
 | `verify-pvc-tools.sh` | `scripts/` | Semua job pipeline, cek tool dan Helm di PVC |
 | `verify-registry-images.sh` | `scripts/` | Job deploy, cek image di Nexus |
 
-Script di `scripts/` dipanggil pipeline atau runbook. Job bootstrap `dev-seed` memakai
+Script di `scripts/` dipanggil pipeline atau runbook. Job bootstrap `confluent-dev-bootstrap` memakai
 `seed-nexus-pvc.sh` dengan credential Jenkins `nexus-uploader` lewat netrc, tanpa
 password di argumen perintah.

@@ -1,4 +1,4 @@
-// Jenkinsfile-dev-seed
+// Jenkinsfile-confluent-dev-bootstrap
 // Job bootstrap terpisah dari tujuh job pipeline.
 // Prasyarat: image agent resmi sudah dimirror ke Nexus, pod template cflt-agent siap,
 // credential dev-secrets-env dan nexus-uploader sudah dibuat.
