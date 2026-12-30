@@ -1,4 +1,4 @@
-# Runbook Confluent Dev: v0.11.2
+# Runbook Confluent Dev: v0.11.3
 
 # Section 0 Persiapan
 
@@ -50,14 +50,14 @@ Referensi:
 ## 0.2 Tool agent Jalur B
 
 - Image agent resmi `jenkins/inbound-agent:3398.v6017b_7079644-1-jdk21` dipakai langsung dari Nexus; tidak ada build image.
-- Tool wajib: `kubectl` v1.31.4, `jq` 1.7.1 static, `envsubst` GNU gettext 0.23.1, dan Helm v3.18.4.
-- Job bootstrap `dev-seed` (0.7d) mengunduh tool, chart, dan plugin connector dari URL resmi pinned, memverifikasi checksum, mengunggah ke Nexus REST, mengunduh ulang, lalu menyalin ke PVC `confluent-project`: `assets/tools/bin` (`kubectl`, `jq`, `envsubst`), `assets/tools/helm3/helm`, `assets/charts`, dan `assets/plugins`.
+- Tool wajib: `kubectl` v1.31.4, `jq` 1.7.1 static, `envsubst` GNU gettext 0.23.1, dan Helm v3.19.5.
+- Job bootstrap `dev-seed` (0.7e) membaca tool, chart, dan plugin connector dari Nexus, memverifikasi checksum, lalu menyalin ke PVC `confluent-project`: `assets/tools/bin` (`kubectl`, `jq`, `envsubst`), `assets/tools/helm3/helm`, `assets/charts`, dan `assets/plugins`.
 - Pipeline tidak mengunduh tool dari Nexus saat job berjalan. Setiap job memanggil `scripts/verify-pvc-tools.sh` untuk memastikan tool dan checksum cocok.
 - Binary Helm dan chart Traefik diverifikasi terhadap `assets/helm3.sha256` dan `assets/charts.sha256`.
 
 Ekspektasi:
 - Repo Nexus `raw-hosted` dan `helm-hosted` tersedia.
-- Job `dev-seed` di 0.7d mengisi PVC dan mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
+- Job `dev-seed` di 0.7e mengisi PVC dan mencetak `TOOLS-OK` serta `SEED-VERIFY-OK`.
 
 Referensi:
 - https://help.sonatype.com/en/components-api.html
@@ -220,7 +220,34 @@ Referensi:
 - Password principal memakai `NEXUS_PASS`. Hanya `TRAEFIK_DASHBOARD_PASS` yang harus berbeda dan unik.
 - Untuk fresh install, tidak ada binding lama yang perlu dimigrasikan. Setelah Jenkins credential diunggah ulang, jalankan deploy dari nol lalu `RBAC_CONFIRM=APPLY`.
 
-## 0.7d Job bootstrap dev-seed
+## 0.7d Staging artefak ke Nexus
+
+- Lakukan sekali dari mesin yang masih memiliki akses internet sebelum jaringan Permata ditutup. Jangan commit file ke Git.
+- Unduh file final ke path lokal `assets/` dan verifikasi checksum dengan `assets/tools.sha256`, `assets/helm3.sha256`, `assets/charts.sha256`, dan `assets/plugins/SHA256SUMS-connectors.txt`.
+
+| File | Path lokal | Sumber resmi |
+|---|---|---|
+| `kubectl` v1.31.4 | `assets/tools/bin/kubectl` | `https://dl.k8s.io/release/v1.31.4/bin/linux/amd64/kubectl` |
+| `jq` 1.7.1 | `assets/tools/bin/jq` | `https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64` |
+| `envsubst` 0.23.1 | `assets/tools/bin/envsubst` | ekstrak dari `gettext-base_0.23.1-2_amd64.deb` Debian |
+| Helm v3.19.5 | `assets/tools/helm3/helm` | ekstrak dari `https://get.helm.sh/helm-v3.19.5-linux-amd64.tar.gz` |
+| Traefik 41.7.1 | `assets/charts/traefik-41.7.1.tgz` | `https://traefik.github.io/charts/traefik/traefik-41.7.1.tgz` |
+| CFK 0.1718.99 | `assets/charts/confluent-for-kubernetes-0.1718.99.tgz` | `https://packages.confluent.io/helm/confluent-for-kubernetes-0.1718.99.tgz` |
+| 7 connector zip | `assets/plugins/` | URL di `scripts/seed-nexus-pvc.sh` versi sebelumnya atau hub-downloads Confluent |
+
+Langkah:
+
+1. Buka `https://lb-svr.playground.id:8443/#browse/upload`.
+2. Pilih **raw-hosted**, klik **Drop files here**, isi Directory, lalu upload:
+   - `tools` + `kubectl`, `jq`, `envsubst`
+   - `tools/helm3` + `helm`
+   - `connectors` + 7 zip connector
+3. Klik **Upload component** untuk setiap file.
+4. Pilih **helm-hosted**, upload `traefik-41.7.1.tgz` dan `confluent-for-kubernetes-0.1718.99.tgz`, lalu klik **Upload component**.
+5. Cek Browse: `raw-hosted/tools/...`, `raw-hosted/connectors/...`, dan `helm-hosted/...`.
+6. Jika form helm-hosted tidak menyediakan upload chart di UI, gunakan REST `helm-hosted` dengan field `helm.asset` satu kali.
+
+## 0.7e Job bootstrap dev-seed
 
 - Job `dev-seed` terpisah dari tujuh job pipeline. Jalankan setelah image agent ada di Nexus, pod template `cflt-agent` siap, dan tiga credential Jenkins tersedia untuk job ini: `dev-secrets-env`, `gitlab-cfk-read`, `nexus-uploader`. Credential PKI disiapkan di 0.7b.
 
@@ -233,8 +260,8 @@ Referensi:
 
 Ekspektasi:
 - Console memuat `SEED-OK: 3 tool, 2 chart, 7 plugin connector siap di Nexus dan /opt/confluent-permata/assets`, `TOOLS-OK`, dan `SEED-VERIFY-OK`.
-- Job mengunduh dari URL pinned, memverifikasi checksum di `assets/tools.sha256`, `assets/helm3.sha256`, `assets/charts.sha256`, dan `assets/plugins/SHA256SUMS-connectors.txt`, mengunggah ke Nexus REST, mengunduh ulang, lalu menyalin ke PVC.
-- Helm yang di-seed adalah v3.18.4 dengan checksum `84d06a0f5ba17fd9c4d9912613453cdaa95a4f59c8baf20c195b74310b009ea6`.
+- Job membaca artefak dari Nexus, memverifikasi checksum di `assets/tools.sha256`, `assets/helm3.sha256`, `assets/charts.sha256`, dan `assets/plugins/SHA256SUMS-connectors.txt`, lalu menyalin ke PVC.
+- Helm yang di-seed adalah v3.19.5 dengan checksum `73f2015c8527caa649e902c0c8c2acca702b21aaad9161b23ea4dc1d24ce3a66`.
 - Kredensial `nexus-uploader` ditulis ke netrc sementara 0600; password tidak muncul di argumen perintah `curl` atau console.
 
 | Artefak | Tujuan Nexus | Tujuan PVC |
@@ -245,8 +272,7 @@ Ekspektasi:
 | Plugin Connect | `raw-hosted/connectors/<zip>` | `assets/plugins/` |
 
 - Gate awal `dev-seed` memeriksa repo `raw-hosted` dan `helm-hosted` ada dan credential `nexus-uploader` diterima. Bila gagal, job berhenti dengan pesan `GAGAL SEED`.
-- Sumber tool pinned: `kubectl` v1.31.4 dari `dl.k8s.io`, `jq` 1.7.1 static dari rilis resmi jqlang, `envsubst` dari paket Debian `gettext-base_0.23.1-2_amd64.deb`, dan Helm v3.18.4 dari `get.helm.sh`.
-- Bila Jenkins tidak bisa menjangkau URL sumber (air-gap), minta tim platform mengunggah artefak sekali lewat Nexus UI ke tujuan Nexus di tabel, lalu jalankan ulang `dev-seed`; Jenkins memverifikasi checksum dan menyalin ke PVC.
+- Semua artefak harus sudah diunggah lewat 0.7d. Bila artefak belum ada atau checksum salah, job berhenti dengan `GAGAL SEED`.
 - Bila unggah `helm-hosted` lewat REST gagal, unggah `<name>.tgz` sekali lewat Nexus UI ke `helm-hosted`, lalu ulangi job.
 
 ## 0.8 Buat 7 job dev
@@ -257,7 +283,7 @@ Langkah:
 2. Centang **This project is parameterized**. Tambah String Parameter `SECRETS_ID` default `dev-secrets-env` dan `PROJECT_DIR` default `/opt/confluent-permata`.
 3. Tambah Choice Parameter sesuai kolom Parameter dan Nilai pada tabel.
 4. Pada **Pipeline**, pilih **Pipeline script from SCM**, isi **SCM** = **Git**, **Repository URL** `https://gitlab.com/<GITLAB-GROUP>/<GITLAB-PROJECT>.git`, **Credentials** `gitlab-cfk-read`, **Branch** `*/dev`, dan **Script Path** sesuai tabel.
-5. Klik **Save**. Ulangi untuk tujuh baris tabel. Job `dev-seed` dibuat terpisah di 0.7d.
+5. Klik **Save**. Ulangi untuk tujuh baris tabel. Job `dev-seed` dibuat terpisah di 0.7e.
 6. Untuk job lama, buka **Configure**, hapus parameter Choice yang tidak ada di tabel, lalu klik **Save**.
 
 | Job | Script Path | Parameter | Nilai |
@@ -320,7 +346,7 @@ Ekspektasi:
 Referensi:
 - https://docs.confluent.io/operator/3.3/co-deploy-cfk.html
 - https://docs.confluent.io/operator/3.3/co-custom-registry.html
-- https://github.com/helm/helm/releases/tag/v3.18.4
+- https://github.com/helm/helm/releases/tag/v3.19.5
 
 ## 2.1 Jalankan job PLAN
 

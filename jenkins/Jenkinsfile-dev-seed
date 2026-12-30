@@ -2,7 +2,7 @@
 // Job bootstrap terpisah dari tujuh job pipeline.
 // Prasyarat: image agent resmi sudah dimirror ke Nexus, pod template cflt-agent siap,
 // credential dev-secrets-env dan nexus-uploader sudah dibuat.
-// Job mengunduh, memverifikasi, mengunggah ke Nexus, mengunduh ulang, lalu seed PVC.
+// Job memverifikasi artefak di Nexus, lalu seed PVC.
 
 node('cflt-agent') {
   timeout(time: 60, unit: 'MINUTES') {
@@ -25,10 +25,10 @@ node('cflt-agent') {
       stage('Pre-flight') {
         sh '''
 set +x
-          for T in curl tar sha256sum install; do
+          for T in curl sha256sum install awk sed grep mktemp chmod; do
             command -v "${T}" >/dev/null 2>&1 || { echo "GAGAL: tool ${T} tidak ada di agent"; exit 1; }
           done
-          echo "AGENT-TOOLS-OK: curl tar sha256sum install"
+          echo "AGENT-TOOLS-OK: curl sha256sum install awk sed grep mktemp chmod"
         '''
       }
 
